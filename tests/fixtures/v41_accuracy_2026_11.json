@@ -1,0 +1,32 @@
+{
+ "WhatsApp Patches 3 Security Flaws, Including Android Bug Suspected of Use in Scams": {
+  "source": "The Hacker News",
+  "url": "https://thehackernews.com/2026/11/whatsapp-patches-3-security-flaws.html",
+  "category": "vulnerability",
+  "lead": "Meta-owned WhatsApp has addressed security vulnerabilities, including one impacting its Android app that it suspects may have been exploited in connection with scam messages. The vulnerability, tracked as CVE-2026-23871, has been described as a case of incomplete validation of external ad-reply URLs in WhatsApp for Android and WhatsApp Business for Android before 2.26.17.4. The issue could"
+ },
+ "Bazuka Android Malware Uses Fake Screen Overlays to Hide Credential Theft and Device Control": {
+  "source": "The Hacker News",
+  "url": "https://thehackernews.com/2026/11/bazuka-android-malware-uses-fake-screen.html",
+  "category": "malware",
+  "lead": "Cybersecurity researchers have disclosed details of a previously unknown Android malware framework called Bazuka that offers large language model (LLM) integration for victim management and control at scale. Dutch mobile security company ThreatFabric said it discovered the threat in late October 2026 during an investigation into an NFC-relay banking Trojan. \"Bazuka is a full malware framework,"
+ },
+ "Still tracking company passwords in spreadsheets? You’re flying blind.": {
+  "source": "BleepingComputer",
+  "url": "https://www.bleepingcomputer.com/news/security/still-tracking-company-passwords-in-spreadsheets-youre-flying-blind/",
+  "category": "other",
+  "lead": "Tracking company passwords in spreadsheets can leave IT administrators unaware of weak, reused, or compromised credentials stored and shared outside approved systems. NordPass explains how centralized password management can improve credential visibility, identify security risks, and simplify secure password sharing. [...]"
+ },
+ "SonicWall Warns Gen 6 Firewalls Won't Get Security Patches, Even for Critical Flaws": {
+  "source": "The Hacker News",
+  "url": "https://thehackernews.com/2026/11/sonicwall-warns-gen-6-firewalls-wont.html",
+  "category": "exploit",
+  "lead": "SonicWall has urged all customers still running Generation 6 firewalls to retire and replace them immediately and stop exposing the devices on the internet edge, citing security risks fueled by AI-assisted attacks. \"Attackers now use automation and AI to find and exploit unsupported edge devices faster than ever,\" SonicWall said. \"We expect internet-facing Gen 6 firewalls to be actively"
+ },
+ "Ruby Releases Fixes for 7 Regex and String Flaws, Warns 5 Have Proof-of-Concept RCE": {
+  "source": "The Hacker News",
+  "url": "https://thehackernews.com/2026/11/ruby-releases-fixes-for-7-regex-and.html",
+  "category": "exploit",
+  "lead": "Ruby contains seven memory-safety flaws in its regular expression engine and its string case-conversion code. For five of them, its maintainers say, proof-of-concept exploits, or PoCs, have shown that crafted input can run code on the machine. \"We are aware of PoCs that prove some of them can be used to trigger remote code execution,\" the maintainers said. The project released fixed versions"
+ }
+}

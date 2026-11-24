@@ -172,6 +172,7 @@ def run(
     sleep: Any = time.sleep,
     upgrade_renderer: bool = False,
     only: frozenset[str] | None = None,
+    force: frozenset[str] = frozenset(),
 ) -> MediaRunResult:
     """Record cards and generate due illustrations. With `only`, illustrations
     are considered for these story keys alone (the V4.1 quarantine's
@@ -238,7 +239,10 @@ def run(
         existing = store.get(asset_id)
         members = sorted(m.fingerprint for m in story.members)
 
-        if existing and existing.content_hash == inputs_hash and existing.status in ("validated", "published"):
+        # `force`: redraw even with unchanged inputs (a scene's drawing changed
+        # while its inputs did not); the current image stays until the new one is valid.
+        if (existing and existing.content_hash == inputs_hash and existing.status in ("validated", "published")
+                and story.key not in force):
             changed = existing.members != members or dict(existing.credit) != plan.credit
             existing.members, existing.credit = members, dict(plan.credit)
             # Alt text and image are written together: a new alt text replaces

@@ -69,6 +69,11 @@ Guarantees, rehearsed on a copy of the production store:
 
 `--store DIR` runs the same command against a copy, for a rehearsal.
 
+`--force` (with `--only-file` only) redraws the listed stories even when their
+brief inputs did not change. Use it when a scene's drawing logic changed, for
+example a corrected status label. The current image stays until the new one is
+valid. Without it, a story with unchanged inputs keeps its image.
+
 ## Verification
 
 - `ops/media/alt_audit.py`: every eligible story is drawn by V4.1 with 0 alt

@@ -72,8 +72,13 @@ def cmd_backfill(args: argparse.Namespace) -> int:
         return 0
     # The explicit step that replaces images made by an older renderer. Every
     # story outside `only` is left exactly as it is; replaced files keep their URLs.
+    force = bool(getattr(args, "force", False))
+    if force and only is None:
+        print("--force needs --only-file: it redraws only listed stories", file=sys.stderr)
+        return 2
     res = run(items, store=store, sheets=sheets, posts=posts, max_calls=args.batch,
-              now=datetime.now(timezone.utc), upgrade_renderer=True, only=only)
+              now=datetime.now(timezone.utc), upgrade_renderer=True, only=only,
+              force=only if force and only is not None else frozenset())
     print(json.dumps({"batch": res.summary()}, ensure_ascii=False, indent=2))
     for f in res.failed:
         print(f"FAILED {f['story_key']} ({f.get('renderer', '')}): articles {', '.join(f.get('articles', []))}; "
@@ -237,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--only-file", default="",
                    help="only these story keys (one per line), e.g. from ops/media/edition_stories.py")
     b.add_argument("--store", default="", help="media store directory (default: production); e.g. a review copy")
+    b.add_argument("--force", action="store_true",
+                   help="with --only-file: redraw the listed stories even when their inputs are unchanged")
     b.set_defaults(fn=cmd_backfill)
     sub.add_parser("status", help="asset counts and failures").set_defaults(fn=cmd_status)
     g = sub.add_parser("regenerate", help="redo a story's illustration on the next run")

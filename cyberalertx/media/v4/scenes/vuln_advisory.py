@@ -39,9 +39,6 @@ from ._editorial import fit_size, grid, primary_product
 from ._objects import ASPECT, DRAW, handset, server
 
 Pt = tuple[float, float]
-_EXPLOITED = {"exploited", "confirmed", "attacks_observed", "compromise"}
-
-
 @dataclass
 class _Adv:
     name: str
@@ -61,27 +58,68 @@ class _Adv:
     kev_total: int = 0
     #: Patching is urged, but no source states that a fix is available.
     urged: bool = False
+    #: The sources say exploitation is suspected or possible, not confirmed.
+    suspected: bool = False
+
+
+#: Wording that states exploitation of the story's flaw (lower-case source text).
+_EXPLOIT_PHRASE = re.compile(
+    r"(?:actively|known) exploited|exploited (?:in|bug|zero|outlook|flaw|as|by|since|for|to)\b|zero-days? exploited|"
+    r"in the wild|under (?:active )?(?:attack|exploitation)|active(?:ly)? exploit\w*|being exploited|"
+    r"exploitation (?:in the wild|attempts|activity)|"
+    r"(?:hackers|attackers|threat actors|cybercriminals|criminals|gangs?) (?:now |have |are )?"
+    r"(?:target\w*|exploit\w*|abus\w*|hijack\w*|breach\w*)|"
+    r"exploit(?:s|ed|ing) (?:the |a |an |this |these |its |two |three |four |\w+ )?"
+    r"(?:flaws?|vulnerabilit\w*|bugs?|zero-days?|cve-)|експлуатують|активно використов")
+#: Hedges: the source suspects, or allows for, exploitation without confirming it.
+_HEDGE = re.compile(r"\b(?:may|might|possibly|potentially|suspect\w*|believ\w*|likely|reportedly|appears? to|"
+                    r"seems? to|unconfirmed|could have)\b")
+#: Capability wording: what a flaw lets an attacker do is not an attack.
+_CAPABILITY = re.compile(r"\b(?:lets?|could|can|would|allows?|enables?|enabling|letting|allowing)\b"
+                         r"(?:\s+\S+){0,3}\s*$")
+#: Negation: "no evidence of exploitation", "not aware of attacks", "not exploited".
+_NEGATED = re.compile(r"\b(?:no|not|never|without)\b(?:\s+\S+){0,7}\s*$")
+#: A statement about attackers in general ("exploit unsupported edge devices") is
+#: not evidence that this product or flaw was exploited.
+_GENERIC_OBJECT = re.compile(r"^\s*(?:\w+\s+){0,2}?(?:unsupported|legacy|outdated|older|end-of-life|eol|unpatched|"
+                             r"vulnerable|exposed|internet-facing|such|these|those|other)\s+(?:edge\s+)?"
+                             r"(?:devices|systems|appliances|products|software|servers|routers|firewalls|"
+                             r"networks|targets)\b|^\s*(?:devices|systems|appliances|products|targets)\b")
+
+
+def exploitation(text: str) -> tuple[bool, bool]:
+    """(confirmed, suspected) from the sources' own wording. A phrase counts as
+    confirmed only when it is not hedged ("may have been exploited"), not a
+    capability ("lets attackers abuse"), not negated and not a statement about
+    attackers in general; a hedged one makes it suspected. The evidence status
+    alone never draws EXPLOITED: it is read from the article body and may come
+    from such a general sentence."""
+    confirmed = suspected = False
+    for m in _EXPLOIT_PHRASE.finditer(text):
+        start = max(text.rfind(". ", 0, m.start()), text.rfind("? ", 0, m.start()), text.rfind("! ", 0, m.start()))
+        before = text[max(start + 1, m.start() - 90):m.start()]
+        after = text[m.end():m.end() + 60]
+        if _NEGATED.search(before) or _CAPABILITY.search(before):
+            continue
+        if _HEDGE.search(before) or _HEDGE.search(m.group(0)):
+            suspected = True
+            continue
+        if _GENERIC_OBJECT.search(after):
+            continue
+        confirmed = True
+    return confirmed, suspected and not confirmed
 
 
 def _facts(brief: EditorialBrief) -> _Adv:
     t = brief.text
-    in_wild = bool(
-        re.search(r"(actively|known) exploited|exploited (in|bug|zero|outlook|flaw)|zero-day exploited|"
-                  r"in the wild|under (active )?attack|експлуатують|активно використов", t))
+    in_wild, hedged = exploitation(t)
     # A researcher's claim or proof of concept is not exploitation: unless the
     # sources report use in the wild, it is drawn as a proof of concept.
     research = bool(re.search(r"researchers? (claim|demonstrat|show|found|develop|publish)|proof[- ]of[- ]concept|"
                               r"\bPoC\b|дослідник\w* (показал|продемонстр|заявля)", t, re.I))
-    # "Attackers exploit X" reports attacks; "lets attackers abuse X" / "could let
-    # hackers hijack" describes what the flaw allows and is not exploitation.
-    for m in re.finditer(r"(hackers|attackers|threat actors|cybercriminals|criminals|gangs?) (now )?"
-                         r"(target|exploit|abuse|hijack|breach)", t):
-        if not re.search(r"\b(?:lets?|could|can|may|might|would|allows?|enables?|enabling|letting|allowing)\b"
-                         r"(?:\s+\S+){0,3}\s*$", t[max(0, m.start() - 60):m.start()]):
-            in_wild = True
-            break
     proof = research and not in_wild
-    exploited = not proof and (brief.status in _EXPLOITED or in_wild)
+    exploited = not proof and in_wild
+    suspected = not exploited and not proof and (hedged or brief.status == "suspected")
     # A fix counts only when the sources say it exists ("patches", "fixed in",
     # "updates released"); "fixes coming", "no patch yet" and "unpatched" do not.
     pending = bool(re.search(
@@ -136,7 +174,7 @@ def _facts(brief: EditorialBrief) -> _Adv:
     kev_total = (int(tm.group(1)) if tm.group(1).isdigit() else words.get(tm.group(1), 0)) if tm else 0
     return _Adv(name=name, others=others[:3], cves=cves, kev_total=kev_total if kev else 0, urged=urged,
                 flaws=flaws, flaws_approx=bool(brief.facts.get("flaws_approx")), exploited=exploited,
-                patched=patched, proof=proof, sev=sev, kind=_kind(t, name), kev=kev,
+                patched=patched, proof=proof, sev=sev, kind=_kind(t, name), kev=kev, suspected=suspected,
                 wallet=bool(re.search(r"wallet|crypto|seed phrase|гаманц", t)))
 
 
@@ -199,7 +237,7 @@ def _kind(text: str, name: str) -> str:
 _DISCLOSED_DARK, _DISCLOSED_LIGHT = "#7FB4FF", "#1E4FD8"
 # Darker inks of the four status colours for the light (paper) treatment.
 _ON_PAPER = {"EXPLOITED": "#D7372B", "PROOF OF CONCEPT": "#B86E00", "PATCH AVAILABLE": "#1F8A4C",
-             "PATCHING URGED": "#B86E00", "DISCLOSED": _DISCLOSED_LIGHT}
+             "PATCHING URGED": "#B86E00", "DISCLOSED": _DISCLOSED_LIGHT, "SUSPECTED EXPLOITATION": "#B86E00"}
 
 
 def _status(a: _Adv, p: Palette) -> tuple[str, str]:
@@ -207,6 +245,8 @@ def _status(a: _Adv, p: Palette) -> tuple[str, str]:
         return "EXPLOITED", p.danger
     if a.proof:
         return "PROOF OF CONCEPT", p.warn
+    if a.suspected:
+        return "SUSPECTED EXPLOITATION", p.warn
     if a.patched:
         return "PATCH AVAILABLE", p.safe
     if a.urged:
@@ -241,6 +281,12 @@ def _mark(doc: Doc, label: str, x: float, y: float, r: float, col: str, rng: ran
         doc.poly(_burst(r, x, y, rng), col, stroke="#FFFFFF", sw=3)
         doc.rect(x - r * 0.07, y - r * 0.36, r * 0.14, r * 0.42, "#FFFFFF", r * 0.05)
         doc.circle(x, y + r * 0.25, r * 0.08, "#FFFFFF")
+    elif label == "SUSPECTED EXPLOITATION":
+        # unconfirmed: a dashed ring around the part with a caution glyph; no burst, no cracks
+        doc.circle(x, y, r * 1.25, col, opacity=0.12)
+        doc.add(f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(r)}" fill="none" stroke="{col}" stroke-width="6" '
+                f'stroke-dasharray="{f(r * 0.32)} {f(r * 0.22)}"/>')
+        icon(doc, "warn", x, y, r * 0.95, col, 5)
     elif label == "PROOF OF CONCEPT":
         doc.circle(x, y, r * 1.3, col, opacity=0.12)
         doc.circle(x, y, r, "none", col, 6)
@@ -271,6 +317,8 @@ def _mark(doc: Doc, label: str, x: float, y: float, r: float, col: str, rng: ran
 
 def _badge(doc: Doc, x: float, y: float, label: str, col: str, size: float, on_fill: str) -> Box:
     """Status badge; its shape carries the status as much as its colour."""
+    if len(label) > 16:
+        size *= 0.74                       # a long status ("SUSPECTED EXPLOITATION") keeps the badge's width
     pad = size * 0.6
     gw = size * 1.05                       # room for the glyph
     w = T.measure(T.supported(label, "ui_bold"), size, "ui_bold", tracking=size * 0.04) + 2 * pad + gw
@@ -287,6 +335,11 @@ def _badge(doc: Doc, x: float, y: float, label: str, col: str, size: float, on_f
         doc.circle(gx, gy, size * 0.32, "none", col, size * 0.08)
         doc.line((gx - size * 0.5, gy), (gx + size * 0.5, gy), col, size * 0.07)
         doc.line((gx, gy - size * 0.5), (gx, gy + size * 0.5), col, size * 0.07)
+        tc = col
+    elif label == "SUSPECTED EXPLOITATION":
+        doc.rect(x, y, w, h, "none", 4, stroke=col, sw=size * 0.09, extra=f' stroke-dasharray="{f(size * 0.3)} '
+                                                                            f'{f(size * 0.2)}"')
+        icon(doc, "warn", gx + size * 0.05, gy, size * 0.95, col, 3.4)
         tc = col
     elif label == "PATCH AVAILABLE":
         doc.rect(x, y, w, h, col, h / 2)
@@ -470,7 +523,8 @@ def vuln_advisory(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
 
 
 _STATUS_UA = {"EXPLOITED": "EXPLOITED", "PROOF OF CONCEPT": "PROOF OF CONCEPT", "PATCH AVAILABLE": "PATCH AVAILABLE",
-              "PATCHING URGED": "PATCHING URGED", "DISCLOSED": "DISCLOSED"}
+              "PATCHING URGED": "PATCHING URGED", "DISCLOSED": "DISCLOSED",
+              "SUSPECTED EXPLOITATION": "SUSPECTED EXPLOITATION"}
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:

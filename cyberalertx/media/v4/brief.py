@@ -310,6 +310,18 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Illustration: abstract source code under a scan line, with a magnifying lens over one flagged line.",
        "Ілюстрація: абстрактний вихідний код під лінією сканування, лупа над однією позначеною рядком.",
        requires=r"\bAI\b|ШІ|LLM|machine learning"),
+    _s("end_of_support", [(r"end[- ]of[- ](?:life|support)|\bEOL\b|won.t (?:get|receive) (?:any )?(?:more )?"
+                           r"(?:security )?(?:patches|updates|fixes)|no longer (?:be )?(?:supported|receive|get)|"
+                           r"(?:support|updates?) (?:ends|ended|will end)|kein\w* updates|без підтримки|"
+                           r"(?:більше )?не отримуватим\w* (?:оновлен|виправлен)", 9),
+                          (r"retire|replace|unsupported|legacy", 2)], "steel",
+       "a product line that no longer receives fixes", "the vendor ends support; no further patches",
+       "a retired device", "end of support (no incident)",
+       "Illustration: a retired device stamped as out of support.",
+       "Ілюстрація: виведений з обігу пристрій зі штампом про завершення підтримки.",
+       head_requires=r"end[- ]of[- ](?:life|support)|\bEOL\b|won.t (?:get|receive) (?:any )?(?:more )?"
+                     r"(?:security )?(?:patches|updates|fixes)|no longer (?:be )?(?:supported|receive|get)|"
+                     r"(?:support|updates?) (?:ends|ended|will end)|без підтримки|не отримуватим"),
     _s("malware_campaign", [(r"\bRAT\b|remote access trojan|info-?stealer|\bstealers?\b|\bloaders?\b|"
                              r"backdoors?|trojan|malware|шкідлив\w* ПЗ|троян|стилер|бекдор", 5),
                             (r"campaign|кампані|variant|варіант", 2),
@@ -533,6 +545,25 @@ def mentions(name: str, text: str) -> bool:
     return bool(name) and re.search(r"(?<!\w)" + re.escape(name.lower()) + r"(?!\w)", text.lower()) is not None
 
 
+#: Statuses and classifications written with capitals or hyphens: never a product.
+_STATUS_WORDS = {"Proof-of-Concept", "Proof-Of-Concept", "Proof", "PoCs", "Zero-Day", "Zero-Days", "Zero-Click",
+                 "End-of-Life", "End-Of-Life", "End-of-Support", "End-Of-Support", "Pre-Auth", "Post-Auth",
+                 "Out-of-Band", "Out-Of-Band"}
+#: Ordinary words that open a sentence ("Still tracking passwords...?", "You're
+#: flying blind"): capitalised by position only, never a name.
+_OPENERS = {"Still", "You", "Your", "Yours", "Here", "There", "Even", "Just", "Now", "Only", "Stop", "Is", "Are",
+            "Can", "Should", "Will", "Would", "Could", "Top", "Best", "When", "Where", "Who", "Which", "After",
+            "Before", "Yet", "Also", "Every", "Many", "Most", "Some", "Not", "Do", "Does", "Did", "Don", "Has",
+            "Have", "Get", "Make", "Keep", "Think", "Meet", "Please", "Learn", "Watch", "Read", "See", "Need",
+            "Want", "We", "Our", "They", "Their", "It", "Its", "These", "Those", "If", "So", "But", "Yes", "No",
+            "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Was", "Were", "Tired",
+            "Ready", "Looking", "Struggling", "Tracking"}
+
+
+def _sentence_start(title: str, pos: int) -> bool:
+    return pos == 0 or re.search(r"[.?!:;]['\"’”]?\s+$", title[:pos]) is not None
+
+
 def _name_like(w: str) -> bool:
     return bool(re.search(r"\d|-|\$|[a-z][A-Z]|^[A-Z]{2,}", w))
 
@@ -559,8 +590,18 @@ def extract_entities(title: str, context: str = "") -> list[str]:
                 out[-1] = compound
                 last_end = m.end()
             continue
-        if w in _NOT_ENTITY or len(w) < 2 or w in out:
+        if w in _NOT_ENTITY or w in _STATUS_WORDS or len(w) < 2 or w in out:
             continue
+        if w in ("Gen", "Generation") and re.match(r"\s*\d", title[m.end():]):
+            continue                       # "Gen 6": a model generation, not a name
+        if not title_case and not _name_like(w) and _sentence_start(title, m.start()):
+            # Capitalised only because it opens a sentence: a name only when the
+            # source text capitalises it too and never writes it in lower case.
+            # "a vendor breach", "a critical flaw": used mid-sentence as an ordinary word.
+            # A possessive, domain or hyphenated form ("acme's", "acme.com") is not that.
+            ordinary = re.search(r"(?<=[A-Za-z,;] )" + re.escape(w.lower()) + r"(?![\w.'’-])", context or "")
+            if w in _OPENERS or (ordinary and not re.search(r"\b" + re.escape(w) + r"\b", context)):
+                continue
         if title_case and not _name_like(w) and context and (
                 re.search(r"\b" + re.escape(w.lower()) + r"\b", context)
                 or not re.search(r"\b" + re.escape(w) + r"\b", context)):
