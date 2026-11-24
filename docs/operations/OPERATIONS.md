@@ -114,11 +114,15 @@ The 5 Nov 2026 cutover followed exactly these steps
      build, `data` link, units on `current`), lock against concurrent switches,
      atomic `current` switch, restart api/frontend/run, wait for `/healthz` and
      `/en` = 200. Output names the previous and the new release, both commits,
-     the health result and the command to go back.
+     the health result and the command to go back. After a healthy switch it
+     prunes old releases: it keeps the newest `RELEASE_KEEP` (default 3) plus
+     the active and the previous release, and removes the rest.
 3. Verify: `readlink $APP_ROOT/current`; each service's
    `readlink /proc/<MainPID>/cwd`; EN/UA feeds; journals since the switch.
 4. **Rollback** = `sudo bash $OPS_TOOLS/release_switch.sh <previous-id>`
-   (old releases are never deleted). If a switch fails its health check,
+   (the previous release is always kept; older ones beyond the newest
+   `RELEASE_KEEP`, default 3, are pruned after each healthy switch, so set
+   `RELEASE_KEEP` higher if you need a deeper rollback history). If a switch fails its health check,
    `current` is left on the new release and the exact switch-back command is
    printed: run it.
 

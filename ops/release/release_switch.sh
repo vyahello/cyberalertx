@@ -16,6 +16,10 @@
 #   2. Restart api, frontend, run; wait for health (API /healthz 200, site 200).
 #      On failure: report, and print the exact command that switches back.
 #      `current` is NOT switched back automatically.
+#   3. Only after a healthy switch: prune old releases. Keeps the newest
+#      RELEASE_KEEP (default 3) by id, plus always the active release and the
+#      one just switched away from (the rollback target). Pruning problems are
+#      reported as warnings; they never fail an already-healthy switch.
 # Untouched: .env, systemd units and drop-ins, timers (generate picks up
 # `current` at its next run), Telegram hold, analytics, data/, the database.
 #
@@ -72,10 +76,32 @@ ok=0; a=; s=; for _ in $(seq "$WAIT"); do
   [ "$a" = 200 ] && [ "$s" = 200 ] && { ok=1; break; }; $SLEEP; done
 [ "$ok" = 1 ] || fail "not healthy after the switch (api=$a site=$s); to go back: $BACK"
 trap - ERR
+
+# ---- 3. prune old releases (best effort) --------------------------------------------------------
+# Release dirs are read-only by design, so make each one writable before removing it. Neither
+# chmod -R nor rm -rf follows symlinks, so the persistent data dir behind `data` is never touched.
+KEEP=${RELEASE_KEEP:-3}; PRUNED=(); PRUNE_NOTE=
+if ! [[ "$KEEP" =~ ^[1-9][0-9]*$ ]]; then
+  PRUNE_NOTE="skipped (RELEASE_KEEP='$KEEP' is not a positive integer)"
+else
+  n=0
+  while IFS= read -r id; do
+    n=$((n + 1))
+    if [ "$n" -le "$KEEP" ] || [ "$id" = "$TARGET" ] || [ "$id" = "$PREV_ID" ]; then continue; fi
+    d=$ROOT/releases/$id
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    if chmod -R u+w -- "$d" 2>/dev/null; rm -rf -- "$d" 2>/dev/null; [ ! -e "$d" ]; then PRUNED+=("$id")
+    else echo "WARNING: could not fully remove old release $d"; fi
+  done < <(find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' \
+             | grep -E '^[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$' | sort -r)
+  PRUNE_NOTE="${#PRUNED[@]} old release(s) removed, newest $KEEP kept${PRUNED:+ (${PRUNED[*]})}"
+fi
+
 echo "----- RELEASE SWITCH COMPLETED ($KIND) -----"
 echo "  previous release: $PREV_ID (commit ${PREV_COMMIT:-?})"
 echo "  active release:   $TARGET (commit $NEW_COMMIT)"
 echo "  health:           api /healthz $a, site /en $s"
 echo "  restarted:        cyberalertx-api, cyberalertx-frontend, cyberalertx-run"
+echo "  pruned:           $PRUNE_NOTE"
 echo "  unchanged:        .env, units and drop-ins, timers, Telegram hold, analytics, data, database"
 echo "  to go back:       $BACK"

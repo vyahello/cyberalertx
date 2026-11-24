@@ -145,6 +145,73 @@ def test_concurrent_switch_is_refused(env: dict[str, str]) -> None:
         holder.kill()
 
 
+# ----- pruning old releases after a healthy switch -----------------------------------
+EXTRA = ["20261101-0900-aaaaaaa", "20261102-0900-bbbbbbb", "20261103-0900-ccccccc"]
+
+
+def _add_readonly_releases(env: dict[str, str], ids: list[str]) -> None:
+    for rid in ids:
+        r = Path(env["ROOT"]) / "releases" / rid
+        (r / "venv" / "bin").mkdir(parents=True)
+        _exe(r / "venv" / "bin" / "python", "exit 0\n")
+        (r / "frontend" / ".next").mkdir(parents=True)
+        (r / "frontend" / ".next" / "BUILD_ID").write_text("x")
+        (r / "RELEASE").write_text(f"release_id={rid}\ncommit={rid[-7:] + '2' * 33}\n")
+        (r / "pkg").mkdir()
+        (r / "pkg" / "app.py").write_text("x")
+        (r / "data").symlink_to(env["RB_DATA"])
+        for p in (r / "pkg" / "app.py", r / "pkg"):  # read-only, like real releases
+            p.chmod(0o444 if p.is_file() else 0o555)
+
+
+def _releases(env: dict[str, str]) -> list[str]:
+    return sorted(p.name for p in (Path(env["ROOT"]) / "releases").iterdir())
+
+
+def test_healthy_switch_prunes_to_the_newest_three(env: dict[str, str]) -> None:
+    _add_readonly_releases(env, EXTRA)
+    (Path(env["RB_DATA"]) / "keep.db").write_text("data")
+    r = _run(SWITCH, env, NEW)
+    assert r.returncode == 0, r.stdout + r.stderr
+    # newest three are OLD, NEW and EXTRA[2]; the two oldest go, read-only or not
+    assert _releases(env) == [EXTRA[2], OLD, NEW]
+    assert f"2 old release(s) removed, newest 3 kept ({EXTRA[1]} {EXTRA[0]})" in r.stdout
+    assert (Path(env["RB_DATA"]) / "keep.db").read_text() == "data"  # data behind the symlink survives
+
+
+def test_prune_never_removes_the_active_or_previous_release(env: dict[str, str]) -> None:
+    _add_readonly_releases(env, EXTRA)
+    env = {**env, "RELEASE_KEEP": "1"}
+    assert _run(SWITCH, env, OLD).returncode == 0  # already active: no-op, nothing pruned
+    assert len(_releases(env)) == 5
+    r = _run(SWITCH, env, EXTRA[0])  # rollback to the oldest release
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _current(env) == EXTRA[0]
+    assert _releases(env) == [EXTRA[0], OLD, NEW]  # target + previous + newest
+
+
+def test_failed_switch_prunes_nothing(env: dict[str, str]) -> None:
+    _add_readonly_releases(env, EXTRA)
+    Path(env["TMP"], "http_code").write_text("502\n")
+    assert _run(SWITCH, env, NEW).returncode == 1
+    assert len(_releases(env)) == 5
+
+
+@pytest.mark.parametrize("keep", ["0", "abc", "-2"])
+def test_invalid_keep_skips_pruning_but_switch_succeeds(env: dict[str, str], keep: str) -> None:
+    _add_readonly_releases(env, EXTRA)
+    r = _run(SWITCH, {**env, "RELEASE_KEEP": keep}, NEW)
+    assert r.returncode == 0 and "pruned:           skipped" in r.stdout
+    assert len(_releases(env)) == 5
+
+
+def test_unrecognised_dirs_in_releases_are_left_alone(env: dict[str, str]) -> None:
+    _add_readonly_releases(env, EXTRA)
+    (Path(env["ROOT"]) / "releases" / "notes").mkdir()
+    assert _run(SWITCH, {**env, "RELEASE_KEEP": "1"}, NEW).returncode == 0
+    assert "notes" in _releases(env)
+
+
 # ----- switch_when_idle.sh -----------------------------------------------------------
 def test_idle_writers_hand_over_to_the_switch(env: dict[str, str]) -> None:
     r = _run(IDLE, env, NEW, "5")
