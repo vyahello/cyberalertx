@@ -272,8 +272,18 @@ def status_label(brief: EditorialBrief) -> str:
     return label
 
 
-@scene("dossier")
-def dossier(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
+#: The background emblem, as seen (EN, UA).
+_EMBLEM = {"terminal": ("a terminal-window emblem", "емблема вікна терміналу"),
+           "globe": ("a globe emblem", "емблема глобуса"), "mail": ("an envelope emblem", "емблема конверта"),
+           "unlock": ("an open-padlock emblem", "емблема відкритого замка"),
+           "shieldx": ("a crossed-shield emblem", "емблема перекресленого щита"),
+           "warn": ("a warning-triangle emblem", "емблема трикутника-попередження"),
+           "user": ("a person emblem", "емблема людини"), "lock": ("a padlock emblem", "емблема замка"),
+           "file": ("a document emblem", "емблема документа")}
+
+
+def _cover(brief: EditorialBrief) -> tuple[_Look, str, list[str], str, tuple[str, str]]:
+    """What the cover sets, whatever its layout: (look, lead, secondary names, status tag, figure)."""
     look = _LOOKS.get(brief.category, _LOOKS["other"])
     lead, rest = _subject(brief)
     if not lead:
@@ -282,7 +292,33 @@ def dossier(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     if status == "ANALYSIS":
         # Analysis, guidance or opinion: the kicker says so, never an incident category.
         look, status = _Look("ANALYSIS", "file", look.field0, look.field1, look.accent), ""
-    fig = _figure(brief)
+    return look, lead, rest, status, _figure(brief)
+
+
+def alt_for(brief: EditorialBrief) -> tuple[str, str]:
+    """The cover as drawn: kicker, name, the secondary names that fit every
+    layout, status tag, figure and emblem (identical in all three layouts)."""
+    look, lead, rest, status, fig = _cover(brief)
+    shown = T.fit("  /  ".join(rest), 46, 860, "ui") if rest else ""
+    rest_seen = [r for r in rest if r in shown]
+    en = f"Illustration: an editorial cover reading '{lead}' under the heading '{look.word}'"
+    ua = f"Ілюстрація: редакційна обкладинка з написом «{lead}» під заголовком «{look.word}»"
+    if rest_seen:
+        en += ", with " + " and ".join(f"'{r}'" for r in rest_seen)
+        ua += ", також " + " і ".join(f"«{r}»" for r in rest_seen)
+    if status:
+        en += f", tagged '{status}'"
+        ua += f", з позначкою «{status}»"
+    if fig[0]:
+        en += f", and the figure '{fig[0]}'" + (f" {fig[1]}" if fig[1] else "")
+        ua += f", і цифрою «{fig[0]}»"
+    emb_en, emb_ua = _EMBLEM.get(look.icon, ("an emblem", "емблема"))
+    return f"{en}, over {emb_en}.", f"{ua}, на тлі: {emb_ua}."
+
+
+@scene("dossier")
+def dossier(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
+    look, lead, rest, status, fig = _cover(brief)
     layout = rng.choice((_poster, _band, _split))
     layout(doc, look, lead, rest, status, fig, rng)
     vignette(doc, 0.45)

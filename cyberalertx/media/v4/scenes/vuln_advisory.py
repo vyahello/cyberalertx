@@ -60,6 +60,8 @@ class _Adv:
     urged: bool = False
     #: The sources say exploitation is suspected or possible, not confirmed.
     suspected: bool = False
+    #: Releases that carry the fix, as the sources name them ("fixed in 2.4.71").
+    versions: list[str] = field(default_factory=list)
 
 
 #: Wording that states exploitation of the story's flaw (lower-case source text).
@@ -175,6 +177,7 @@ def _facts(brief: EditorialBrief) -> _Adv:
     return _Adv(name=name, others=others[:3], cves=cves, kev_total=kev_total if kev else 0, urged=urged,
                 flaws=flaws, flaws_approx=bool(brief.facts.get("flaws_approx")), exploited=exploited,
                 patched=patched, proof=proof, sev=sev, kind=_kind(t, name), kev=kev, suspected=suspected,
+                versions=[str(v) for v in brief.facts.get("versions", [])][:3],
                 wallet=bool(re.search(r"wallet|crypto|seed phrase|гаманц", t)))
 
 
@@ -216,9 +219,11 @@ _KINDS: tuple[tuple[str, str], ...] = (
     ("database", r"postgres|mysql|mongodb|database|бази даних"),
     ("code", r"\bgit\b|repositor"),
     ("appliance", r"\besg\b|email (security )?gateway|broadworks|freeswitch|openwave|voip|appliance|firewall|"
-                  r"router|gateway"),
+                  r"router|gateway|big-ip|netscaler|expressway|fortigate|fortios|pan-os|sonicwall|citrix adc"),
+    ("cpu", r"firmware|bios\b|uefi|прошивк"),
     ("os", r"windows|clfs|kb\d{6}|macos|zoom workplace|laptop|microsoft|patch tuesday|outlook"),
-    ("server", r"server|apache|http|openssh|nginx|backup|ahsay|orchestra|\bsap\b|windchill|quay|registry|ssh"),
+    ("server", r"server|apache|http|openssh|nginx|backup|ahsay|orchestra|\bsap\b|windchill|quay|registry|ssh|"
+               r"vcenter|esxi|hypervisor|exchange|sharepoint|data cent"),
 )
 
 
@@ -227,7 +232,8 @@ def _kind(text: str, name: str) -> str:
         for kind, pat in _KINDS:
             if re.search(pat, src):
                 return kind
-    return "server"
+    # No hardware or server wording: a language, CMS, library or application.
+    return "software"
 
 
 
@@ -513,13 +519,132 @@ def _catalogue(doc: Doc, a: _Adv, rng: random.Random) -> None:
     vignette(doc, 0.4)
 
 
+# ---------------------------------------------------------------- C: ledger (several flaws)
+
+def _count(a: _Adv) -> int:
+    try:
+        return int(re.sub(r"[^\d]", "", a.flaws or "") or 0)
+    except ValueError:
+        return 0
+
+
+def _ledger(doc: Doc, a: _Adv, rng: random.Random) -> None:
+    """Several flaws: the stated count and the story's identifiers on the left;
+    the product with its status mark on the right, and beneath it one marker
+    per flaw the sources count (up to 40). A larger batch shows the count
+    alone: no markers that would pretend to show each flaw."""
+    p = doc.pal
+    st_label, st_col = _status(a, p)
+    doc.rect(0, 0, 1600, 900, doc.lin([(0, "#151D2E", 1), (1, "#06080E", 1)], 0, 0, 0.35, 1))
+    grid(doc, 80, 0.10)
+    size = fit_size(a.name, 140, 820)
+    base = 86 + T.cap_height(size, "display")
+    doc.text(a.name, 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
+    y = base + 30
+    if a.others:
+        doc.text(T.fit("+ " + ", ".join(a.others), 30, 700, "ui"), 80, base + 56, 30, p.muted, "ui")
+        y += 48
+    b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A")
+    if a.sev:
+        pill(doc, 80, b.b + 22, a.sev, fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
+    figure = ("~" if a.flaws_approx else "") + a.flaws
+    big = 190
+    fy = 720
+    w = doc.text(figure, 74, fy, big, st_col, "display", tracking=-big * 0.03)
+    doc.text("flaws fixed" if a.patched else "flaws", 74 + w + 22, fy, 58, "#FFFFFF", "ui")
+    if a.cves:
+        cw = doc.text(a.cves[0], 80, fy + 92, 40, "#FFFFFF", "mono_bold")
+        if len(a.cves) > 1:
+            doc.text(f"+{len(a.cves) - 1} more", 80 + cw + 20, fy + 92, 30, p.muted, "mono")
+    n = _count(a)
+    markers = 2 <= n <= 40
+    slot = Box(880, 150, 660, 430 if markers else 600)
+    anchor = _draw_product(doc, a, slot, st_col, rng)
+    _mark(doc, st_label, anchor[0], anchor[1], 60, st_col, rng)
+    if markers:
+        cols = n if n <= 10 else (10 if n <= 20 else 10)
+        cell = 52 if n <= 10 else (44 if n <= 20 else 34)
+        gap = cell * 0.32
+        rows = (n + cols - 1) // cols
+        gw = cols * cell + (cols - 1) * gap
+        gx0 = slot.cx - gw / 2
+        gy0 = 640 + (200 - (rows * cell + (rows - 1) * gap)) / 2
+        for i in range(n):
+            cx = gx0 + (i % cols) * (cell + gap)
+            cy = gy0 + (i // cols) * (cell + gap)
+            if a.patched:
+                doc.rect(cx, cy, cell, cell, st_col, cell * 0.2, opacity=0.92)
+                icon(doc, "check", cx + cell / 2, cy + cell / 2, cell * 0.62, "#0A0F1A", 3.4)
+            else:
+                doc.rect(cx, cy, cell, cell, "none", cell * 0.2, stroke=st_col, sw=4)
+                doc.circle(cx + cell / 2, cy + cell / 2, cell * 0.13, st_col)
+    doc.focus = Box(30, 30, 1540, 866)
+    vignette(doc, 0.35)
+
+
+# ---------------------------------------------------------------- D: release (fixed versions stated)
+
+def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
+    """A fix with named releases: the product and the versions that carry the
+    fix, as the sources give them, beside the product."""
+    p = doc.pal
+    st_label, st_col = _status(a, p)
+    doc.rect(0, 0, 1600, 900, doc.lin([(0, "#152420", 1), (1, "#070D0B", 1)], 0, 0, 0.35, 1))
+    grid(doc, 80, 0.08)
+    size = fit_size(a.name, 140, 900)
+    base = 86 + T.cap_height(size, "display")
+    doc.text(a.name, 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
+    y = base + 30
+    if a.others:
+        doc.text(T.fit("+ " + ", ".join(a.others), 30, 760, "ui"), 80, base + 56, 30, p.muted, "ui")
+        y += 48
+    b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A")
+    yy = b.b + 40
+    if a.sev:
+        pill(doc, 80, yy, a.sev, fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
+        yy += 90
+    # the release card
+    cx0, cy0, cw = 80, yy + 10, 640
+    ch = 110 + 96 * len(a.versions)
+    doc.shadow(cx0, cy0, cw, ch, 14, 1.0)
+    doc.rect(cx0, cy0, cw, ch, "#F4F7F5", 14)
+    doc.rect(cx0, cy0, cw, 12, st_col, 6)
+    doc.text("FIXED IN", cx0 + 36, cy0 + 72, 30, "#3A4A42", "ui_bold", tracking=6)
+    for i, v in enumerate(a.versions):
+        vy = cy0 + 110 + i * 96
+        doc.rect(cx0 + 30, vy, cw - 60, 76, "#E1EBE5", 10)
+        icon(doc, "check", cx0 + 70, vy + 38, 36, st_col, 4)
+        doc.text(v, cx0 + 110, vy + 38 + T.cap_height(46, "mono_bold") / 2, 46, "#13201A", "mono_bold")
+    if a.cves:
+        doc.text(a.cves[0], 80, min(cy0 + ch + 70, 860), 40, "#FFFFFF", "mono_bold")
+    slot = Box(860, 210, 680, 560)
+    anchor = _draw_product(doc, a, slot, st_col, rng)
+    _mark(doc, st_label, anchor[0], anchor[1], 64, st_col, rng)
+    doc.focus = Box(30, 30, 1540, 866)
+    vignette(doc, 0.35)
+
+
+def composition(a: _Adv) -> str:
+    """The advisory's composition, chosen from the story's own facts (never at
+    random): the KEV catalogue; a ledger of the flaws the sources count; the
+    releases that carry a stated fix; else the product on a dark stage for an
+    exploitation or a fix, or on a paper bulletin for a disclosure."""
+    if a.kev and a.cves:
+        return "catalogue"
+    if _count(a) >= 3:
+        return "ledger"
+    if a.patched and a.versions and not a.exploited:
+        return "release"
+    if a.exploited or a.suspected or a.patched:
+        return "stage"
+    return "bulletin"
+
+
 @scene("vuln_advisory")
 def vuln_advisory(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     a = _facts(brief)
-    if a.kev and a.cves:
-        _catalogue(doc, a, rng)
-        return
-    rng.choice((_stage, _stage, _bulletin))(doc, a, rng)
+    {"catalogue": _catalogue, "ledger": _ledger, "release": _release, "stage": _stage,
+     "bulletin": _bulletin}[composition(a)](doc, a, rng)
 
 
 _STATUS_UA = {"EXPLOITED": "EXPLOITED", "PROOF OF CONCEPT": "PROOF OF CONCEPT", "PATCH AVAILABLE": "PATCH AVAILABLE",
@@ -544,5 +669,18 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     what_ua = f"бюлетень безпеки для {a.name}" if a.name != "Advisory" else "бюлетень безпеки"
     sev_en = f" and '{a.sev}'" if a.sev else ""
     sev_ua = f" і «{a.sev}»" if a.sev else ""
-    return (f"Illustration: {what_en}, marked '{status}'{sev_en}.",
-            f"Ілюстрація: {what_ua} з позначкою «{_STATUS_UA[status]}»{sev_ua}.")
+    en = f"Illustration: {what_en}, marked '{status}'{sev_en}"
+    ua = f"Ілюстрація: {what_ua} з позначкою «{_STATUS_UA[status]}»{sev_ua}"
+    comp = composition(a)
+    if comp == "ledger":
+        n = ("~" if a.flaws_approx else "") + a.flaws
+        markers = 2 <= _count(a) <= 40
+        en += f", with the figure '{n}' flaws" + (", one marker per flaw" if markers else "")
+        ua += f", кількість вразливостей: «{n}»" + (", по позначці на кожну" if markers else "")
+    elif comp == "release":
+        vs_en = " and ".join(f"'{v}'" for v in a.versions)
+        vs_ua = " і ".join(f"«{v}»" for v in a.versions)
+        one = len(a.versions) == 1
+        en += f", with a release card listing the fixed version{'' if one else 's'} {vs_en}"
+        ua += f", з карткою випуску: виправлен{'а версія' if one else 'і версії'} {vs_ua}"
+    return en + ".", ua + "."

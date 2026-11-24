@@ -336,11 +336,42 @@ def printer3d(doc: Doc, cx: float, cy: float, w: float, mark: str, rng: random.R
     return dx + w * 0.3 + 4, dy + h * 0.05
 
 
+def software(doc: Doc, cx: float, cy: float, w: float, mark: str, rng: random.Random) -> Pt:
+    """A software package: an application window with a source pane of
+    placeholder lines, one of them marked. No text, no invented names or
+    numbers: the product's name is set by the scene, not here."""
+    h = w * 0.72
+    x, y = cx - w / 2, cy - h / 2
+    doc.shadow(x, y, w, h, 14, 1.0)
+    doc.rect(x, y, w, h, "#101826", 14, stroke="#3B4A68", sw=2)
+    doc.rect(x, y, w, 46, "#1A2436", 14)
+    doc.rect(x, y + 32, w, 14, "#1A2436")
+    for i in range(3):
+        doc.circle(x + 24 + i * 18, y + 23, 6, ("#FF5F57", "#FEBC2E", "#28C840")[i], opacity=0.85)
+    gx = x + w * 0.1
+    doc.rect(x, y + 46, w * 0.08, h - 46, "#0C1320")
+    rows = 11
+    step = (h - 70) / rows
+    hit = (cx, cy)
+    widths = (0.52, 0.34, 0.61, 0.28, 0.47, 0.66, 0.39, 0.55, 0.31, 0.58, 0.42)
+    for i in range(rows):
+        yy = y + 62 + i * step
+        indent = (0, 1, 1, 2, 2, 1, 2, 2, 1, 0, 1)[i] * w * 0.04
+        doc.rect(x + w * 0.025, yy + step * 0.18, w * 0.035, step * 0.28, "#26324A", 2)
+        if i == 6:
+            doc.rect(x + 8, yy - step * 0.05, w - 16, step * 0.78, mark, 6, opacity=0.18)
+            doc.rect(x + 8, yy - step * 0.05, 6, step * 0.78, mark)
+            hit = (gx + indent + w * widths[i] * 0.5, yy + step * 0.32)
+        doc.rect(gx + indent, yy + step * 0.12, w * widths[i] * 0.86, step * 0.4,
+                 mark if i == 6 else "#2C3A55", step * 0.2, opacity=0.9 if i == 6 else 1.0)
+    return hit
+
+
 DRAW = {"server": server, "appliance": appliance, "cpu": cpu, "phone": handset, "browser": browser,
-        "database": database, "os": laptop, "code": editor, "printer": printer3d}
+        "database": database, "os": laptop, "code": editor, "printer": printer3d, "software": software}
 # Width each drawing is designed for, relative to the slot it is given.
 SCALE = {"server": 0.82, "appliance": 0.82, "cpu": 0.72, "phone": 0.36, "browser": 0.86, "database": 0.5,
-         "os": 0.78, "code": 0.74, "printer": 0.55}
+         "os": 0.78, "code": 0.74, "printer": 0.55, "software": 0.8}
 # Height / width of each drawing (to fit a slot by height as well).
 ASPECT = {"server": 0.5, "appliance": 0.35, "cpu": 0.85, "phone": 2.1, "browser": 0.7, "database": 1.45,
-          "os": 0.75, "code": 0.85, "printer": 1.1}
+          "os": 0.75, "code": 0.85, "printer": 1.1, "software": 0.72}

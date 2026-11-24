@@ -483,7 +483,28 @@ def extract_facts(title: str, excerpt: str, post: str) -> dict[str, Any]:
     cves = sorted({c.upper() for c in _CVE.findall(" ".join((title, post, excerpt)))})
     if cves:
         facts["cves"] = cves[:4]
+    versions = fixed_versions(f"{title}. {excerpt}")       # the sources only, never our summary
+    if versions:
+        facts["versions"] = versions
     return facts
+
+
+#: "fixed in 2.4.71", "versions 1.31.9 and 1.30.7", "update to v1.7.29": the
+#: releases that carry the fix, as the sources write them (dotted versions only).
+_FIX_CONTEXT = re.compile(r"fixed in|patched in|addressed in|resolved in|fixed versions?|updated? to|upgrade to|"
+                          r"released?|patches? (?:are|is) available in|fix(?:es)? (?:is|are) (?:in|available in)|"
+                          r"виправлен\w* у|оновлен\w* до|у версі", re.I)
+_VERSION = re.compile(r"(?<![\w.])v?(\d{1,4}\.\d{1,4}(?:\.\d{1,5}){1,2})(?![\w.]*\d)")
+
+
+def fixed_versions(text: str, limit: int = 3) -> list[str]:
+    out: list[str] = []
+    for m in _FIX_CONTEXT.finditer(text):
+        window = re.split(r"[.;:!?](?:\s|$)", text[m.end():m.end() + 70])[0]
+        for v in _VERSION.findall(window):
+            if v not in out:
+                out.append(v)
+    return out[:limit]
 
 
 #: A protocol version stays part of the name: "HTTP/2", "HTTP/3".
