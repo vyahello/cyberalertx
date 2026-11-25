@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { cveHref, type CveLinks } from "@/lib/cve";
 
 /**
  * Renders model-written prose safely: text only, never HTML.
@@ -7,7 +8,8 @@ import { Fragment, type ReactNode } from "react";
  *   - paragraphs separated by blank lines
  *   - ```fenced``` blocks → <pre><code> (commands, config, IOC lists)
  *   - `inline code` → <code> (paths, hashes, IPs, domains, commands)
- *   - CVE identifiers → links to their NVD record
+ *   - CVE identifiers → links to their record, only when `links` (the post's
+ *     `cve_links`) has one; an unverified ID stays text
  *
  * Everything else is plain text. Output is React text nodes, so nothing a
  * model writes can inject markup.
@@ -15,7 +17,7 @@ import { Fragment, type ReactNode } from "react";
 const CVE_RE = /\bCVE-\d{4}-\d{4,7}\b/g;
 const INLINE_RE = /(`[^`\n]+`|\bCVE-\d{4}-\d{4,7}\b)/g;
 
-function renderInline(text: string): ReactNode[] {
+function renderInline(text: string, links: CveLinks): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(INLINE_RE)) {
@@ -24,11 +26,17 @@ function renderInline(text: string): ReactNode[] {
     const token = m[0];
     if (token.startsWith("`")) {
       out.push(<code key={`c${idx}`}>{token.slice(1, -1)}</code>);
+    } else if (!cveHref(token, links)) {
+      out.push(
+        <span key={`v${idx}`} className="whitespace-nowrap">
+          {token}
+        </span>,
+      );
     } else {
       out.push(
         <a
           key={`v${idx}`}
-          href={`https://nvd.nist.gov/vuln/detail/${token}`}
+          href={cveHref(token, links)}
           target="_blank"
           rel="noopener noreferrer"
           className="whitespace-nowrap"
@@ -43,7 +51,15 @@ function renderInline(text: string): ReactNode[] {
   return out;
 }
 
-export function RichText({ text, className }: { text: string | undefined; className?: string }) {
+export function RichText({
+  text,
+  className,
+  links,
+}: {
+  text: string | undefined;
+  className?: string;
+  links?: CveLinks;
+}) {
   const body = (text ?? "").trim();
   if (!body) return null;
 
@@ -63,7 +79,7 @@ export function RichText({ text, className }: { text: string | undefined; classN
               .map((p) => p.trim())
               .filter(Boolean)
               .map((p, j) => (
-                <p key={j}>{renderInline(p)}</p>
+                <p key={j}>{renderInline(p, links)}</p>
               ))}
           </Fragment>
         ),
@@ -73,8 +89,8 @@ export function RichText({ text, className }: { text: string | undefined; classN
 }
 
 /** Inline-only variant for list items and single sentences. */
-export function InlineText({ text }: { text: string }) {
-  return <>{renderInline(text)}</>;
+export function InlineText({ text, links }: { text: string; links?: CveLinks }) {
+  return <>{renderInline(text, links)}</>;
 }
 
 export { CVE_RE };

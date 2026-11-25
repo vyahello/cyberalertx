@@ -91,10 +91,10 @@ for (const lang of ["en", "ua"] as const) {
     await expect(page.locator("main [data-severity]").first()).toBeVisible();
     await expect(page.getByRole("complementary", { name: lang === "en" ? "At a glance" : "Коротко" })).toBeVisible();
     await expect(page.locator("#sec-sources")).toBeVisible();
-    // Every CVE chip links to its own record.
-    for (const chip of await page.locator('main a[href*="nvd.nist.gov/vuln/detail/CVE-"]').all()) {
+    // Every CVE link goes to its own (verified) record: NVD, or CVE.org while NVD catches up.
+    for (const chip of await page.locator('main a[href*="nvd.nist.gov/vuln/detail/CVE-"], main a[href*="cve.org/CVERecord"]').all()) {
       const href = (await chip.getAttribute("href")) ?? "";
-      const id = href.split("/").pop()!;
+      const id = href.split(/[/=]/).pop()!;
       expect(id).toMatch(/^CVE-\d{4}-\d{4,7}$/);
     }
     // The illustration is the story's own canonical image with its alt text.

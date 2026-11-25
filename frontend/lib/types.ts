@@ -189,6 +189,9 @@ export interface EventPeer {
 
 export interface LocalizedThreatPost {
   id: string;
+  /** {CVE ID: record page} for the CVE ids this post may link (named in the
+   *  source and verified to have a public record). Others are shown unlinked. */
+  cve_links?: Record<string, string>;
   source: string;
   source_url: string;
   source_tier: SourceTier;

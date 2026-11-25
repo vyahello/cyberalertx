@@ -12,13 +12,17 @@ from __future__ import annotations
 
 import html
 import re
-from typing import Any, Sequence
+from contextvars import ContextVar
+from typing import Any, Mapping, Sequence
 
 # Bare CVE identifiers (e.g. "CVE-2026-45247") that the AI writes into the
 # summary / quick facts are plain text — Telegram doesn't auto-link them. We
-# turn each into a link to its canonical NVD page (the URL is deterministic
-# from the id, so this needs no lookup against the references array).
+# link each one whose record we verified exists: the payload's `cve_links`
+# ({ID: NVD or CVE.org page}, api/app.py). An ID without one (no published
+# record yet, a typo in the source) stays plain text: a sent post cannot be
+# corrected, so it never carries a link to a "CVE ID Not Found" page.
 _CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.IGNORECASE)
+_CVE_LINKS: ContextVar[Mapping[str, str]] = ContextVar("cve_links", default={})
 
 
 # `short_summary` opens with a source-attribution clause by contract
@@ -144,14 +148,19 @@ def _esc(text: str) -> str:
 
 
 def _linkify_cves(escaped_text: str) -> str:
-    """Wrap CVE identifiers in a link to their NVD detail page.
+    """Wrap verified CVE identifiers in a link to their record page.
 
     Runs on already-escaped text. CVE ids contain only `[A-Z0-9-]`, so they're
     untouched by HTML-escaping and safe to match/wrap here without re-escaping.
+    Only IDs in the payload's `cve_links` are linked; the rest stay text.
     """
+    links = _CVE_LINKS.get()
+
     def _repl(m: re.Match[str]) -> str:
-        cve = m.group(0).upper()
-        return f'<a href="https://nvd.nist.gov/vuln/detail/{cve}">{m.group(0)}</a>'
+        url = links.get(m.group(0).upper(), "")
+        if not url.startswith(("https://nvd.nist.gov/vuln/detail/", "https://www.cve.org/CVERecord?id=")):
+            return m.group(0)
+        return f'<a href="{html.escape(url, quote=True)}">{m.group(0)}</a>'
 
     return _CVE_RE.sub(_repl, escaped_text)
 
@@ -630,6 +639,15 @@ def render_buttons(payload: dict[str, Any], *, locale: str, base_url: str) -> di
 def _blocks(payload: dict[str, Any], *, locale: str) -> list[tuple[str, str, int]]:
     """(name, html, priority) in display order. Priority 0 = always shown;
     higher numbers are optional and added in ascending order."""
+    links = payload.get("cve_links")
+    token = _CVE_LINKS.set({str(k).upper(): str(v) for k, v in links.items()} if isinstance(links, dict) else {})
+    try:
+        return _build_blocks(payload, locale=locale)
+    finally:
+        _CVE_LINKS.reset(token)
+
+
+def _build_blocks(payload: dict[str, Any], *, locale: str) -> list[tuple[str, str, int]]:
     content = (payload.get("translations") or {}).get(locale)
     if not content:
         raise ValueError(f"payload has no '{locale}' translation")

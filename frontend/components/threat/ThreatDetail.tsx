@@ -9,6 +9,7 @@ import { ShareBar } from "@/components/share/ShareBar";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { ReportProblem } from "./ReportProblem";
 import { cn } from "@/lib/cn";
+import { isCveRef, resolveRefs, type CveLinks } from "@/lib/cve";
 import { evidenceOf, unknownsOf } from "@/lib/evidence";
 import { strings } from "@/lib/i18n";
 import { topicForCategory } from "@/lib/topics";
@@ -53,7 +54,6 @@ function words(c: LocalizedContent): number {
     .filter(Boolean).length;
 }
 
-const isCve = (r: ThreatReference) => r.type === "cve" || /^CVE-\d{4}-\d{4,7}$/i.test(r.label.trim());
 
 /**
  * The brief as one article. Header: what kind of story, how severe and what
@@ -93,9 +93,11 @@ export function ThreatDetail({ post, lang }: Props) {
   const unknowns = unknownsOf(post, lang);
   const topic = topicForCategory(post.category);
   const readingSeconds = Math.round((words(c) / WPM[lang]) * 60);
-  const refs = (c.references ?? []).filter((r) => r.url && r.label);
-  const cves = refs.filter(isCve);
-  const advisories = refs.filter((r) => !isCve(r));
+  // CVE ids link only to a verified record (`cve_links`); an unverified id is a plain chip.
+  const links = post.cve_links;
+  const refs = resolveRefs(c.references, links);
+  const cves = refs.filter(isCveRef);
+  const advisories = refs.filter((r) => !isCveRef(r));
   const why = c.why_it_matters?.trim();
 
   const hasWhat = Boolean(opener || c.detail_body?.trim());
@@ -235,10 +237,10 @@ export function ThreatDetail({ post, lang }: Props) {
                 <div className="mt-4">
                   {opener && (
                     <p>
-                      <InlineText text={opener} />
+                      <InlineText text={opener} links={links} />
                     </p>
                   )}
-                  <RichText text={c.detail_body} className="mt-4" />
+                  <RichText text={c.detail_body} className="mt-4" links={links} />
                 </div>
               </section>
             )}
@@ -249,7 +251,7 @@ export function ThreatDetail({ post, lang }: Props) {
                   {s.detail_why}
                 </h2>
                 <p className="mt-4 rounded-md border border-line border-l-[3px] border-l-signal bg-ground-raised px-5 py-4">
-                  <InlineText text={why} />
+                  <InlineText text={why} links={links} />
                 </p>
               </section>
             )}
@@ -275,7 +277,7 @@ export function ThreatDetail({ post, lang }: Props) {
                     <ol className="mt-2 list-decimal space-y-2 pl-6 marker:font-sans marker:text-ink-faint">
                       {checks.map((step) => (
                         <li key={step} className="pl-1">
-                          <InlineText text={step} />
+                          <InlineText text={step} links={links} />
                         </li>
                       ))}
                     </ol>
@@ -300,7 +302,7 @@ export function ThreatDetail({ post, lang }: Props) {
                           {i + 1}
                         </span>
                         <span className="min-w-0 pt-0.5">
-                          <InlineText text={item} />
+                          <InlineText text={item} links={links} />
                         </span>
                       </li>
                     ))}
@@ -312,7 +314,7 @@ export function ThreatDetail({ post, lang }: Props) {
                     <ol className="mt-2 list-decimal space-y-1.5 pl-6 marker:font-sans marker:text-ink-faint">
                       {recovery.map((step) => (
                         <li key={step} className="pl-1">
-                          <InlineText text={step} />
+                          <InlineText text={step} links={links} />
                         </li>
                       ))}
                     </ol>
@@ -326,7 +328,7 @@ export function ThreatDetail({ post, lang }: Props) {
                         <li key={item} className="flex gap-3">
                           <span aria-hidden className="mt-[0.62em] h-[2px] w-3 shrink-0 rounded-full bg-sev-critical" />
                           <span>
-                            <InlineText text={item} />
+                            <InlineText text={item} links={links} />
                           </span>
                         </li>
                       ))}
@@ -341,7 +343,7 @@ export function ThreatDetail({ post, lang }: Props) {
                 <h2 id="sec-facts" className={H2}>
                   {s.detail_key_facts}
                 </h2>
-                <KeyFacts facts={facts} />
+                <KeyFacts facts={facts} links={links} />
               </section>
             )}
 
@@ -393,7 +395,7 @@ function norm(text: string): string {
 }
 
 /** "Label: value" facts become a definition list; anything else a list. */
-function KeyFacts({ facts }: { facts: string[] }) {
+function KeyFacts({ facts, links }: { facts: string[]; links: CveLinks }) {
   const pairs = facts.map((f) => {
     const m = f.match(/^([^:]{2,40}):\s+(.+)$/);
     return m ? { label: m[1].trim(), value: m[2].trim() } : null;
@@ -405,7 +407,7 @@ function KeyFacts({ facts }: { facts: string[] }) {
           <div key={p!.label + p!.value} className="contents">
             <dt className="text-ink-faint">{p!.label}</dt>
             <dd className="text-ink">
-              <InlineText text={p!.value} />
+              <InlineText text={p!.value} links={links} />
             </dd>
           </div>
         ))}
@@ -418,7 +420,7 @@ function KeyFacts({ facts }: { facts: string[] }) {
         <li key={f} className="flex gap-3">
           <span aria-hidden className="mt-[0.7em] h-1.5 w-1.5 shrink-0 rounded-full bg-signal" />
           <span>
-            <InlineText text={f} />
+            <InlineText text={f} links={links} />
           </span>
         </li>
       ))}
@@ -445,19 +447,30 @@ function TechnicalDetails({
           <ul className="mt-3 flex flex-wrap gap-2">
             {cves.map((r) => (
               <li key={r.label}>
-                <a
-                  href={r.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-line bg-ground-raised px-3 font-mono text-[0.875rem] text-ink no-underline transition-colors hover:border-signal/60 hover:text-signal-hover"
-                >
-                  {r.label}
-                  <ArrowUpRight aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
-                  <span className="sr-only"> ({s.new_tab})</span>
-                </a>
+                {r.url ? (
+                  <a
+                    href={r.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-line bg-ground-raised px-3 font-mono text-[0.875rem] text-ink no-underline transition-colors hover:border-signal/60 hover:text-signal-hover"
+                  >
+                    {r.label}
+                    <ArrowUpRight aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
+                    <span className="sr-only"> ({s.new_tab})</span>
+                  </a>
+                ) : (
+                  <span
+                    data-cve-unpublished=""
+                    title={s.cve_unpublished}
+                    className="inline-flex min-h-[40px] items-center rounded-md border border-dashed border-line px-3 font-mono text-[0.875rem] text-ink-muted"
+                  >
+                    {r.label}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
+          {cves.some((r) => !r.url) && <p className="mt-2 text-small text-ink-faint">{s.cve_unpublished}</p>}
         </div>
       )}
       {advisories.length > 0 && (

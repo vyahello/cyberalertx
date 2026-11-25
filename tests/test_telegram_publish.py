@@ -634,9 +634,10 @@ def _rich(item: NewsItem, locale: str = "en", **kw: Any) -> dict[str, Any]:
 
 def test_layout_headline_what_why_status_source_and_link() -> None:
     item = _item("lay")
-    msg = render_message(_rich(item, title="RCE in Foo", plain="Attackers can take over Foo servers.",
-                               summary="BleepingComputer reports that CVE-2026-1111 in Foo 4.2 is exploited against exposed servers."),
-                         locale="en", base_url="https://cyberalertx.com")
+    p = _rich(item, title="RCE in Foo", plain="Attackers can take over Foo servers.",
+              summary="BleepingComputer reports that CVE-2026-1111 in Foo 4.2 is exploited against exposed servers.")
+    p["cve_links"] = {"CVE-2026-1111": "https://nvd.nist.gov/vuln/detail/CVE-2026-1111"}   # verified record
+    msg = render_message(p, locale="en", base_url="https://cyberalertx.com")
     blocks = msg.split("\n\n")
     assert blocks[0] == "🧩 <b>RCE in Foo</b>"                   # one category emoji + bold headline
     assert blocks[1] == "Attackers can take over Foo servers."    # TL;DR
@@ -690,9 +691,15 @@ def test_cve_ids_are_linkified_in_body_and_actions() -> None:
     p = _rich(item, "ua", summary="Критична вразливість CVE-2025-15467 дозволяє RCE.",
               plain="Зловмисники можуть захопити пристрій.", actions=["Оновіть прошивку, що усуває cve-2025-41691."],
               actionability="urgent_action")
+    p["cve_links"] = {"CVE-2025-15467": "https://nvd.nist.gov/vuln/detail/CVE-2025-15467",
+                      "CVE-2025-41691": "https://nvd.nist.gov/vuln/detail/CVE-2025-41691"}
     msg = render_message(p, locale="ua", base_url="https://cyberalertx.com")
     assert '<a href="https://nvd.nist.gov/vuln/detail/CVE-2025-15467">CVE-2025-15467</a>' in msg
     assert '<a href="https://nvd.nist.gov/vuln/detail/CVE-2025-41691">cve-2025-41691</a>' in msg
+    # Without a verified record the identifier is text, never a link.
+    del p["cve_links"]
+    msg = render_message(p, locale="ua", base_url="https://cyberalertx.com")
+    assert "nvd.nist.gov" not in msg and "CVE-2025-15467" in msg
 
 
 def test_ukrainian_post_uses_ukrainian_furniture_only() -> None:

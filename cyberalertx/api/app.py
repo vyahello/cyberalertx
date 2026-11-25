@@ -499,7 +499,23 @@ class _PostService:
             # Per-category background paragraphs, keyed by locale. Detail
             # page only — cards never show them.
             "detail_context": detail_context,
+            # {CVE ID: record page} for the CVE IDs this post may link: named in
+            # the source article AND verified to have a public record (NVD, else
+            # CVE.org). Every other CVE ID is shown as plain text — the site and
+            # Telegram never link an unverified record (intel/cve_records.py).
+            "cve_links": _cve_links(item, translations),
         }
+
+
+def _cve_links(item: NewsItem, translations: dict[str, dict[str, Any]]) -> dict[str, str]:
+    from ..intel.cve_records import CVE_RECORDS, links_for, load_records, payload_cve_ids
+
+    try:
+        records = load_records(SETTINGS.storage_path.parent / CVE_RECORDS)
+        return links_for(payload_cve_ids(translations), f"{item.title}\n{item.raw_content or ''}", records)
+    except Exception as exc:  # pragma: no cover - links must never break a render
+        logger.warning("cve links unavailable for %s: %s", item.fingerprint, exc)
+        return {}
 
 
 def _merge_story_sources(

@@ -10,7 +10,7 @@ interface Props {
   content: LocalizedContent;
   lang: Locale;
   readingSeconds: number;
-  /** CVE references with their record links, in order. */
+  /** CVE references in order; `url` is the verified record page or "" (shown unlinked). */
   cves: ThreatReference[];
   className?: string;
 }
@@ -64,15 +64,26 @@ export function ArticleMarks({ post, content, lang, readingSeconds, cves, classN
             <ul className="flex flex-wrap gap-1.5">
               {cves.map((r) => (
                 <li key={r.label}>
-                  <a
-                    href={r.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[32px] items-center rounded-sm border border-line bg-ground-high px-2 font-mono text-[0.8125rem] text-ink transition-colors hover:border-signal/60 hover:text-signal-hover"
-                  >
-                    {r.label}
-                    <span className="sr-only"> ({s.new_tab})</span>
-                  </a>
+                  {r.url ? (
+                    <a
+                      href={r.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[32px] items-center rounded-sm border border-line bg-ground-high px-2 font-mono text-[0.8125rem] text-ink transition-colors hover:border-signal/60 hover:text-signal-hover"
+                    >
+                      {r.label}
+                      <span className="sr-only"> ({s.new_tab})</span>
+                    </a>
+                  ) : (
+                    <span
+                      data-cve-unpublished=""
+                      title={s.cve_unpublished}
+                      className="inline-flex min-h-[32px] items-center rounded-sm border border-dashed border-line px-2 font-mono text-[0.8125rem] text-ink-muted"
+                    >
+                      {r.label}
+                      <span className="sr-only"> ({s.cve_unpublished})</span>
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

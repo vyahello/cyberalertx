@@ -89,8 +89,13 @@ class Pipeline:
         ai_classifier: AIRelevanceClassifier | None = None,
         relevance_cache: RelevanceCache | None = None,
         stories_dir: Path | None = None,
+        cve_check: Callable[[Sequence[NewsItem]], object] | None = None,
     ) -> None:
         self._sources = list(sources)
+        # Optional: verify that the CVE IDs the stored articles name have a
+        # public record (intel/cve_records.py), so the site and Telegram link
+        # only real record pages. Network; wired by `main` only.
+        self._cve_check = cve_check
         self._repo = repository
         self._post_processors = list(post_processors)
         self._max_workers = max_workers
@@ -181,6 +186,11 @@ class Pipeline:
             )
         new_items = self._repo.upsert_many(relevant)
         self._notify(new_items)
+        if self._cve_check is not None:
+            try:
+                self._cve_check(self._repo.all())
+            except Exception as exc:  # never breaks ingestion; unverified CVEs stay unlinked
+                logger.warning("cve record check failed: %s", exc)
         # Per-source health update — runs after the full pipeline so it
         # can split fetched-vs-kept counts by source. Cheap (one JSON
         # write); never raises into the cycle.

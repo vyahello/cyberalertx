@@ -149,6 +149,7 @@ type StringTable = {
   detail_contents: string;
   detail_technical: string;
   detail_cves: string;
+  cve_unpublished: string;
   detail_advisories: string;
   detail_read_original: string;
 
@@ -446,6 +447,7 @@ const EN: StringTable = {
   detail_contents: "On this page",
   detail_technical: "Technical details",
   detail_cves: "CVE identifiers",
+  cve_unpublished: "No public CVE record has been published for an unlinked identifier yet.",
   detail_advisories: "Advisories and links",
   detail_read_original: "Read the original report",
 
@@ -723,6 +725,7 @@ const UK: StringTable = {
   detail_contents: "На цій сторінці",
   detail_technical: "Технічні деталі",
   detail_cves: "Ідентифікатори CVE",
+  cve_unpublished: "Для ідентифікатора без посилання публічний запис CVE ще не опубліковано.",
   detail_advisories: "Бюлетені й посилання",
   detail_read_original: "Читати першоджерело",
 

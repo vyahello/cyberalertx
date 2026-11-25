@@ -13,9 +13,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import signal
 import sys
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 
@@ -67,7 +68,27 @@ def _build_pipeline() -> Pipeline:
         max_items=SETTINGS.max_items_retained,
     )
     sources = build_sources()
-    return Pipeline(sources=sources, repository=repo)
+    return Pipeline(sources=sources, repository=repo, cve_check=_cve_check())
+
+
+def _cve_check() -> Callable[[Sequence[NewsItem]], object] | None:
+    """The ingest cycle's CVE record check (NVD / CVE.org, read-only lookups,
+    a bounded number per cycle). `CYBERALERTX_CVE_CHECK=0` turns it off; CVE
+    IDs then stay unlinked until it runs again."""
+    if (os.getenv("CYBERALERTX_CVE_CHECK") or "1").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    from .intel.cve_records import CVE_RECORDS, ids_from_items, refresh
+
+    path = SETTINGS.storage_path.parent / CVE_RECORDS
+    budget = int(os.getenv("CYBERALERTX_CVE_CHECK_PER_CYCLE", "25"))
+
+    def check(items: Sequence[NewsItem]) -> object:
+        report = refresh(path, ids_from_items(items), max_lookups=budget)
+        if report.checked or report.errors:
+            logging.getLogger(__name__).info("cve records: %s", report.summary())
+        return report
+
+    return check
 
 
 def cmd_once(_args: argparse.Namespace) -> int:
