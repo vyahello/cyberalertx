@@ -179,3 +179,22 @@ def test_a_draft_refused_only_for_labels_passes_on_recheck_without_a_new_draft(t
     llm: Any = FakeLLM(GOOD)
     resp, review = E.Editorial(store, provider_factory=lambda: llm, items=lambda fp: None).draft(e)
     assert review.publishable and llm.prompts == []
+
+
+# ---------------------------------------------------------------- Fugaku: the library subject named a place no source gives
+
+def test_the_fugaku_photo_alt_no_longer_names_kobe_and_the_gate_is_unchanged() -> None:
+    """The Tier A photo's subject said '(Kobe)'; the story (BleepingComputer, 17 Nov) never does.
+    The subject is corrected in the library; the gate still flags the credit line as before."""
+    from cyberalertx.media.v4 import brief as v4
+    from tests.test_editorial_v4 import _brief_for
+    head = "Japan takes Fugaku supercomputer offlline after cyberattack"
+    text = ("The Fugaku supercomputer operated by Japan's RIKEN Center for Computational Science has been taken "
+            "offline following a security breach.")
+    b = _brief_for("hpc_hall", library_id="fugaku-riken-r-ccs", headline=head, text=(head + " " + text).lower())
+    alt = v4.alt_text(b)
+    assert "Kobe" not in alt["en"] and "Кобе" not in alt["ua"]
+    assert alt["en"].startswith("Photograph: Supercomputer Fugaku, RIKEN Center for Computational Science: the machine hall")
+    problems = E.image_problems(ev(head, text, alt["en"], alt_ua=alt["ua"], outlet="BleepingComputer"))
+    assert not any("Kobe" in p for p in problems)
+    assert any("'Barsaka2'" in p for p in problems)               # the credit line is still checked, as before
