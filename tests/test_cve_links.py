@@ -10,6 +10,7 @@ through a fake `Fetch`.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -272,7 +273,40 @@ def test_the_tool_audit_and_dry_run_never_write(tmp_path: Path, capsys: pytest.C
     assert "CVE-2026-120705" in out and "unchecked" in out and "(shown unlinked)" in out
     reg = FakeRegistries()
     monkeypatch.setattr(R, "http_fetch", lambda *a, **k: reg.fetch())
-    monkeypatch.setattr(R.time, "sleep", lambda _s: None)
+    monkeypatch.setattr("cyberalertx.intel.cve_records.time.sleep", lambda _s: None)
     assert T.main(["--data-dir", str(tmp_path), "check", "--dry-run"]) == 0
     assert not (tmp_path / R.CVE_RECORDS).exists() and reg.calls                # looked up, wrote nothing
     assert T.main(["--data-dir", str(tmp_path), "check", "not-a-cve"]) == 2
+
+
+# ---------------------------------------------------------------- what Telegram actually sends
+
+@pytest.mark.parametrize("links,expect_link", [({}, False), (None, False),
+                                               ({"CVE-2026-129243": R.nvd_url("CVE-2026-129243")}, True)])
+def test_the_telegram_post_that_is_sent_links_only_verified_records(tmp_path: Path, links: dict[str, str] | None,
+                                                                    expect_link: bool) -> None:
+    """End to end through the publication engine (plan -> run -> mocked Bot API):
+    the caption actually sent never links an unverified CVE (no API payload
+    `cve_links` = nothing verified), and links one whose record exists."""
+    from tests.test_publication import _with_illustration, go, item, settings, setup
+
+    it = item(1)
+    store, src, d, bot = setup(tmp_path, it, s=settings(require_illustration=True))
+    _with_illustration(src, it)
+    for loc in ("en", "ua"):
+        p = src.payloads[(it.fingerprint, loc)]
+        p["translations"][loc]["plain_summary"] = {
+            "en": "Attackers exploit CVE-2026-120705 and CVE-2026-129243 in GeoServer.",
+            "ua": "Зловмисники використовують CVE-2026-120705 і CVE-2026-129243 у GeoServer."}[loc]
+        if links is not None:
+            p["cve_links"] = links
+    go(store, src, d)
+    sent = bot.sent("sendPhoto")
+    assert {b["chat_id"] for b in sent} == {"@fake_en", "@fake_ua"}
+    for b in sent:
+        caption = b["caption"]
+        assert "CVE-2026-120705" in caption and "detail/CVE-2026-120705" not in caption   # unverified: text
+        assert ("nvd.nist.gov/vuln/detail/CVE-2026-129243" in caption) is expect_link
+        assert all(re.match(r"https://(nvd\.nist\.gov/vuln/detail/|www\.cve\.org/CVERecord\?id=|"
+                            r"cyberalertx\.com/|e\.test/)", u)
+                   for u in re.findall(r'href="([^"]+)"', caption)), caption
