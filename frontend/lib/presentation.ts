@@ -13,11 +13,18 @@ import type { LocalizedThreatPost, ThreatLevel } from "./types";
  *   alert    — critical, or exploitation confirmed: the large card with the
  *              illustration, a severity rule and the evidence status.
  *   standard — high and medium: headline, summary and a thumbnail.
- *   brief    — low, or a story that asks for no action: a compact text row.
+ *   brief    — low, or a story that asks for no action: a compact row with a
+ *              small thumbnail (a neutral category mark when there is no image).
  *
  * Severity decides first; a confirmed attack lifts any level to `alert`.
  */
 export type Treatment = "alert" | "standard" | "brief";
+
+/** Industry, hiring or policy news rather than a threat: the relevance stage
+ *  found only a weak security signal. Labelled as such, never hidden. */
+export function isIndustryNews(post: Pick<LocalizedThreatPost, "relevance_status">): boolean {
+  return post.relevance_status === "needs_review";
+}
 
 export function treatmentOf(post: LocalizedThreatPost): Treatment {
   const confirmed = evidenceOf(post).exploitation === "confirmed";

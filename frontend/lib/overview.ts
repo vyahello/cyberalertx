@@ -3,6 +3,7 @@
  * confirmed exploitation, and how many fall in each topic. Pure, server-side;
  * counts only what the pool really contains.
  */
+import { exploitationConfirmed } from "./evidence";
 import { TOPIC_CATEGORIES, TOPIC_SLUGS, type TopicSlug } from "./topics";
 import type { LocalizedThreatPost, ThreatLevel } from "./types";
 
@@ -26,7 +27,7 @@ export function countOverview(
   let exploited = 0;
   for (const p of recent) {
     byLevel[p.threat_level] += 1;
-    if (p.signals?.active_exploitation) exploited += 1;
+    if (exploitationConfirmed(p)) exploited += 1;          // the same status the badges and the filter use
     for (const t of TOPIC_SLUGS) {
       if ((TOPIC_CATEGORIES[t] as readonly string[]).includes(p.category)) byTopic[t] += 1;
     }

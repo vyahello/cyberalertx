@@ -1,0 +1,528 @@
+{
+ "inception": {
+  "evidence": {
+   "article_id": "347042e7abf2992c",
+   "outlet": "BleepingComputer",
+   "headline": "New Inception extortion gang launches large-scale vishing campaign",
+   "text": "A newly formed data extortion group named 'Inception' has been linked to a large-scale campaign that targets single sign-on (SSO) credentials of multiple global brands and firms. [...]",
+   "url": "https://www.bleepingcomputer.com/news/security/new-inception-extortion-gang-launches-large-scale-vishing-campaign/",
+   "published_at": "2026-11-24T18:21:20+00:00",
+   "edition_titles": [
+    "Inception extortion group phones company staff for their single sign-on logins",
+    "Вимагачі Inception телефонують працівникам світових компаній, щоб украсти робочі входи"
+   ],
+   "image_alt": {
+    "en": "Illustration: an editorial cover reading 'Inception' under the heading 'RANSOMWARE', over a padlock emblem.",
+    "ua": "Ілюстрація: редакційна обкладинка з написом «Inception» під заголовком «RANSOMWARE», на тлі: емблема замка."
+   }
+  },
+  "draft": {
+   "status": "reported_incident",
+   "en": {
+    "hook": "Voice phishing aimed at the single sign-on logins of multiple global brands.",
+    "what": "Inception, a newly formed data extortion group, has been linked to the large-scale vishing campaign targeting SSO credentials.",
+    "why": "One SSO login can open every app connected to it, so a single convincing call can reach well beyond one account.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "Голосовий фішинг, націлений на облікові дані єдиного входу кількох світових брендів.",
+    "what": "Масштабну vishing-кампанію проти облікових даних SSO пов'язують з Inception, нещодавно створеним угрупованням вимагачів даних.",
+    "why": "Один обліковий запис SSO відкриває доступ до всіх підключених застосунків, тож один переконливий дзвінок може зачепити набагато більше, ніж один акаунт.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "Inception is a newly formed data extortion group.",
+     "claim_ua": "Inception — нещодавно створене угруповання вимагачів даних.",
+     "quote": "A newly formed data extortion group named 'Inception'"
+    },
+    {
+     "claim_en": "Inception has been linked to a large-scale campaign targeting SSO credentials of multiple global brands and firms.",
+     "claim_ua": "Inception пов'язують з масштабною кампанією проти облікових даних SSO кількох світових брендів і компаній.",
+     "quote": "has been linked to a large-scale campaign that targets single sign-on (SSO) credentials of multiple global brands and firms"
+    },
+    {
+     "claim_en": "The campaign uses vishing (voice phishing).",
+     "claim_ua": "Кампанія використовує vishing (голосовий фішинг).",
+     "quote": "New Inception extortion gang launches large-scale vishing campaign"
+    }
+   ],
+   "names": [
+    {
+     "en": "Inception",
+     "ua": "Inception"
+    },
+    {
+     "en": "single sign-on (SSO)",
+     "ua": "єдиний вхід (SSO)"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "Which help-desk and identity-verification controls actually hold up against phone-based social engineering aimed at SSO accounts?",
+    "ua": "Які засоби контролю служби підтримки та перевірки особи справді витримують телефонну соціальну інженерію, спрямовану на облікові записи SSO?"
+   },
+   "omitted": "The source text provided is truncated after its first sentence. It does not name the targeted brands, give call scripts or technical detail, list confirmed compromises or extortion demands, or include any defensive guidance, so the posts leave all of that out. The image alt text says 'RANSOMWARE', but the source calls Inception a data extortion group. The posts don't say ransomware, and they don't deny it either. The posts say 'linked to' because the source does. They describe targeting only and make no claim of confirmed breaches."
+  }
+ },
+ "credentials": {
+  "evidence": {
+   "article_id": "ab7215e59d15b0cd",
+   "outlet": "itc.ua",
+   "headline": "2 млрд паролів і готові досьє на жертв лежали без захисту: що робити",
+   "text": "Майже 2 млрд логінів і паролів лежали у відкритому доступі — без пароля та шифрування. Серед них — близько 400 тис. документів, які фактично є готовими досьє на конкретних людей. Ймовірно, дані зібрали інфостилери — шкідливе ПЗ, яке витягує всі логіни, що використовуються на зараженому комп’ютері. Такі бази — скарб для шахраїв.",
+   "url": "https://itc.ua/ua/novini/2-mlrd-paroliv-gotovi-dosye-na-zhertv-bez-zahystu/",
+   "published_at": "2026-11-24T15:29:48+00:00",
+   "edition_titles": [
+    "",
+    "Майже 2 млрд логінів і паролів лежали в інтернеті без жодного захисту"
+   ],
+   "image_alt": {
+    "en": "Illustration: a key ring holding a password key and a hardware security key.",
+    "ua": "Ілюстрація: зв'язка з ключем-паролем і апаратним ключем безпеки."
+   }
+  },
+  "draft": {
+   "status": "reported_incident",
+   "en": {
+    "hook": "About 400 thousand exposed documents amount to ready-made dossiers on specific people.",
+    "what": "They sat among nearly 2 billion logins and passwords left open without a password or encryption, likely collected by infostealers.",
+    "why": "An infostealer takes every login used on an infected computer, so one record can tie a single person to many accounts.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "Близько 400 тис. відкритих документів фактично є готовими досьє на конкретних людей.",
+    "what": "Вони були серед майже 2 млрд логінів і паролів, що лежали у відкритому доступі без пароля та шифрування. Ймовірно, їх зібрали інфостилери.",
+    "why": "Інфостилер забирає всі логіни, які використовуються на зараженому комп’ютері, тож один запис може пов’язати людину з багатьма акаунтами.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "Nearly 2 billion logins and passwords were openly accessible without a password or encryption.",
+     "claim_ua": "Майже 2 млрд логінів і паролів лежали у відкритому доступі без пароля та шифрування.",
+     "quote": "Майже 2 млрд логінів і паролів лежали у відкритому доступі — без пароля та шифрування."
+    },
+    {
+     "claim_en": "Among them were about 400 thousand documents that are effectively ready-made dossiers on specific people.",
+     "claim_ua": "Серед них було близько 400 тис. документів, які фактично є готовими досьє на конкретних людей.",
+     "quote": "Серед них — близько 400 тис. документів, які фактично є готовими досьє на конкретних людей."
+    },
+    {
+     "claim_en": "The data was likely collected by infostealers.",
+     "claim_ua": "Ймовірно, дані зібрали інфостилери.",
+     "quote": "Ймовірно, дані зібрали інфостилери"
+    },
+    {
+     "claim_en": "Infostealers extract every login used on an infected computer.",
+     "claim_ua": "Інфостилери витягують усі логіни, що використовуються на зараженому комп’ютері.",
+     "quote": "шкідливе ПЗ, яке витягує всі логіни, що використовуються на зараженому комп’ютері"
+    }
+   ],
+   "names": [],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "If a dataset comes from infostealer logs, does the risk extend to session cookies as well as passwords, and how should that change the response?",
+    "ua": "Якщо набір даних походить із журналів інфостилерів, чи стосується ризик і сесійних cookie, а не лише паролів, і як це має змінити реагування?"
+   },
+   "omitted": "The source's remark that such databases are a treasure for fraudsters. The source does not say who owned or found the database, where it was hosted, or whether it has been secured. The headline mentions what to do, but the source text gives no concrete steps, so the post has no advice."
+  }
+ },
+ "f5": {
+  "evidence": {
+   "article_id": "6008bba5a1273aa9",
+   "outlet": "BleepingComputer",
+   "headline": "F5 releases emergency patches for critical BIG-IP RCE flaws",
+   "text": "US cybersecurity company F5 warned customers to patch five critical BIG-IP vulnerabilities that attackers can exploit to trigger denial-of-service (DoS) or gain remote code execution. [...]",
+   "url": "https://www.bleepingcomputer.com/news/security/f5-releases-emergency-patches-for-critical-big-ip-rce-flaws/",
+   "published_at": "2026-11-20T08:57:43+00:00",
+   "edition_titles": [
+    "F5 BIG-IP network appliances need urgent fixes for five critical flaws",
+    "F5 закликала терміново оновити BIG-IP через п'ять критичних уразливостей"
+   ],
+   "image_alt": {
+    "en": "Illustration: a security advisory for F5 BIG-IP, marked 'PATCH AVAILABLE' and 'CRITICAL'.",
+    "ua": "Ілюстрація: бюлетень безпеки для F5 BIG-IP з позначкою «PATCH AVAILABLE» і «CRITICAL»."
+   }
+  },
+  "draft": {
+   "status": "patching_urged",
+   "en": {
+    "hook": "Five critical BIG-IP flaws can be exploited to trigger denial of service or remote code execution.",
+    "what": "F5 released emergency patches and warned customers to install them. The report does not say the flaws have been exploited.",
+    "why": "With no reported exploitation, customers still have time to patch before any incident response is needed.",
+    "advice": "BIG-IP customers: F5 urges installing the patches."
+   },
+   "ua": {
+    "hook": "П'ять критичних вад BIG-IP можна використати для DoS-атак або віддаленого виконання коду.",
+    "what": "F5 випустила екстрені патчі й закликала клієнтів їх встановити. У звіті не йдеться про те, що вади вже експлуатують.",
+    "why": "Поки про атаки не повідомляють, клієнти ще мають час оновитися до того, як знадобиться реагування на інцидент.",
+    "advice": "Клієнтам BIG-IP: F5 закликає встановити патчі."
+   },
+   "facts": [
+    {
+     "claim_en": "F5 released emergency patches for critical BIG-IP flaws.",
+     "claim_ua": "F5 випустила екстрені патчі для критичних вад BIG-IP.",
+     "quote": "F5 releases emergency patches for critical BIG-IP RCE flaws"
+    },
+    {
+     "claim_en": "F5 warned customers to patch five critical BIG-IP vulnerabilities.",
+     "claim_ua": "F5 закликала клієнтів усунути п'ять критичних уразливостей BIG-IP.",
+     "quote": "F5 warned customers to patch five critical BIG-IP vulnerabilities"
+    },
+    {
+     "claim_en": "Attackers can exploit the flaws to trigger denial of service or gain remote code execution.",
+     "claim_ua": "Зловмисники можуть використати вади для відмови в обслуговуванні або віддаленого виконання коду.",
+     "quote": "attackers can exploit to trigger denial-of-service (DoS) or gain remote code execution"
+    }
+   ],
+   "names": [
+    {
+     "en": "F5",
+     "ua": "F5"
+    },
+    {
+     "en": "BIG-IP",
+     "ua": "BIG-IP"
+    }
+   ],
+   "audience": "it_admins",
+   "advice_quote": "US cybersecurity company F5 warned customers to patch five critical BIG-IP vulnerabilities that attackers can exploit to trigger denial-of-service (DoS) or gain remote code execution.",
+   "discussion_prompt": {
+    "en": "For BIG-IP deployments, how do you prioritise flaws that allow remote code execution over those limited to denial of service when patch windows are tight?",
+    "ua": "Як у розгортаннях BIG-IP ви ставите вади з віддаленим виконанням коду вище за ті, що дають лише відмову в обслуговуванні, коли вікна для оновлень обмежені?"
+   },
+   "omitted": "The source text is cut off. It gives no CVE IDs, affected versions, fixed versions, CVSS scores, per-flaw breakdown, exploitation status or mitigation details, so the posts include none of these. The posts say exploitation is not reported only because the available text does not mention it."
+  }
+ },
+ "kev": {
+  "evidence": {
+   "article_id": "b22eec5809ce5c9c",
+   "outlet": "CISA Alerts",
+   "headline": "CISA Adds Four Known Exploited Vulnerabilities to Catalog",
+   "text": "CISA has added four new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog , based on evidence of active exploitation. CVE-2025-42884 SAP NetWeaver Improper Neutralization of Special Elements in Data Query Logic Vulnerability CVE-2026-76466 Cisco Expressway Series Use of Hard-coded Credentials Vulnerability CVE-2026-123890 VMWare vCenter Authentication Bypass Using an Alternate Path or Channel Vulnerability CVE-2026-129448 Apache Roller Deserialization of Untrusted Data Vulnerability These types of vulnerabilities are a frequent attack vector for malicious cyber actors and pose significant risks to the federal enterprise. Binding Operational Directive (BOD) 26-04: Prioritizing Security Updates Based on Risk establishes vulnerability management requirements for Federal Civilian Executive Branch (FCEB) agencies. BOD 26-04 reinforces the importance of the KEV Catalog and requires federal agencies to prioritize rapid remediation of high-risk vulnerabilities, specifically those identified by Common Vulnerabilities and Exposures (CVEs) listed in CISA’s KEV Catalog on publicly exposed assets that grant total control of the asset post-exploitation, while deferring action for lower-risk vulnerabilities. BOD 26-04 further establishes basic expectations for when agencies must check whether threat actors compromised the system before the patch was applied. While BOD 26-04 applies only to FCEB agencies, CISA encourages all organizations to adopt risk-based vulnerability management and prioritize remediation of KEV Catalog vulnerabilities . CISA will continue to add vulnerabilities to the catalog that meet the specified criteria . Aware of an exploited vulnerability not currently listed in the KEV Catalog? Submit it for potential addition through CISA’s KEV Nomination Form . Potential KEV additions must have a CVE ID, evidence of exploitation, and clear mitigation guidance.",
+   "url": "https://www.cisa.gov/news-events/alerts/2026/11/20/cisa-adds-four-known-exploited-vulnerabilities-catalog",
+   "published_at": "2026-11-20T10:00:00+00:00",
+   "edition_titles": [
+    "VMware, Cisco, SAP and Apache Roller flaws now used in real attacks",
+    "CISA попередила, що зловмисники вже атакують SAP, Cisco, VMware та Apache Roller"
+   ],
+   "image_alt": {
+    "en": "Illustration: the CISA KEV catalogue marked 'EXPLOITED', listing CVE-2025-42884, CVE-2026-123890, CVE-2026-129448, CVE-2026-76466.",
+    "ua": "Ілюстрація: каталог CISA KEV із позначкою «EXPLOITED», у ньому CVE-2025-42884, CVE-2026-123890, CVE-2026-129448, CVE-2026-76466."
+   }
+  },
+  "draft": {
+   "status": "exploited_in_the_wild",
+   "en": {
+    "hook": "CISA says attackers are exploiting hard-coded credentials in Cisco Expressway.",
+    "what": "The flaw joins SAP NetWeaver, VMware vCenter and Apache Roller vulnerabilities in the KEV catalogue, added on evidence of active exploitation.",
+    "why": "BOD 26-04 sets expectations for when federal agencies must check whether attackers got in before the patch was applied.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "CISA: зловмисники використовують жорстко закодовані облікові дані в Cisco Expressway.",
+    "what": "Ця вразливість потрапила до каталогу KEV разом із вадами в SAP NetWeaver, VMware vCenter та Apache Roller на підставі доказів активної експлуатації.",
+    "why": "BOD 26-04 визначає, коли федеральні агенції мають перевірити, чи не проникли зловмисники в систему ще до встановлення патча.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "CISA added four vulnerabilities to the KEV catalogue based on evidence of active exploitation.",
+     "claim_ua": "CISA додала чотири вразливості до каталогу KEV на підставі доказів активної експлуатації.",
+     "quote": "CISA has added four new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog , based on evidence of active exploitation."
+    },
+    {
+     "claim_en": "Cisco Expressway is affected by a hard-coded credentials vulnerability, CVE-2026-76466.",
+     "claim_ua": "Cisco Expressway має вразливість CVE-2026-76466, пов'язану з жорстко закодованими обліковими даними.",
+     "quote": "CVE-2026-76466 Cisco Expressway Series Use of Hard-coded Credentials Vulnerability"
+    },
+    {
+     "claim_en": "SAP NetWeaver is affected by CVE-2025-42884.",
+     "claim_ua": "SAP NetWeaver має вразливість CVE-2025-42884.",
+     "quote": "CVE-2025-42884 SAP NetWeaver Improper Neutralization of Special Elements in Data Query Logic Vulnerability"
+    },
+    {
+     "claim_en": "VMware vCenter is affected by an authentication bypass, CVE-2026-123890.",
+     "claim_ua": "VMware vCenter має вразливість обходу автентифікації CVE-2026-123890.",
+     "quote": "CVE-2026-123890 VMWare vCenter Authentication Bypass Using an Alternate Path or Channel Vulnerability"
+    },
+    {
+     "claim_en": "Apache Roller is affected by a deserialization vulnerability, CVE-2026-129448.",
+     "claim_ua": "Apache Roller має вразливість десеріалізації CVE-2026-129448.",
+     "quote": "CVE-2026-129448 Apache Roller Deserialization of Untrusted Data Vulnerability"
+    },
+    {
+     "claim_en": "BOD 26-04 sets expectations for when federal agencies must check whether systems were compromised before patching.",
+     "claim_ua": "BOD 26-04 визначає, коли федеральні агенції мають перевіряти, чи не були системи скомпрометовані до встановлення патча.",
+     "quote": "BOD 26-04 further establishes basic expectations for when agencies must check whether threat actors compromised the system before the patch was applied."
+    }
+   ],
+   "names": [
+    {
+     "en": "CISA",
+     "ua": "CISA"
+    },
+    {
+     "en": "KEV catalogue",
+     "ua": "каталог KEV"
+    },
+    {
+     "en": "Cisco Expressway",
+     "ua": "Cisco Expressway"
+    },
+    {
+     "en": "SAP NetWeaver",
+     "ua": "SAP NetWeaver"
+    },
+    {
+     "en": "VMware vCenter",
+     "ua": "VMware vCenter"
+    },
+    {
+     "en": "Apache Roller",
+     "ua": "Apache Roller"
+    },
+    {
+     "en": "BOD 26-04",
+     "ua": "BOD 26-04"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "When a KEV entry involves hard-coded credentials, how should teams confirm that nobody used them before the fix was applied?",
+    "ua": "Якщо запис у KEV стосується жорстко закодованих облікових даних, як командам переконатися, що ними ніхто не скористався до встановлення виправлення?"
+   },
+   "omitted": "CVE ids in the post body (shown in the image); vulnerability types for SAP NetWeaver (data query logic neutralisation), VMware vCenter (alternate-path authentication bypass) and Apache Roller (untrusted data deserialisation); BOD 26-04 applies only to FCEB agencies and prioritises KEV flaws on publicly exposed assets that grant total control; CISA encourages all organisations to prioritise KEV remediation (left out for length); KEV nomination form and criteria."
+  }
+ },
+ "drupal": {
+  "evidence": {
+   "article_id": "f8d0d1935ac4bbfb",
+   "outlet": "The Hacker News",
+   "headline": "Drupal Fail2Install Exploit Details Emerge as Critical RCE Flaw Faces Active Exploitation",
+   "text": "The U.S. Cybersecurity and Infrastructure Security Agency (CISA) on Tuesday added a critical flaw impacting Drupal to its Known Exploited Vulnerabilities (KEV) catalog, requiring federal agencies to apply the fixes by November 27, 2026. The vulnerability, tracked as CVE-2026-132165 aka Fail2Install (CVSS score: 9.8), is a case of remote code execution (RCE) impacting Drupal core. \"Drupal Core",
+   "url": "https://thehackernews.com/2026/11/drupal-fail2install-exploit-details.html",
+   "published_at": "2026-11-25T09:23:26+00:00",
+   "edition_titles": [
+    "Drupal websites under attack through critical core flaw, CISA warns",
+    "Сайти на Drupal зламують через критичну вразливість Fail2Install"
+   ],
+   "image_alt": {
+    "en": "Illustration: a security advisory for Drupal Fail2Install, marked 'EXPLOITED' and 'CRITICAL'.",
+    "ua": "Ілюстрація: бюлетень безпеки для Drupal Fail2Install з позначкою «EXPLOITED» і «CRITICAL»."
+   }
+  },
+  "draft": {
+   "status": "exploited_in_the_wild",
+   "en": {
+    "hook": "Federal agencies must fix a Drupal core RCE flaw by November 27, 2026.",
+    "what": "CISA added CVE-2026-132165 (Fail2Install, CVSS 9.8) to its Known Exploited Vulnerabilities catalog; the flaw is under active exploitation.",
+    "why": "The bug is in Drupal core, not an optional module, so exposure is not limited to sites running a particular add-on.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "Федеральні відомства мають закрити RCE-ваду в ядрі Drupal до 27 листопада 2026 року.",
+    "what": "CISA внесла CVE-2026-132165 (Fail2Install, CVSS 9,8) до каталогу Known Exploited Vulnerabilities: ваду активно експлуатують.",
+    "why": "Помилка в ядрі Drupal, а не в додатковому модулі, тож під загрозою не лише сайти з певним розширенням.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "CISA added a critical Drupal flaw to its Known Exploited Vulnerabilities (KEV) catalog.",
+     "claim_ua": "CISA внесла критичну ваду Drupal до каталогу Known Exploited Vulnerabilities (KEV).",
+     "quote": "The U.S. Cybersecurity and Infrastructure Security Agency (CISA) on Tuesday added a critical flaw impacting Drupal to its Known Exploited Vulnerabilities (KEV) catalog"
+    },
+    {
+     "claim_en": "Federal agencies must apply the fixes by November 27, 2026.",
+     "claim_ua": "Федеральні відомства мають застосувати виправлення до 27 листопада 2026 року.",
+     "quote": "requiring federal agencies to apply the fixes by November 27, 2026"
+    },
+    {
+     "claim_en": "The flaw is tracked as CVE-2026-132165, aka Fail2Install, with a CVSS score of 9.8.",
+     "claim_ua": "Вада має ідентифікатор CVE-2026-132165, назву Fail2Install і оцінку CVSS 9,8.",
+     "quote": "The vulnerability, tracked as CVE-2026-132165 aka Fail2Install (CVSS score: 9.8)"
+    },
+    {
+     "claim_en": "It is a remote code execution flaw in Drupal core.",
+     "claim_ua": "Це вада віддаленого виконання коду в ядрі Drupal.",
+     "quote": "is a case of remote code execution (RCE) impacting Drupal core"
+    },
+    {
+     "claim_en": "The flaw is under active exploitation.",
+     "claim_ua": "Ваду активно експлуатують.",
+     "quote": "Critical RCE Flaw Faces Active Exploitation"
+    }
+   ],
+   "names": [
+    {
+     "en": "CISA",
+     "ua": "CISA"
+    },
+    {
+     "en": "Drupal",
+     "ua": "Drupal"
+    },
+    {
+     "en": "Known Exploited Vulnerabilities",
+     "ua": "Known Exploited Vulnerabilities"
+    },
+    {
+     "en": "Fail2Install",
+     "ua": "Fail2Install"
+    },
+    {
+     "en": "CVE-2026-132165",
+     "ua": "CVE-2026-132165"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "Which Drupal core versions does CVE-2026-132165 affect, and are fixed releases available for every supported branch?",
+    "ua": "Які версії ядра Drupal зачіпає CVE-2026-132165 і чи вийшли виправлені релізи для всіх підтримуваних гілок?"
+   },
+   "omitted": "The KEV addition was made on a Tuesday (a relative day, so left out). The headline says exploit details have emerged, but the truncated source text does not describe them. The source gives no affected versions, patched versions or exploitation specifics."
+  }
+ },
+ "asus": {
+  "evidence": {
+   "article_id": "8ea9e80818a4bc39",
+   "outlet": "BleepingComputer",
+   "headline": "ASUS warns of critical hard-coded key flaw in Control Center Express",
+   "text": "ASUS released Control Center Express v1.7.29 to fix three critical vulnerabilities that could let remote attackers gain administrative control of the management console and the devices it manages. [...]",
+   "url": "https://www.bleepingcomputer.com/news/security/asus-warns-of-critical-hard-coded-key-flaw-in-control-center-express/",
+   "published_at": "2026-11-19T19:15:59+00:00",
+   "edition_titles": [
+    "ASUS patches flaws that let outsiders take over its device management console",
+    "Консоль ASUS Control Center Express і керовані нею пристрої можна захопити віддалено"
+   ],
+   "image_alt": {
+    "en": "Illustration: a security advisory for ASUS, marked 'PATCH AVAILABLE' and 'CRITICAL', with a release card listing the fixed version '1.7.29'.",
+    "ua": "Ілюстрація: бюлетень безпеки для ASUS з позначкою «PATCH AVAILABLE» і «CRITICAL», з карткою випуску: виправлена версія «1.7.29»."
+   }
+  },
+  "draft": {
+   "status": "patch_available",
+   "en": {
+    "hook": "Critical flaws in ASUS Control Center Express reach past the console to the devices it manages.",
+    "what": "ASUS fixed them in v1.7.29. The flaws, which include a hard-coded key, could let remote attackers gain administrative control.",
+    "why": "A management console has privileged access to every endpoint it controls, so one weakness in it reaches all of them.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "Критичні вразливості в ASUS Control Center Express зачіпають не лише консоль, а й керовані пристрої.",
+    "what": "ASUS виправила їх у версії v1.7.29. Серед них є жорстко закодований ключ. Вони могли дати віддаленим зловмисникам адміністративний контроль.",
+    "why": "Консоль керування має привілейований доступ до кожного пристрою, яким керує, тож одна слабкість у ній зачіпає їх усі.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "ASUS released Control Center Express v1.7.29 to fix critical vulnerabilities.",
+     "claim_ua": "ASUS випустила Control Center Express v1.7.29, щоб виправити критичні вразливості.",
+     "quote": "ASUS released Control Center Express v1.7.29 to fix three critical vulnerabilities"
+    },
+    {
+     "claim_en": "One of the flaws is a critical hard-coded key flaw.",
+     "claim_ua": "Одна з вразливостей пов'язана з критичним жорстко закодованим ключем.",
+     "quote": "ASUS warns of critical hard-coded key flaw in Control Center Express"
+    },
+    {
+     "claim_en": "The flaws could let remote attackers gain administrative control of the console and the devices it manages.",
+     "claim_ua": "Вразливості могли дати віддаленим зловмисникам адміністративний контроль над консоллю та керованими нею пристроями.",
+     "quote": "could let remote attackers gain administrative control of the management console and the devices it manages"
+    }
+   ],
+   "names": [
+    {
+     "en": "ASUS",
+     "ua": "ASUS"
+    },
+    {
+     "en": "ASUS Control Center Express",
+     "ua": "ASUS Control Center Express"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "When a device management console has a hard-coded key, how should teams judge which managed endpoints to treat as exposed before and after the update?",
+    "ua": "Якщо консоль керування пристроями має жорстко закодований ключ, як командам визначати, які керовані пристрої вважати вразливими до оновлення і після нього?"
+   },
+   "omitted": "The exact count of vulnerabilities is left out because the source gives it only as a word. The source text is truncated, so CVE ids, technical details of each flaw, affected versions and any guidance are not available. The source does not say whether the flaws were exploited."
+  }
+ },
+ "rackspace": {
+  "evidence": {
+   "article_id": "2b855346dd50d4dc",
+   "outlet": "BleepingComputer",
+   "headline": "Rackspace shuts down Spot cloud platform after security breach",
+   "text": "Rackspace is shutting down its Rackspace Spot cloud platform after a security breach allowed hackers to access customer Kubernetes clusters and secrets, giving customers until December 8 to migrate their services and download their data. [...]",
+   "url": "https://www.bleepingcomputer.com/news/security/rackspace-shuts-down-spot-cloud-platform-after-security-breach/",
+   "published_at": "2026-11-24T19:37:30+00:00",
+   "edition_titles": [
+    "Rackspace closes its Spot cloud service after hackers reached customer secrets",
+    "Rackspace закриває хмару Spot після того, як зловмисники дісталися кластерів клієнтів"
+   ],
+   "image_alt": {
+    "en": "Illustration: an editorial cover reading 'Rackspace Spot' under the heading 'BREACH', over an open-padlock emblem.",
+    "ua": "Ілюстрація: редакційна обкладинка з написом «Rackspace Spot» під заголовком «BREACH», на тлі: емблема відкритого замка."
+   }
+  },
+  "draft": {
+   "status": "confirmed_incident",
+   "en": {
+    "hook": "Hacker access to customer Kubernetes clusters and secrets has ended an entire cloud platform.",
+    "what": "Rackspace is shutting down its Rackspace Spot cloud platform following the security breach.",
+    "why": "Kubernetes secrets often hold credentials for other systems, so exposure may reach beyond Spot itself.",
+    "advice": "Rackspace Spot customers: migrate services and download your data by December 8."
+   },
+   "ua": {
+    "hook": "Доступ хакерів до Kubernetes-кластерів і секретів клієнтів поклав край цілій хмарній платформі.",
+    "what": "Rackspace закриває свою хмарну платформу Rackspace Spot після цього інциденту безпеки.",
+    "why": "Секрети Kubernetes часто містять облікові дані до інших систем, тож наслідки можуть виходити за межі самого Spot.",
+    "advice": "Клієнти Rackspace Spot: перенесіть сервіси та завантажте свої дані до 8 грудня."
+   },
+   "facts": [
+    {
+     "claim_en": "Rackspace is shutting down its Rackspace Spot cloud platform.",
+     "claim_ua": "Rackspace закриває хмарну платформу Rackspace Spot.",
+     "quote": "Rackspace is shutting down its Rackspace Spot cloud platform"
+    },
+    {
+     "claim_en": "A security breach allowed hackers to access customer Kubernetes clusters and secrets.",
+     "claim_ua": "Інцидент безпеки дав хакерам доступ до Kubernetes-кластерів і секретів клієнтів.",
+     "quote": "after a security breach allowed hackers to access customer Kubernetes clusters and secrets"
+    },
+    {
+     "claim_en": "Customers have until December 8 to migrate their services and download their data.",
+     "claim_ua": "Клієнти мають час до 8 грудня, щоб перенести сервіси та завантажити дані.",
+     "quote": "giving customers until December 8 to migrate their services and download their data"
+    }
+   ],
+   "names": [
+    {
+     "en": "Rackspace",
+     "ua": "Rackspace"
+    },
+    {
+     "en": "Rackspace Spot",
+     "ua": "Rackspace Spot"
+    },
+    {
+     "en": "Kubernetes",
+     "ua": "Kubernetes"
+    }
+   ],
+   "audience": "organizations",
+   "advice_quote": "giving customers until December 8 to migrate their services and download their data",
+   "discussion_prompt": {
+    "en": "When a managed platform's Kubernetes secrets are accessed, how should customers work out which downstream systems those secrets could reach?",
+    "ua": "Коли до секретів Kubernetes на керованій платформі отримали доступ, як клієнтам визначити, до яких інших систем ці секрети могли відкривати шлях?"
+   },
+   "omitted": "The source excerpt is truncated. It gives no attack vector, no breach timeline and no count of affected customers, and it does not say which secrets were exposed, so the post leaves these out. The 'why' line describes what Kubernetes secrets typically contain; it does not say what was in these customers' secrets."
+  }
+ }
+}

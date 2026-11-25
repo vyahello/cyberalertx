@@ -121,18 +121,31 @@ export function StoryCard({ post, lang, level = 4, layout = "feed", treatment, c
   }
 
   if (kind === "brief") {
+    // Lower priority, lighter row: a small thumbnail when the story has its
+    // validated illustration (a neutral category mark otherwise), one line of
+    // summary. Never a text-only row that hides an image the story has.
     return (
       <article
         lang={HTML_LANG[lang]}
         data-treatment="brief"
-        className={cn("card-link group border-b border-line py-4", className)}
+        className={cn(
+          "card-link group grid grid-cols-[minmax(0,1fr)_5rem] gap-x-4 border-b border-line py-4",
+          "sm:grid-cols-[minmax(0,1fr)_7.5rem] sm:gap-x-5",
+          className,
+        )}
       >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <CategoryKicker post={post} lang={lang} />
-          <StatusMarks post={post} lang={lang} />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <CategoryKicker post={post} lang={lang} />
+            <StatusMarks post={post} lang={lang} />
+          </div>
+          {headline("mt-2 text-[1.0625rem] leading-snug tracking-[-0.01em]")}
+          {summary && <p className="mt-1.5 line-clamp-2 text-[0.875rem] leading-relaxed text-ink-muted sm:line-clamp-1">{summary}</p>}
+          <StoryMeta post={post} lang={lang} className="mt-1.5" />
         </div>
-        {headline("mt-2 text-[1.0625rem] leading-snug tracking-[-0.01em]")}
-        <StoryMeta post={post} lang={lang} className="mt-1.5" />
+        <div aria-hidden className="media-frame self-start">
+          <StoryVisual post={post} lang={lang} variant="preview" />
+        </div>
       </article>
     );
   }
@@ -150,7 +163,7 @@ export function StoryCard({ post, lang, level = 4, layout = "feed", treatment, c
       <div className="min-w-0">
         <CategoryKicker post={post} lang={lang} />
         {headline("mt-2 text-card")}
-        {summary && <p className="mt-2 hidden text-[0.9375rem] leading-relaxed text-ink-muted sm:line-clamp-2">{summary}</p>}
+        {summary && <p className="mt-2 line-clamp-2 text-[0.9375rem] leading-relaxed text-ink-muted">{summary}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <StatusMarks post={post} lang={lang} />
           <StoryMeta post={post} lang={lang} />

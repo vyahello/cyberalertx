@@ -14,7 +14,7 @@ import type { Locale, LocalizedThreatPost, ThreatEvidence, UnknownCode } from ".
 export type EvidenceTone = "critical" | "high" | "medium" | "muted";
 
 export interface EvidenceRow {
-  key: "exploitation" | "compromise" | "campaign";
+  key: "exploitation" | "compromise" | "campaign" | "lifecycle";
   label: string;
   value: string;
   tone: EvidenceTone;
@@ -69,6 +69,10 @@ export function evidenceRows(post: LocalizedThreatPost, lang: Locale): EvidenceR
       value: s.status_compromise[ev.compromise],
       tone: ev.compromise === "confirmed" ? "critical" : "muted",
     });
+  }
+
+  if (ev.lifecycle === "end_of_support") {
+    rows.push({ key: "lifecycle", label: s.mark_status, value: s.status_end_of_support, tone: "high" });
   }
 
   if (ev.campaign) {

@@ -54,6 +54,7 @@ export default async function LocaleHomePage({
         priority={priority}
         overview={overview}
         total={posts.length}
+        sources={new Set(posts.map((p) => p.source)).size}
         lang={locale}
         now={now}
       />

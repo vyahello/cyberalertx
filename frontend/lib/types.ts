@@ -176,6 +176,15 @@ export interface ThreatEvidence {
   sponsored: boolean;
   sponsor: string;
   unknowns: UnknownCode[];
+  /** The vendor no longer fixes the product (absent on older API builds). */
+  lifecycle?: "end_of_support" | "";
+}
+
+/** Another article in the same feed response about the same event (API `event_peers`). */
+export interface EventPeer {
+  id: string;
+  source: string;
+  published_at: string;
 }
 
 export interface LocalizedThreatPost {
@@ -226,6 +235,14 @@ export interface LocalizedThreatPost {
    *  (see `cyberalertx/pipeline/dedup.py`), which collapses the same news
    *  from different outlets into one post instead of several. */
   story_source_count?: number;
+  /** Other articles in the same feed response that report the same event
+   *  (separate stories the clustering kept apart, e.g. two outlets on one
+   *  Drupal flaw). The front page shows the event once; cards count them
+   *  as further outlets. Feed responses only. */
+  event_peers?: EventPeer[];
+  /** Relevance verdict: "needs_review" marks a weak security signal (industry,
+   *  hiring, policy news), labelled "Industry & policy" in lists. */
+  relevance_status?: string;
   /** The other articles in this story's cluster — original reporting from
    *  each outlet that covered it. Detail pages only; the feed never
    *  carries this. */

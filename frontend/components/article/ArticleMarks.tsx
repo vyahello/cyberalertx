@@ -43,7 +43,7 @@ export function ArticleMarks({ post, content, lang, readingSeconds, cves, classN
             <ul className="space-y-1">
               {evidence.map((r) => (
                 <li key={r.key} className={`font-semibold ${TONE_CLASS[r.tone]}`}>
-                  {r.key === "campaign" ? `${r.label}: ${r.value}` : r.value}
+                  {r.value}
                 </li>
               ))}
             </ul>

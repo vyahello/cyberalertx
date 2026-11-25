@@ -8,6 +8,7 @@ SOURCE text only (title + feed excerpt, never the generated brief):
   exploitation  confirmed | attacks_observed | suspected | not_reported
   campaign      active | declined | disrupted | unknown | "" (not a campaign story)
   compromise    confirmed | not_confirmed | "" (no incident/exposure angle)
+  lifecycle     end_of_support | "" (the vendor stopped fixing the product)
   sponsored     the source marks the piece as sponsored / partner content
   unknowns      codes for gaps the reporting itself leaves open
 
@@ -131,7 +132,7 @@ _ATTACKS_OBSERVED = _rx(
     r"кампані\w* (?:атаку\w*|атакува\w*|поширю\w*|поширюва\w*|націлен\w*|заража\w*|розсила\w*|використову\w*)",
     r"(?:виявили|зафіксували|помітили|відстежують|відстежили) (?:[\w'’-]+ ){0,3}кампані",
     r"зловмисники (?:використали|розсилали|атакували|атакують)",
-    r"атакували", r"атакують", r"заражено", r"заразили",
+    r"атакували", r"атакують", r"\bзаражено\b", r"\bзаразили\b",
 )
 # Single words that report an attack only as part of a statement ("targeted
 # phishing could hit ..." is a forecast): the rest of their clause is checked too.
@@ -202,7 +203,11 @@ _COMPROMISE_CONFIRMED = _rx(
     r"\bdata breach (?:settlement|lawsuit|class[- ]action|fine|penalty)\b",
     r"\b(?:fine[sd]?|penali[sz]e[sd]?|sued|settle[sd]?)\b[^.]{0,60}\bfor (?:a |an |the |its |their )?(?:[\w-]+ ){0,2}data breach\b",
     r"\b(?:hackers|attackers|threat actors|actors|cybercriminals|a hacking group) (?:have |had )?breached\b",
-    r"\bexposing\b", r"\bbreach(?:ed|es)? (?:of |at |into )?(?:its |their |the )?"
+    # Not "stop exposing the devices on the internet edge": that is a network
+    # exposure (advice), not exposed data.
+    r"\bexposing\b(?! (?:the |their |these |such |your |its )?(?:[\w-]+ ){0,2}(?:devices?|systems?|servers?|"
+    r"appliances?|firewalls?|routers?|ports?|interfaces?|services?|instances?) (?:on|to) (?:the )?(?:public )?"
+    r"(?:internet|web|edge))", r"\bbreach(?:ed|es)? (?:of |at |into )?(?:its |their |the )?"
     r"(?:internal|production|corporate)? ?(?:systems?|servers?|networks?|tools|infrastructure)\b",
     r"\bintrusion into\b", r"\bstealing\b", r"\$[\d.,]+\s*(?:m|million|b|billion)\b[^.]{0,30}"
     r"\b(?:stolen|drained|traced|lost)\b", r"\bcrypto-draining\b",
@@ -277,6 +282,23 @@ _STATISTIC = _rx(
 )
 
 
+# Attackers in general, not this story's target: "attackers now use AI to find and
+# exploit unsupported edge devices" (SonicWall, end of support). Same rule as the
+# V4 advisory scene's generic objects (media/v4/scenes/vuln_advisory.py).
+_GENERIC_TARGET = _rx(
+    r"\b(?:unsupported|legacy|outdated|older|end-of-life|eol|unpatched|vulnerable|exposed|internet-facing)\s+"
+    r"(?:edge\s+)?(?:devices|systems|appliances|products|software|servers|routers|firewalls|networks|targets)\b",
+)
+
+# The vendor no longer fixes the product. Same wording as the V4 end-of-support
+# scene (media/v4/brief.py), so the website status and the image agree.
+_END_OF_SUPPORT = _rx(
+    r"end[- ]of[- ](?:life|support)", r"\bEOL\b",
+    r"won.t (?:get|receive) (?:any )?(?:more )?(?:security )?(?:patches|updates|fixes)",
+    r"no longer (?:be )?(?:supported|receive|get)", r"(?:support|updates?) (?:ends|ended|will end)",
+    r"без підтримки", r"(?:більше )?не (?:отримуватим|виправлятим)\w*",
+)
+
 # Formats that discuss attacks without reporting one: webinars, games, guides.
 _NON_EVENT = _rx(
     r"\bwebinars?\b", r"\bctf\b", r"capture[- ]the[- ]flag", r"\bpodcast\b", r"\bplay the\b",
@@ -296,7 +318,7 @@ def _clause(text: str, start: int, end: int) -> tuple[str, str]:
 
 
 def _asserted(pattern: re.Pattern[str], text: str, *, statistics: bool = False,
-              whole_clause: bool = False) -> bool:
+              whole_clause: bool = False, generic: bool = False) -> bool:
     """True when some hit of `pattern` is stated, not hedged/negated (see above)."""
     for m in pattern.finditer(text):
         lead, sentence = _clause(text, m.start(), m.end())
@@ -311,6 +333,8 @@ def _asserted(pattern: re.Pattern[str], text: str, *, statistics: bool = False,
             continue
         if _NON_EVENT.search(sentence):
             continue
+        if generic and _GENERIC_TARGET.search(sentence):
+            continue
         return True
     return False
 
@@ -323,6 +347,7 @@ class Evidence:
     sponsored: bool = False
     sponsor: str = ""
     unknowns: tuple[str, ...] = field(default_factory=tuple)
+    lifecycle: str = ""
 
     @property
     def exploitation_confirmed(self) -> bool:
@@ -336,6 +361,7 @@ class Evidence:
             "sponsored": self.sponsored,
             "sponsor": self.sponsor,
             "unknowns": list(self.unknowns),
+            "lifecycle": self.lifecycle,
         }
 
 
@@ -362,8 +388,8 @@ def _assess(text: str, category: str) -> Evidence:
     # A plain "vulnerability" story needs explicit exploitation wording; an
     # "exploit"/"zero-day" story that reports attacks is "attacks observed".
     elif category != "vulnerability" and (
-            _asserted(_ATTACKS_OBSERVED, text, statistics=True)
-            or _asserted(_ATTACKS_OBSERVED_WORDS, text, statistics=True, whole_clause=True)):
+            _asserted(_ATTACKS_OBSERVED, text, statistics=True, generic=True)
+            or _asserted(_ATTACKS_OBSERVED_WORDS, text, statistics=True, whole_clause=True, generic=True)):
         exploitation = "attacks_observed"
     else:
         exploitation = "not_reported"
@@ -412,8 +438,13 @@ def _assess(text: str, category: str) -> Evidence:
         m = _SPONSOR_NAME.search(text)
         sponsor = m.group(1).strip() if m else ""
 
+    head = text.split("\n", 1)[0]
+    lifecycle = "end_of_support" if _END_OF_SUPPORT.search(head) or (
+        _END_OF_SUPPORT.search(text) and re.search(r"retire|replace|unsupported|legacy|списат|замін", text, re.I)) else ""
+
     return Evidence(exploitation=exploitation, campaign=campaign, compromise=compromise,
-                    sponsored=sponsored, sponsor=sponsor, unknowns=tuple(dict.fromkeys(unknowns)))
+                    sponsored=sponsored, sponsor=sponsor, unknowns=tuple(dict.fromkeys(unknowns)),
+                    lifecycle=lifecycle)
 
 
 def _strong_breach(text: str) -> bool:

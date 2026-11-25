@@ -79,7 +79,7 @@ export function SeverityStrip({
         >
           <CircleAlert aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2.25} />
           <span>
-            <span className="font-bold tnum">{counts.exploited}</span> · {s.overview_exploited}
+            {s.overview_exploited}: <span className="font-bold tnum">{counts.exploited}</span>
           </span>
         </Link>
       )}

@@ -32,10 +32,15 @@ CATEGORY_KEYWORDS: Mapping[str, frozenset[str]] = {
         "zero-day", "zero day", "0-day", "0day", "zeroday",
         "нульового дня",
     }),
+    # Ransomware only. Plain "extortion" / "вимагачі" is not enough: data-extortion
+    # gangs (Inception, ShinyHunters) steal and threaten without encrypting
+    # anything, and a vishing campaign by one is phishing, not ransomware.
     "ransomware": frozenset({
-        "ransomware", "ransom", "extortion", "double extortion",
+        "ransomware", "ransom", "double extortion",
         "lockbit", "blackcat", "alphv", "conti", "clop", "royal ransomware",
-        "програма-вимагач", "вимагач*", "шифрувальник*",
+        "програма-вимагач*", "програми-вимагач*", "програму-вимагач*", "програмою-вимагач*",
+        "програм-вимагач*", "програмами-вимагач*", "програмах-вимагач*", "рансомвар*", "рансомвер*",
+        "шифрувальник*",
     }),
     "spyware": frozenset({
         "spyware", "stalkerware", "surveillance", "pegasus", "predator",

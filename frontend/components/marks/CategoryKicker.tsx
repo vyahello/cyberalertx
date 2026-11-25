@@ -1,7 +1,7 @@
 import { Bug, DatabaseZap, Fish, Newspaper, ShieldAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { strings } from "@/lib/i18n";
-import { TOPIC_TEXT, topicOf } from "@/lib/presentation";
+import { TOPIC_TEXT, isIndustryNews, topicOf } from "@/lib/presentation";
 import type { TopicSlug } from "@/lib/topics";
 import type { Locale, LocalizedThreatPost } from "@/lib/types";
 
@@ -24,11 +24,19 @@ export function CategoryKicker({
   lang,
   className,
 }: {
-  post: Pick<LocalizedThreatPost, "category">;
+  post: Pick<LocalizedThreatPost, "category" | "relevance_status">;
   lang: Locale;
   className?: string;
 }) {
   const s = strings(lang);
+  if (isIndustryNews(post)) {
+    return (
+      <span data-testid="kicker-industry" className={cn("t-kicker inline-flex items-center gap-1.5 whitespace-nowrap text-ink-faint", className)}>
+        <Newspaper aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+        {s.kicker_industry}
+      </span>
+    );
+  }
   if (post.category === "other") return null;
   const topic = topicOf(post);
   const Icon = topic ? TOPIC_ICON[topic] : Newspaper;

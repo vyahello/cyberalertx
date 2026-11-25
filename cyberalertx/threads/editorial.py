@@ -64,7 +64,7 @@ GATES = {"factual_accuracy": 5, "evidence_integrity": 5, "en_ua_equivalence": 5,
          "readability": 4, "editorial_value": 4, "overall": 4, "image_relevance": 5}
 
 #: Bump when the gates change: a stored draft that failed older checks is rewritten once.
-CHECKS_VERSION = "2026-11-19.4"
+CHECKS_VERSION = "2026-11-25.1"
 
 
 # ------------------------------------------------------------------ response model
@@ -179,9 +179,16 @@ STRUCTURE (per language):
   what is confirmed versus alleged versus under investigation. Concrete details from the source.
 - why: one genuine editorial insight that adds value beyond the headline, grounded in the facts or a
   clearly established technical implication (for example: why a third-party script reaches every site
-  that loads it; why an investigation is not a confirmed breach). Do not restate "what".
+  that loads it; why an investigation is not a confirmed breach). Do not restate "what". No absolute
+  access claims ("every app", "all systems", "any account") unless the source says exactly that: write
+  "can give access to apps connected to that login", not "opens every app". No reassurance or forecast
+  the source does not give ("customers still have time", "no harm is expected").
+- Every paragraph is read on its own: never open "what" or "why" with a pronoun pointing back ("They",
+  "It", "This", "Вони", "Це"); name the thing again. Keep different quantities distinct and state their
+  relationship exactly as the source does (for example: a data set of nearly 2 billion logins that also
+  held about 400,000 documents; documents are not logins).
 - advice: ONLY if the source itself gives a concrete step; name the audience (e.g. "Site administrators:").
-  Otherwise leave it empty. Never invent antivirus scans, password resets, device resets, "patch now",
+  Otherwise leave it empty. Never repeat a step that "what" already states. Never invent antivirus scans, password resets, device resets, "patch now",
   disabling systems or rotating credentials.
 
 FACTUAL RULES (strict):
@@ -199,6 +206,9 @@ FACTUAL RULES (strict):
 LANGUAGES: write the Ukrainian post as natural, professional Ukrainian, not a word-for-word translation.
 Both posts must contain exactly the same facts, numbers, organisations, CVE ids, status, caveats and advice.
 In Ukrainian write decimals with a comma (40,5 млн; 6,4 млн), as Ukrainian readers expect.
+Use established Ukrainian security terms, not calques: "data extortion group" is "угруповання, що вимагає
+викуп за викрадені дані" (or "кібервимагачі"), never "угруповання вимагачів даних"; "voice phishing" is
+"голосовий фішинг (вішинг)"; "single sign-on" is "єдиний вхід (SSO)". Keep CVE, SSO, CVSS, RCE as they are.
 Keep official product/organisation names and CVE ids as written in the source (Latin script), unless an
 established Ukrainian name exists (e.g. ФБР for FBI) - then list the pair in `names`.
 
@@ -415,6 +425,21 @@ def image_problems(ev: Evidence) -> list[str]:
 SAMPLE_URL = "https://cyberalertx.com/ua/threat/0000000000000000"
 
 
+#: A paragraph opening with a pronoun that refers to the previous paragraph.
+_ANAPHORIC = {
+    # Personal pronouns only: "This flaw", "Ця вразливість" name the thing again and are fine.
+    "en": re.compile(r"^\s*(?:they|it|its|them|their)\b", re.I),
+    "ua": re.compile(r"^\s*(?:вони|він|вона|воно|їх|їхні|їхній|їхня|їм)(?![\w'’-])", re.I),
+}
+#: "every app", "all systems", "будь-який акаунт": a universal claim about access or reach.
+_ABSOLUTE = {
+    "en": re.compile(r"\b(?:every|all|any)\s+(?:[\w'-]+\s+){0,2}?(?:apps?|applications?|systems?|accounts?|"
+                     r"services?|devices?|endpoints?|servers?|tools?)\b", re.I),
+    "ua": re.compile(r"(?<![\w'’-])(?:усі|всі|усіх|всіх|кожн\w*|будь-як\w*)\s+(?:[\w'’-]+\s+){0,2}?(?:застосунк\w*|"
+                     r"систем\w*|акаунт\w*|облікові запис\w*|сервіс\w*|пристро\w*|сервер\w*|інструмент\w*)", re.I),
+}
+
+
 def check(draft: DraftResponse, ev: Evidence, *, url: str = SAMPLE_URL) -> Review:
     """The deterministic gates and the scores that follow from them."""
     corpus = ev.corpus
@@ -518,6 +543,18 @@ def check(draft: DraftResponse, ev: Evidence, *, url: str = SAMPLE_URL) -> Revie
             p["form"].append(f"{loc}: 'what happened' repeats the hook")
         if part.why and _overlap(part.why, part.what) >= 0.7:
             p["form"].append(f"{loc}: 'why it matters' repeats 'what happened'")
+        if part.advice and part.what and _overlap(part.advice, part.what) >= 0.5:
+            p["form"].append(f"{loc}: the advice repeats 'what happened'")
+        # Each paragraph is read on its own: one that opens with a pronoun points back
+        # at the one before ("Вони були серед майже 2 млрд логінів" after a hook about
+        # documents made the documents sound like logins).
+        for name, text in (("what", part.what), ("why", part.why)):
+            if text and _ANAPHORIC[loc].match(text):
+                p["form"].append(f"{loc}: '{name}' opens with a pronoun that points back ('{text[:40]}')")
+        # Absolute access claims the source does not make ("one SSO login can open every app").
+        for m in _ABSOLUTE[loc].finditer(" ".join(_parts(part))):
+            if not any(rx.search(corpus) for rx in _ABSOLUTE.values()):
+                p["integrity"].append(f"{loc}: absolute claim '{m.group(0)}' that the source does not make")
 
     scores = _score(draft, p, texts, lengths)
     return Review(problems={k: v for k, v in p.items()}, scores=scores, lengths=lengths)

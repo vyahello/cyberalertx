@@ -485,6 +485,10 @@ class _PostService:
             # for single-source items. The frontend surfaces this as
             # "Also reported by …" to anchor reader trust.
             "corroborating_sources": list(item.corroborating_sources),
+            # The relevance stage's verdict ("in_scope", or "needs_review" for a
+            # weak security signal: industry, hiring, policy news). The feed labels
+            # the latter "Industry & policy" instead of presenting it as a threat.
+            "relevance_status": getattr(item, "relevance_status", "") or "",
             # Per-category background paragraphs, keyed by locale. Detail
             # page only — cards never show them.
             "detail_context": detail_context,
@@ -514,6 +518,49 @@ def _merge_story_sources(
             merged.append(name)
     payload["corroborating_sources"] = merged
     payload["story_source_count"] = len(merged) + 1
+
+
+#: Event signatures by (article, published, title, text length): pure in those inputs.
+_EVENT_SIGS: dict[tuple[str, str, str, int], dict[str, Any]] = {}
+
+
+def _annotate_event_peers(rendered: list[dict[str, Any]], items: dict[str, NewsItem]) -> None:
+    """`event_peers` on every post: the other posts in this response that report
+    the same event, as the Threads event check sees it (`threads/events.py`:
+    shared CVE, or same kind with mostly the same named entities), oldest first.
+    A later article with a substantive development (`update_reason`: exploitation
+    or a breach confirmed later, a patch, an arrest, materially more affected) is
+    not a peer: it stays a separate story. Display only; story ids, the feed order
+    and deduplication are unchanged."""
+    from ..threads.events import same_event, signature, update_reason
+
+    sigs: dict[str, dict[str, Any]] = {}
+    for p in rendered:
+        p["event_peers"] = []
+        it = items.get(str(p.get("id", "")))
+        if it is None:
+            continue
+        title = ((p.get("translations") or {}).get("en") or {}).get("title", "")
+        key = (str(p["id"]), str(p.get("published_at", "")), str(title), len(it.raw_content or ""))
+        sig = _EVENT_SIGS.get(key)
+        if sig is None:
+            try:
+                sig = signature(p, it)
+            except Exception as exc:                   # one odd article never breaks the feed
+                logger.debug("event signature failed for %s: %s", p.get("id"), exc)
+                continue
+            if len(_EVENT_SIGS) > 4096:
+                _EVENT_SIGS.clear()
+            _EVENT_SIGS[key] = sig
+        sigs[p["id"]] = sig
+    by_id = {p["id"]: p for p in rendered}
+    order = sorted(sigs, key=lambda pid: str(by_id[pid].get("published_at", "")))
+    for i, a in enumerate(order):
+        for b in order[i + 1:]:
+            if same_event(sigs[a], sigs[b]) and not update_reason(sigs[a], sigs[b]):
+                for x, y in ((a, b), (b, a)):
+                    by_id[x]["event_peers"].append({"id": y, "source": by_id[y].get("source", ""),
+                                                    "published_at": by_id[y].get("published_at", "")})
 
 
 def _localized_content_dict(post: ThreatPost, locale: str = "en") -> dict[str, Any]:
@@ -832,6 +879,7 @@ def build_app(
                 r for r in rendered
                 if language in r.get("available_locales", [])
             ]
+        _annotate_event_peers(rendered, {i.fingerprint: i for i in items})
         return {"items": rendered, "total": len(rendered)}
 
     # Severity weights — must mirror frontend `LEVEL_WEIGHT` in

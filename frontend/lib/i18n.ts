@@ -54,6 +54,12 @@ type StringTable = {
   // Lead story
   lead_read: string;
   lead_original: (source: string) => string;
+  /** Other outlets that reported the same event (front page). */
+  lead_also_reported: string;
+  /** Kicker for industry, hiring and policy news (not a threat). */
+  kicker_industry: string;
+  /** Distinct outlets in the current edition. */
+  edition_sources: (n: number) => string;
   severity_reason: (level: string) => string;
 
   // Overview (home)
@@ -218,6 +224,7 @@ type StringTable = {
   mark_campaign: string;
   status_exploitation: Record<ExploitationStatus, string>;
   status_campaign: Record<Exclude<CampaignStatus, "">, string>;
+  status_end_of_support: string;
   status_compromise: Record<Exclude<CompromiseStatus, "">, string>;
   detail_unknowns: string;
   detail_unknowns_hint: string;
@@ -344,12 +351,15 @@ const EN: StringTable = {
   edition_standfirst: "Cyberattacks, vulnerabilities, malware and data breaches — what happened, who is affected and what to do.",
   edition_latest: "Latest brief",
   edition_count: (n) => (n === 1 ? "1 brief in this edition" : `${n} briefs in this edition`),
+  edition_sources: (n) => (n === 1 ? "1 source" : `${n} sources`),
 
   lead_read: "Read the brief",
   lead_original: (source) => `Original report: ${source}`,
+  lead_also_reported: "Also reported by",
+  kicker_industry: "Industry & policy",
   severity_reason: (level) => `Why ${level.toLowerCase()}`,
 
-  overview_heading: "Last 7 days",
+  overview_heading: "Published in the last 7 days",
   overview_total: (n) => (n === 1 ? "1 brief" : `${n} briefs`),
   overview_by_severity: "By severity",
   overview_exploited: "Exploitation confirmed",
@@ -566,6 +576,7 @@ const EN: StringTable = {
     disrupted: "Attack infrastructure taken down",
     unknown: "Campaign status unknown",
   },
+  status_end_of_support: "End of support",
   status_compromise: {
     confirmed: "Data exposure confirmed",
     not_confirmed: "Data exposure not confirmed",
@@ -612,16 +623,19 @@ const UK: StringTable = {
   edition_standfirst: "Кібератаки, вразливості, шкідливе ПЗ та витоки даних: що сталося, кого це стосується і як діяти.",
   edition_latest: "Останній матеріал",
   edition_count: (n) =>
-    `${n} ${plural3(n, "матеріал", "матеріали", "матеріалів")} у зведенні`,
+    `${n} ${plural3(n, "матеріал", "матеріали", "матеріалів")} у цьому випуску`,
+  edition_sources: (n) => `${n} ${plural3(n, "джерело", "джерела", "джерел")}`,
 
   lead_read: "Читати матеріал",
   lead_original: (source) => `Першоджерело: ${source}`,
+  lead_also_reported: "Також повідомляє",
+  kicker_industry: "Галузь і політика",
   severity_reason: (level) => `Чому рівень «${level.toLowerCase()}»`,
 
-  overview_heading: "За останні 7 днів",
+  overview_heading: "Опубліковано за 7 днів",
   overview_total: (n) => `${n} ${plural3(n, "матеріал", "матеріали", "матеріалів")}`,
   overview_by_severity: "За рівнем загрози",
-  overview_exploited: "З підтвердженою експлуатацією",
+  overview_exploited: "Експлуатацію підтверджено",
   overview_by_topic: "За темою",
   overview_show: (label, n) =>
     `Показати ${n} ${plural3(n, "матеріал", "матеріали", "матеріалів")}: ${label.toLowerCase()}`,
@@ -839,6 +853,7 @@ const UK: StringTable = {
     disrupted: "Інфраструктуру зловмисників заблоковано",
     unknown: "Стан кампанії невідомий",
   },
+  status_end_of_support: "Підтримку припинено",
   status_compromise: {
     confirmed: "Витік даних підтверджено",
     not_confirmed: "Витік даних не підтверджено",

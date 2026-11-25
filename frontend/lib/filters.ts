@@ -2,6 +2,7 @@
  * Feed filtering — pure functions shared by the home feed and topic pages.
  * Every group is "any of"; groups combine with AND.
  */
+import { exploitationConfirmed } from "./evidence";
 import {
   EMPTY_FILTERS,
   type FilterState,
@@ -21,7 +22,7 @@ export function applyFilters(
     if (f.actionability.length && !f.actionability.includes(p.actionability_level)) return false;
     if (f.platforms.length && !f.platforms.some((x) => p.affected_platforms.includes(x))) return false;
     if (f.audiences.length && !f.audiences.some((a) => p.audience_targets.includes(a))) return false;
-    if (f.exploited_only && !p.signals?.active_exploitation) return false;
+    if (f.exploited_only && !exploitationConfirmed(p)) return false;
     if (q) {
       const c = p.translations[lang];
       if (!c) return false;

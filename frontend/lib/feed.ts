@@ -34,6 +34,8 @@ export function slimForFeed(
         source_language: p.source_language,
         available_locales: p.available_locales,
         story_source_count: p.story_source_count,
+        event_peers: p.event_peers,
+        relevance_status: p.relevance_status,
         signals: p.signals?.active_exploitation ? { active_exploitation: true } : undefined,
         // Only the status fields the feed rows show (not the unknowns list).
         evidence: p.evidence

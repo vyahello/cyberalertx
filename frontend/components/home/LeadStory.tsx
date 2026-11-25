@@ -16,6 +16,8 @@ interface Props {
   priority: LocalizedThreatPost[];
   overview: OverviewCounts;
   total: number;
+  /** Distinct outlets in this edition. */
+  sources?: number;
   lang: Locale;
   /** Server render time, so the edition date doesn't drift on hydrate. */
   now: number;
@@ -28,7 +30,7 @@ interface Props {
  * way it is and the first thing to do; beside it, the other significant
  * stories. One primary action: read the brief.
  */
-export function LeadStory({ lead, priority, overview, total, lang, now }: Props) {
+export function LeadStory({ lead, priority, overview, total, sources, lang, now }: Props) {
   const s = strings(lang);
   return (
     <section aria-labelledby="hero-headline" className="page pt-6 sm:pt-10">
@@ -52,6 +54,12 @@ export function LeadStory({ lead, priority, overview, total, lang, now }: Props)
               <span aria-hidden>· </span>
               {s.edition_count(total)}
             </span>
+            {sources ? (
+              <span className="whitespace-nowrap">
+                <span aria-hidden>· </span>
+                {s.edition_sources(sources)}
+              </span>
+            ) : null}
           </p>
         </div>
         <SeverityStrip counts={overview} lang={lang} className="lg:col-span-6 xl:col-span-5 animate-rise [animation-delay:160ms]" />
@@ -110,6 +118,7 @@ function Lead({ lead, lang }: { lead: LocalizedThreatPost; lang: Locale }) {
         <StatusMarks post={lead} lang={lang} size="md" />
         <StoryMeta post={lead} lang={lang} />
       </div>
+      <AlsoReported lead={lead} lang={lang} />
       {(reason || firstStep) && (
         <dl className="mt-6 grid gap-3 sm:grid-cols-2 animate-rise [animation-delay:300ms]">
           {reason && (
@@ -145,6 +154,28 @@ function Lead({ lead, lang }: { lead: LocalizedThreatPost; lang: Locale }) {
         )}
       </div>
     </article>
+  );
+}
+
+/** Other outlets on the same event: the front page shows the event once, and
+ *  each outlet's own brief stays one click away. */
+function AlsoReported({ lead, lang }: { lead: LocalizedThreatPost; lang: Locale }) {
+  const s = strings(lang);
+  const seen = new Set([lead.source]);
+  const peers = (lead.event_peers ?? []).filter((p) => p.source && !seen.has(p.source) && seen.add(p.source));
+  if (!peers.length) return null;
+  return (
+    <p data-testid="lead-also-reported" className="mt-3 font-sans text-small text-ink-muted">
+      {s.lead_also_reported}{" "}
+      {peers.map((p, i) => (
+        <span key={p.id}>
+          {i > 0 && ", "}
+          <Link href={`/${lang}/threat/${p.id}`} prefetch={false} className="link">
+            {p.source}
+          </Link>
+        </span>
+      ))}
+    </p>
   );
 }
 

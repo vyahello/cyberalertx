@@ -43,7 +43,11 @@ export function StatusMarks({ post, lang, size = "sm", className }: Props) {
 /** When and who: relative time (absolute in the tooltip), the outlet, +N. */
 export function StoryMeta({ post, lang, className }: Omit<Props, "size">) {
   const s = strings(lang);
-  const outlets = post.story_source_count ?? (post.corroborating_sources?.length ?? 0) + 1;
+  const clustered = post.story_source_count ?? (post.corroborating_sources?.length ?? 0) + 1;
+  // Outlets on the same event that the clustering kept as separate stories.
+  const known = new Set([post.source, ...(post.corroborating_sources ?? [])]);
+  const peers = new Set((post.event_peers ?? []).map((p) => p.source).filter((x) => x && !known.has(x)));
+  const outlets = clustered + peers.size;
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-1.5 font-sans text-small text-ink-faint", className)}>
       <TimeAgo iso={post.published_at} lang={lang} className="tnum whitespace-nowrap" />

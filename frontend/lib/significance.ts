@@ -53,7 +53,18 @@ export function pickFrontPage(
         new Date(b.post.published_at).getTime() - new Date(a.post.published_at).getTime(),
     )
     .map((x) => x.post);
-  return { lead: ranked[0] ?? null, priority: ranked.slice(1, 1 + priorityCount) };
+  // One event, one place: a story whose `event_peers` (another outlet on the
+  // same event) is already on the front page is left to the feed below.
+  const chosen: LocalizedThreatPost[] = [];
+  const taken = new Set<string>();
+  for (const post of ranked) {
+    if (taken.has(post.id)) continue;
+    chosen.push(post);
+    taken.add(post.id);
+    for (const peer of post.event_peers ?? []) taken.add(peer.id);
+    if (chosen.length >= 1 + priorityCount) break;
+  }
+  return { lead: chosen[0] ?? null, priority: chosen.slice(1) };
 }
 
 /** Severity as a count of filled segments, for the four-step SeverityMark. */
