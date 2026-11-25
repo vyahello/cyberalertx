@@ -855,7 +855,8 @@ def build(story: Any) -> EditorialBrief:
     texts = {"main": main_clause(title), "title": title, "post": post, "excerpt": excerpt}
     ranked = score_scenes(texts)
     ev = assess(anchor)
-    category = str(anchor.category or "other").lower()
+    from ...pipeline.category import editorial_category        # the image shows what readers are told
+    category = editorial_category(anchor).lower()
     status = ("compromise" if ev.compromise == "confirmed" else ev.exploitation or "not_reported")
     if ics_advisory(anchor):
         # The headline is the product: an industrial-controller scene when the

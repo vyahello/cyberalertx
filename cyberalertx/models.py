@@ -36,6 +36,12 @@ class NewsItem:
     original_language: str = "unknown"
     category: str = "other"
     category_confidence: float = 0.0
+    # An operator's editorial correction of `category` (data/stories/
+    # category_overrides.json), set in memory when the store loads and never
+    # written back. Presentation only (API, images, channel wording): story
+    # identity and deduplication keep reading the classifier's `category`, so a
+    # correction can never merge or split stories. Use `editorial_category()`.
+    editorial_category: str = field(default="", compare=False, repr=False)
     affected_platforms: list[str] = field(default_factory=list)
     # Which audiences this story is most relevant to (multi-label, sorted).
     # Empty list = no audience matched (generic / niche story).
@@ -133,6 +139,7 @@ class NewsItem:
     def to_storage_dict(self) -> Dict[str, Any]:
         """Lossless serialization, used by the JSON store."""
         d = asdict(self)
+        d.pop("editorial_category", None)              # an in-memory correction, never stored
         d["published_at"] = self.published_at.astimezone(timezone.utc).isoformat()
         d["fetched_at"] = self.fetched_at.astimezone(timezone.utc).isoformat()
         return d

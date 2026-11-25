@@ -410,7 +410,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{args.fingerprint}: no such article", file=sys.stderr)
             return 2
         stored = str(rec.get("category") or "other")
-        current = next((i.category for i in _load_items(data_dir) if i.fingerprint == args.fingerprint), stored)
+        from ..pipeline.category import editorial_category
+        current = next((editorial_category(i) for i in _load_items(data_dir) if i.fingerprint == args.fingerprint),
+                       stored)
         new, conf = classify(f"{rec.get('title', '')}\n{rec.get('raw_content', '')}")
         print(f"{args.fingerprint}: stored {stored!r}, effective {current!r}, current rules {new!r} ({conf:.2f})")
         if new == current:

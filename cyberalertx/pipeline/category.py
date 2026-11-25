@@ -141,11 +141,14 @@ def categorize_all(items: Iterable[NewsItem]) -> List[NewsItem]:
 
 # ---------------------------------------------------------------- category corrections
 
-#: `data/stories/category_overrides.json`: an operator's correction of a stored
-#: article's category, recorded by `tools.stories recategorize` from the
-#: current rules (`classify`). Applied whenever the store is loaded, so the
-#: long-running ingest process (which rewrites items.json from memory) can
-#: never undo it, and items.json itself is never edited by hand.
+#: `data/stories/category_overrides.json`: an operator's editorial correction of
+#: an article's category, recorded by `tools.stories recategorize` from the
+#: current rules (`classify`). Applied whenever the store is loaded, as
+#: `NewsItem.editorial_category` only: the classifier's `category` stays as it
+#: was, because story clustering reads it (dedup RULE E vetoes a rare-name merge
+#: across category families). A correction therefore changes what readers see
+#: (API, image, channel wording) and never which story an article belongs to.
+#: items.json is never edited.
 CATEGORY_OVERRIDES = "category_overrides.json"
 VALID_CATEGORIES = frozenset(CATEGORY_KEYWORDS) | {"other"}
 
@@ -182,20 +185,26 @@ def save_category_override(path: Path, fingerprint: str, category: str, previous
 
 
 def apply_category_overrides(items: Iterable[NewsItem], overrides: Mapping[str, Mapping[str, str]]) -> int:
-    """Set the corrected category in memory. Returns how many items it touched."""
+    """Set the editorial category in memory (never `category`). Returns how many items it touched."""
     n = 0
     for item in items:
         entry = overrides.get(item.fingerprint)
-        if entry and item.category != entry["category"]:
-            item.category = entry["category"]
+        if entry:
+            item.editorial_category = entry["category"]
             n += 1
     return n
+
+
+def editorial_category(item: object) -> str:
+    """The category readers see: the operator's correction, else the classifier's."""
+    return str(getattr(item, "editorial_category", "") or getattr(item, "category", "") or "other")
 
 
 __all__ = [
     "CATEGORY_KEYWORDS",
     "CATEGORY_OVERRIDES",
     "apply_category_overrides",
+    "editorial_category",
     "load_category_overrides",
     "save_category_override",
     "classify",

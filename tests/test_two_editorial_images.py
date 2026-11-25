@@ -171,7 +171,9 @@ def test_recategorize_is_a_dry_run_until_applied_and_never_edits_items_json(tmp_
     entry = C.load_category_overrides(d / "stories" / C.CATEGORY_OVERRIDES)[fp]
     assert entry["category"] == "phishing" and entry["previous"] == "ransomware"
     assert (d / "items.json").read_bytes() == before                     # the record file itself is untouched
-    assert JsonNewsStore(d / "items.json").all()[0].category == "phishing"   # every reader sees the correction
+    item = JsonNewsStore(d / "items.json").all()[0]
+    assert item.editorial_category == "phishing"                           # what every reader is shown
+    assert item.category == "ransomware"                                   # story identity input: unchanged
     capsys.readouterr()
     assert T.main(["--data-dir", str(d), "recategorize", fp, "--reason", "again", "--apply"]) == 0
     assert "nothing to correct" in capsys.readouterr().out
@@ -187,7 +189,8 @@ def test_an_ingest_process_holding_the_old_category_cannot_undo_the_correction(t
     C.save_category_override(d / "stories" / C.CATEGORY_OVERRIDES, fp, "phishing", "ransomware", "test")
     old._flush()                                                         # it writes its stale copy back
     assert json.loads((d / "items.json").read_text())["items"][0]["category"] == "ransomware"
-    assert JsonNewsStore(d / "items.json").all()[0].category == "phishing"
+    item = JsonNewsStore(d / "items.json").all()[0]
+    assert item.editorial_category == "phishing" and item.category == "ransomware"
 
 
 def test_an_unknown_category_is_refused(tmp_path: Path) -> None:
@@ -197,6 +200,9 @@ def test_an_unknown_category_is_refused(tmp_path: Path) -> None:
     assert C.load_category_overrides(tmp_path / "bad.json") == {}
 
 
-def test_the_corrected_category_reaches_the_image_brief() -> None:
-    assert inception("phishing").category == "phishing"
-    assert inception("ransomware").category == "ransomware"      # the brief follows the stored (corrected) value
+def test_the_editorial_category_reaches_the_image_brief_and_the_stored_one_stays() -> None:
+    s = story(INCEPTION_TITLE, INCEPTION_TEXT, key="s:dd727fa5922c78", category="ransomware")
+    s.anchor.editorial_category = "phishing"
+    b = B.build(s)
+    assert b.category == "phishing" and s.anchor.category == "ransomware"
+    assert b.scene == "vishing_sso"

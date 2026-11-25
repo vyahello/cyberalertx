@@ -77,6 +77,7 @@ from ..models import NewsItem
 from ..observability import get_quality_metrics, get_source_health
 from ..pipeline.dedup import collapse_duplicates
 from ..pipeline.audience import classify_audience
+from ..pipeline.category import editorial_category
 from ..pipeline.evidence import assess as assess_evidence
 from ..pipeline.signals import extract_signals, potential_impact, who_should_care
 from ..storage.json_store import JsonNewsStore
@@ -439,8 +440,8 @@ class _PostService:
         # of attack works, never claims incident-specific facts we don't
         # have, and reads the same in both locales.
         detail_context = {
-            "en": detail_context_for(item.category, "en"),
-            "ua": detail_context_for(item.category, "ua"),
+            "en": detail_context_for(editorial_category(item), "en"),
+            "ua": detail_context_for(editorial_category(item), "ua"),
         }
 
         return {
@@ -451,7 +452,9 @@ class _PostService:
             "source_credibility_score": round(item.source_credibility_score, 3),
             "published_at": item.published_at.astimezone(timezone.utc).isoformat(),
             "threat_level": primary_post.threat_level,
-            "category": item.category,
+            # What readers see: an operator's correction when there is one
+            # (story identity keeps the classifier's category).
+            "category": editorial_category(item),
             "affected_platforms": list(item.affected_platforms),
             "audience_targets": list(item.audience_targets),
             "actionability_level": item.actionability_level,
