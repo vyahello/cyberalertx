@@ -400,7 +400,9 @@ def image_problems(ev: Evidence) -> list[str]:
             out.append(f"{loc} image alt text states '{n}', which the source does not")
         if loc != "en":
             continue                      # names are checked on the EN alt (UA keeps Latin names identical)
-        for name in sorted(_latin_names(re.sub(r"^\S+:\s*", "", alt))):
+        # The renderer's own quoted labels ('EXPLOITATION', 'COMPROMISE CONFIRMED') are not names.
+        from ..media.v4.alt_labels import without_labels
+        for name in sorted(_latin_names(without_labels(re.sub(r"^\S+:\s*", "", alt)))):
             if name.upper() in _LABEL_WORDS or all(w in _LABEL_WORDS for w in name.upper().split()):
                 continue
             if _norm_text(name) not in ref_l:
