@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ThreatDetail } from "@/components/threat/ThreatDetail";
 import { RelatedThreats } from "@/components/threat/RelatedThreats";
 import { BreadcrumbJsonLd, ThreatJsonLd } from "@/components/seo/JsonLd";
-import { fetchPost, fetchPosts } from "@/lib/api";
+import { fetchPostStrict, fetchPosts } from "@/lib/api";
 import { strings } from "@/lib/i18n";
 import { absoluteUrl, postUrl } from "@/lib/site";
 import { topicForCategory } from "@/lib/topics";
@@ -58,7 +58,8 @@ export async function generateMetadata({
   if (!FINGERPRINT_RE.test(id)) {
     return { title: "Threat not found — CyberAlertX", robots: { index: false } };
   }
-  const post = await fetchPost(id);
+  // Strict: only a genuine 404 is "not found"; an API failure throws.
+  const post = await fetchPostStrict(id);
   // Keep unresolvable ids out of the index — a crawler that finds a stale
   // link shouldn't add an empty page to the search results.
   if (!post) {
@@ -148,8 +149,14 @@ export default async function ThreatDetailPage({
   //     might not even read. If an item isn't already AI-cached it's
   //     simply skipped from the pool; related-threats will still find
   //     4 good matches because category-only overlap is plentiful.
+  //   * The post is strict: a genuine 404 renders "not found", but a
+  //     timeout, network error or server error throws, so it is never
+  //     cached as a false "not found" (a revalidation keeps the last good
+  //     page; a page never rendered answers 500 and retries next time).
+  //   * The pool stays graceful: without it the article still renders,
+  //     just without related stories.
   const [post, pool] = await Promise.all([
-    fetchPost(id),
+    fetchPostStrict(id),
     fetchPosts(locale, 40, { cachedOnly: true }),
   ]);
 

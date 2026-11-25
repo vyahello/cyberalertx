@@ -1,15 +1,24 @@
 /**
  * Thin fetch wrapper for the Python backend.
  *
- * Every call:
- *   * Times out after `DEFAULT_TIMEOUT_MS` so a slow backend can't pin a
- *     server-rendered request — the page still renders, just with no posts.
- *   * Catches network errors and returns an empty list. We deliberately do
- *     NOT throw to the route handler; an empty feed is a legitimate UI state
- *     (handled by `ThreatFeed`), so collapsing both failure modes keeps
- *     layout stable.
- *   * Uses Next.js's `next: { revalidate }` ISR knob — the route file is the
- *     authority on freshness, this helper just plumbs it through.
+ * Two families of calls:
+ *
+ *   * Graceful (`fetchPosts`, `fetchPost`, …): time out after
+ *     `DEFAULT_TIMEOUT_MS` and turn any failure into an empty list or null.
+ *     For surfaces where a missing answer is acceptable: the related-stories
+ *     pool, the sitemap, the RSS feed, card images.
+ *
+ *   * Strict (`fetchPostsStrict`, `fetchPostStrict`): the same request and
+ *     timeout, but a timeout, network error, server error or malformed body
+ *     throws `ApiUnavailableError`. Only a real answer comes back: a list
+ *     (possibly empty) or, for one post, null on a genuine 404. Pages use
+ *     these, so a transient API failure is never rendered and cached as an
+ *     empty edition or a false "not found": during background revalidation
+ *     Next.js keeps serving the last good page and retries on the next
+ *     request.
+ *
+ * Both use Next.js's `next: { revalidate }` ISR knob — the route file is the
+ * authority on freshness, this helper just plumbs it through.
  */
 import type { LocalizedThreatPost } from "./types";
 
@@ -38,7 +47,16 @@ export const API_BASE = _IS_SERVER
  *  refreshing in the background. 60s = "live enough" without hammering. */
 export const REVALIDATE_SECONDS = 60;
 
-const DEFAULT_TIMEOUT_MS = 5000;
+/**
+ * A visitor's request waits at most 5 s for the API. `next build` is
+ * different: it prerenders the homepages and topic pages in parallel against
+ * one API process, nobody is waiting, and a page prerendered from a timed-out
+ * call would ship as the release's empty first edition. So the build waits
+ * up to 30 s per call, and a call that still fails fails the build (strict
+ * helpers) instead of being baked in. Runtime requests keep 5 s.
+ */
+const BUILD_PHASE = process.env.NEXT_PHASE === "phase-production-build";
+const DEFAULT_TIMEOUT_MS = BUILD_PHASE ? 30_000 : 5000;
 
 interface FetchOptions {
   /** Override the ISR window for a single call (e.g. trending could be 30s). */
@@ -108,6 +126,70 @@ async function getJson<T>(path: string, opts: FetchOptions = {}): Promise<T | nu
   }
 }
 
+/**
+ * The API did not give a usable answer: timeout, network failure, a non-2xx
+ * status other than a genuine 404 on a single post, or a malformed body.
+ * Thrown only by the strict helpers; never a statement about the content.
+ */
+export class ApiUnavailableError extends Error {
+  readonly kind: "timeout" | "network" | "status" | "malformed";
+  readonly status?: number;
+  readonly path: string;
+  constructor(path: string, kind: ApiUnavailableError["kind"], detail: string, status?: number) {
+    super(`API unavailable (${kind}) for ${path}: ${detail}`);
+    this.name = "ApiUnavailableError";
+    this.kind = kind;
+    this.status = status;
+    this.path = path;
+  }
+}
+
+/**
+ * Strict JSON GET. Resolves with the parsed body for 2xx; with null for a 404
+ * only when `notFoundIsNull`; throws `ApiUnavailableError` for everything
+ * else.
+ */
+async function getJsonStrict<T>(
+  path: string,
+  opts: FetchOptions = {},
+  notFoundIsNull = false,
+): Promise<T | null> {
+  const url = `${API_BASE}${path}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      signal: controller.signal,
+      next: { revalidate: opts.revalidate ?? REVALIDATE_SECONDS },
+      headers: { Accept: "application/json" },
+    });
+  } catch (err) {
+    clearTimeout(timeout);
+    const aborted = controller.signal.aborted;
+    throw new ApiUnavailableError(
+      path,
+      aborted ? "timeout" : "network",
+      aborted ? `no answer within ${opts.timeoutMs ?? DEFAULT_TIMEOUT_MS} ms` : String(err instanceof Error ? err.message : err),
+    );
+  }
+  try {
+    if (res.status === 404 && notFoundIsNull) return null;
+    if (!res.ok) throw new ApiUnavailableError(path, "status", `HTTP ${res.status}`, res.status);
+    try {
+      return (await res.json()) as T;
+    } catch (err) {
+      throw new ApiUnavailableError(
+        path,
+        controller.signal.aborted ? "timeout" : "malformed",
+        String(err instanceof Error ? err.message : err),
+      );
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 interface FetchPostsOptions extends FetchOptions {
   /** When true, the backend skips items that aren't already AI-cached
    *  instead of generating them on the fly. Use for related-threats
@@ -129,6 +211,41 @@ export async function fetchPosts(
   if (opts.cachedOnly) params.set("cached_only", "1");
   const data = await getJson<PostsResponse>(`/posts?${params.toString()}`, opts);
   return data?.items ?? [];
+}
+
+/**
+ * Strict feed: the API's list (possibly empty) or `ApiUnavailableError`.
+ * Never turns a failure into an empty edition.
+ */
+export async function fetchPostsStrict(
+  language: "en" | "ua",
+  limit = 50,
+  opts: FetchPostsOptions = {},
+): Promise<LocalizedThreatPost[]> {
+  const params = new URLSearchParams({ language, limit: String(limit) });
+  if (opts.cachedOnly) params.set("cached_only", "1");
+  const path = `/posts?${params.toString()}`;
+  const data = await getJsonStrict<PostsResponse>(path, opts);
+  if (!data || !Array.isArray(data.items)) {
+    throw new ApiUnavailableError(path, "malformed", "response has no items list");
+  }
+  return data.items;
+}
+
+/**
+ * Strict single post: the post, null on a genuine 404 (the API answered
+ * "post not found"), or `ApiUnavailableError` for any failure.
+ */
+export async function fetchPostStrict(
+  id: string,
+  opts: FetchOptions = {},
+): Promise<LocalizedThreatPost | null> {
+  const path = `/posts/${encodeURIComponent(id)}`;
+  const data = await getJsonStrict<LocalizedThreatPost>(path, opts, true);
+  if (data !== null && (typeof data !== "object" || typeof (data as { id?: unknown }).id !== "string")) {
+    throw new ApiUnavailableError(path, "malformed", "response is not a post");
+  }
+  return data;
 }
 
 /** Trending — urgent_action or Critical, scoped to a source language. */

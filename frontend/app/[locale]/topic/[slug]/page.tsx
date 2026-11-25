@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { FeedSection } from "@/components/feed/FeedSection";
 import { TOPIC_ICON } from "@/components/marks/CategoryKicker";
 import { BreadcrumbJsonLd, FeedJsonLd } from "@/components/seo/JsonLd";
-import { fetchPosts } from "@/lib/api";
+import { fetchPostsStrict } from "@/lib/api";
 import { slimForFeed } from "@/lib/feed";
 import { strings } from "@/lib/i18n";
 import { SITE_URL, absoluteUrl } from "@/lib/site";
@@ -64,7 +64,8 @@ export default async function TopicPage({
   const s = strings(locale);
   const categories = TOPIC_CATEGORIES[slug] as readonly string[];
   const posts = postsAvailableIn(
-    await fetchPosts(locale, TOPIC_POOL, { cachedOnly: true, revalidate }),
+    // Strict: an API failure throws (the last good page stays cached).
+    await fetchPostsStrict(locale, TOPIC_POOL, { cachedOnly: true, revalidate }),
     locale,
   ).filter((p) => categories.includes(p.category));
 

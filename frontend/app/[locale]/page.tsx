@@ -5,7 +5,7 @@ import { LeadStory } from "@/components/home/LeadStory";
 import { MethodSection } from "@/components/home/MethodSection";
 import { TopicGrid } from "@/components/home/TopicGrid";
 import { FeedJsonLd } from "@/components/seo/JsonLd";
-import { fetchPosts } from "@/lib/api";
+import { fetchPostsStrict } from "@/lib/api";
 import { slimForFeed } from "@/lib/feed";
 import { strings } from "@/lib/i18n";
 import { countOverview } from "@/lib/overview";
@@ -33,9 +33,11 @@ export default async function LocaleHomePage({
   if (!isLocale(locale)) notFound();
 
   // Only AI-rendered items (cachedOnly) so the rule-based fallback never
-  // reaches the public feed; newest first from the API.
+  // reaches the public feed; newest first from the API. Strict: an API
+  // failure throws, so a revalidation keeps the last good edition instead
+  // of caching an empty one; a genuinely empty list renders the empty state.
   const pool = postsAvailableIn(
-    await fetchPosts(locale, OVERVIEW_POOL, { cachedOnly: true }),
+    await fetchPostsStrict(locale, OVERVIEW_POOL, { cachedOnly: true }),
     locale,
   );
   const posts = pool.slice(0, FEED_SIZE);
