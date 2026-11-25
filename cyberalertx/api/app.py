@@ -195,6 +195,10 @@ class _PostService:
             mtime = SETTINGS.storage_path.stat().st_mtime
         except OSError:
             mtime = 0.0
+        try:   # a category correction is picked up without waiting for the next ingest write
+            mtime = max(mtime, (SETTINGS.storage_path.parent / "stories" / "category_overrides.json").stat().st_mtime)
+        except OSError:
+            pass
         if (
             self._items_store_cached is None
             or mtime > self._items_store_mtime

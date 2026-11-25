@@ -331,6 +331,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     sp = sub.add_parser("split", help="force an article out of its story")
     sp.add_argument("fingerprint")
     sp.add_argument("--reason", required=True)
+    rc = sub.add_parser("recategorize", help="correct a stored article's category from the current rules "
+                                             "(dry run unless --apply)")
+    rc.add_argument("fingerprint")
+    rc.add_argument("--reason", required=True)
+    rc.add_argument("--apply", action="store_true", help="record the correction (data/stories/category_overrides.json)")
     mg = sub.add_parser("merge", help="force two articles into one story (B joins A)")
     mg.add_argument("a")
     mg.add_argument("b")
@@ -395,6 +400,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         save_relevance_override(stories / "relevance_overrides.json",
                                 args.fingerprint, args.status, args.reason)
         print(f"{args.fingerprint}: relevance_override = {args.status}")
+        return 0
+
+    if args.cmd == "recategorize":
+        from ..pipeline.category import CATEGORY_OVERRIDES, classify, save_category_override
+        raw = json.loads((data_dir / "items.json").read_text(encoding="utf-8"))
+        rec = next((i for i in raw.get("items", []) if i.get("fingerprint") == args.fingerprint), None)
+        if rec is None:
+            print(f"{args.fingerprint}: no such article", file=sys.stderr)
+            return 2
+        stored = str(rec.get("category") or "other")
+        current = next((i.category for i in _load_items(data_dir) if i.fingerprint == args.fingerprint), stored)
+        new, conf = classify(f"{rec.get('title', '')}\n{rec.get('raw_content', '')}")
+        print(f"{args.fingerprint}: stored {stored!r}, effective {current!r}, current rules {new!r} ({conf:.2f})")
+        if new == current:
+            print("nothing to correct")
+            return 0
+        if not args.apply:
+            print("dry run: add --apply to record the correction")
+            return 0
+        save_category_override(stories / CATEGORY_OVERRIDES, args.fingerprint, new, stored, args.reason)
+        print(f"{args.fingerprint}: category {current!r} -> {new!r} recorded in {stories / CATEGORY_OVERRIDES}")
         return 0
 
     path = stories / "overrides.json"

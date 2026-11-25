@@ -284,6 +284,34 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Illustration: an envelope of breach notifications with redacted record cards and the number of "
        "people affected.",
        "Ілюстрація: конверт із повідомленнями про витік, приховані картки записів і кількість постраждалих."),
+    # Voice phishing for single sign-on credentials (Inception, 24 Nov): the
+    # headline reports the calls and the source names SSO credentials as the
+    # target. Narrow on purpose: vishing without SSO credentials stays phishing.
+    _s("vishing_sso", [(r"vishing|voice[- ]phishing|вішинг|голосов\w* фішинг", 10),
+                       (r"single sign-on|\bSSO\b|єдин\w* вход", 6)], "midnight",
+       "a voice-phishing call aimed at a company's single sign-on login",
+       "callers try to obtain SSO credentials", "a phone call and an SSO sign-in linked to work apps",
+       "voice phishing -> SSO credentials -> apps linked to that sign-in (as its permissions allow)",
+       "Illustration: a voice-phishing phone call aimed at a single sign-on login linked to several work apps.",
+       "Ілюстрація: телефонний дзвінок-вішинг, спрямований на вхід через єдиний вхід, до якого під'єднано "
+       "кілька робочих застосунків.",
+       requires=r"(?:single sign-on(?:\s*\(SSO\))?|\bSSO\b)\s+(?:credentials?|logins?|accounts?)|"
+                r"облікових? дан\w* SSO|SSO-облік",
+       head_requires=r"vishing|voice[- ]phishing|вішинг|голосов\w* фішинг"),
+    # A data set of credentials left open (the 2 billion logins of 24 Nov): the
+    # headline gives the scale of logins/passwords, the source says they were open.
+    _s("credential_exposure", [(r"логін\w*|парол\w*|logins?|passwords?|credentials?", 8),
+                               (r"відкритому доступі|без захисту|без пароля|open access|unprotected|"
+                                r"without (?:a )?password|publicly (?:accessible|exposed)", 6),
+                               (r"документ\w*|досьє|documents?|dossiers?", 2)], "steel",
+       "a credentials data set left open on the internet", "anyone could read the records",
+       "an unlocked database and its records", "exposure (no attacker, no theft shown)",
+       "Illustration: an unlocked database spilling masked login and password rows.",
+       "Ілюстрація: незахищена база даних, з якої висипаються приховані рядки логінів і паролів.",
+       requires=r"відкритому доступі|без захисту|без пароля|open access|unprotected|without (?:a )?password|"
+                r"publicly (?:accessible|exposed)|exposed (?:database|server|instance)",
+       head_requires=r"\d[\d.,]*\s*(?:млрд|млн|billion|million)\s+(?:\w+\s+){0,1}(?:логін\w*|парол\w*|logins?|"
+                     r"passwords?|credentials?)"),
     _s("credential_phish", [(r"phish|фішинг", 6), (r"credential|login|password|парол", 2)], "glacier",
        "a phishing page that imitates a sign-in", "victims are lured into handing over their credentials",
        "an email and a look-alike page", "lure -> fake sign-in -> captured credentials",

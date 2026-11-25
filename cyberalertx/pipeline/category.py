@@ -18,7 +18,11 @@ that pass the relevance filter but don't fit a named category.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+import tempfile
+from pathlib import Path
 from typing import Iterable, List, Mapping, Tuple
 
 from ..models import NewsItem
@@ -135,8 +139,65 @@ def categorize_all(items: Iterable[NewsItem]) -> List[NewsItem]:
     return [categorize_item(i) for i in items]
 
 
+# ---------------------------------------------------------------- category corrections
+
+#: `data/stories/category_overrides.json`: an operator's correction of a stored
+#: article's category, recorded by `tools.stories recategorize` from the
+#: current rules (`classify`). Applied whenever the store is loaded, so the
+#: long-running ingest process (which rewrites items.json from memory) can
+#: never undo it, and items.json itself is never edited by hand.
+CATEGORY_OVERRIDES = "category_overrides.json"
+VALID_CATEGORIES = frozenset(CATEGORY_KEYWORDS) | {"other"}
+
+
+def load_category_overrides(path: Path) -> dict[str, dict[str, str]]:
+    """`{fingerprint: {"category", "previous", "reason", "at"}}`; missing or broken file -> {}."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    entries = raw.get("overrides") if isinstance(raw, dict) else None
+    if not isinstance(entries, dict):
+        return {}
+    return {str(fp): {k: str(v) for k, v in e.items()} for fp, e in entries.items()
+            if isinstance(e, dict) and e.get("category") in VALID_CATEGORIES}
+
+
+def save_category_override(path: Path, fingerprint: str, category: str, previous: str, reason: str) -> None:
+    """Record one correction (atomic write). Never touches items.json."""
+    if category not in VALID_CATEGORIES:
+        raise ValueError(f"unknown category {category!r}")
+    from datetime import datetime, timezone
+
+    entries = load_category_overrides(path)
+    entries[fingerprint] = {"category": category, "previous": previous, "reason": reason,
+                            "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()}
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False, dir=str(path.parent),
+                                     prefix=".category_overrides.", suffix=".tmp") as tmp:
+        json.dump({"version": 1, "overrides": entries}, tmp, ensure_ascii=False, indent=1)
+        tmp_name = tmp.name
+    os.replace(tmp_name, path)
+
+
+def apply_category_overrides(items: Iterable[NewsItem], overrides: Mapping[str, Mapping[str, str]]) -> int:
+    """Set the corrected category in memory. Returns how many items it touched."""
+    n = 0
+    for item in items:
+        entry = overrides.get(item.fingerprint)
+        if entry and item.category != entry["category"]:
+            item.category = entry["category"]
+            n += 1
+    return n
+
+
 __all__ = [
     "CATEGORY_KEYWORDS",
+    "CATEGORY_OVERRIDES",
+    "apply_category_overrides",
+    "load_category_overrides",
+    "save_category_override",
     "classify",
     "categorize_item",
     "categorize_all",

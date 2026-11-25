@@ -55,6 +55,11 @@ class JsonNewsStore:
         except (json.JSONDecodeError, KeyError, ValueError) as exc:
             logger.warning("Corrupt store at %s (%s) — starting empty.", self._path, exc)
             self._cache = {}
+        # Operator category corrections (data/stories/category_overrides.json).
+        from ..pipeline.category import CATEGORY_OVERRIDES, apply_category_overrides, load_category_overrides
+        overrides = load_category_overrides(self._path.parent / "stories" / CATEGORY_OVERRIDES)
+        if overrides:
+            apply_category_overrides(self._cache.values(), overrides)
 
     def _flush(self) -> None:
         # Reverse-chronological prune — keep the newest `max_items`. This
