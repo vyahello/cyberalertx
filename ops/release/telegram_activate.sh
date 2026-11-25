@@ -73,7 +73,10 @@ case "$MODE" in
     install -m 0644 "$CUR/server/systemd/cyberalertx-telegram.service.d/stage-c-hold.conf" \
       "$UNIT_DIR/cyberalertx-telegram.service.d/stage-c-hold.conf"
     $SYSTEMCTL daemon-reload
-    $SYSTEMCTL cat cyberalertx-telegram | grep -q "tools.publish cycle --send --limit 1" || fail "unit not installed; restore from $BK"
+    # Capture, then match (O49): `systemctl cat | grep -q` fails under pipefail when grep
+    # stops at its match while systemctl is still writing (SIGPIPE), i.e. a false "not installed".
+    UNIT_TEXT=$($SYSTEMCTL cat cyberalertx-telegram) || fail "unit not installed; restore from $BK"
+    grep -q "tools.publish cycle --send --limit 1" <<<"$UNIT_TEXT" || fail "unit not installed; restore from $BK"
     case "$($SYSTEMCTL show -p DropInPaths --value cyberalertx-telegram)" in *stage-c-hold.conf*) ;; *) fail "hold drop-in not loaded";; esac
     echo "== baseline: no backlog"; APP cyberalertx.tools.publish baseline --before "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
       || fail "baseline failed; marker NOT created, timer NOT enabled; units backed up in $BK"

@@ -38,8 +38,9 @@ trap 'fail "unexpected error (line $LINENO): $BASH_COMMAND"' ERR
 hold_ok() {
   [ -f "$UNIT_DIR/cyberalertx-telegram.service.d/stage-c-hold.conf" ] || fail "Telegram hold drop-in missing"
   case "$($SYSTEMCTL show -p DropInPaths --value cyberalertx-telegram)" in *stage-c-hold.conf*) ;; *) fail "hold drop-in not loaded";; esac
-  $SYSTEMCTL cat cyberalertx-telegram 2>/dev/null | grep -qx "ConditionPathExists=$MARK" \
-    || fail "ConditionPathExists=$MARK not in effect"
+  # Capture, then match (O49): a pipe into `grep -q` can SIGPIPE systemctl under pipefail.
+  local unit_text; unit_text=$($SYSTEMCTL cat cyberalertx-telegram 2>/dev/null) || unit_text=""
+  grep -qx "ConditionPathExists=$MARK" <<<"$unit_text" || fail "ConditionPathExists=$MARK not in effect"
   [ "$($SYSTEMCTL is-enabled cyberalertx-telegram.timer 2>/dev/null || true)" = disabled ] || fail "Telegram timer is not disabled"
   [ "$($SYSTEMCTL is-active cyberalertx-telegram.timer 2>/dev/null || true)" != active ] || fail "Telegram timer is active"
   [ "$($SYSTEMCTL is-active cyberalertx-telegram.service 2>/dev/null || true)" != active ] || fail "Telegram service is running"

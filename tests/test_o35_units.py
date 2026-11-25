@@ -139,3 +139,29 @@ def test_a_failed_analytics_run_prints_the_revert_command(host: dict[str, str]) 
     Path(host["TMP"], "state", "start_rc").write_text("1")
     r = _run_fake(host, "apply")
     assert r.returncode == 1 and "revert: sudo bash" in r.stdout
+
+
+# ---------------------------------------------------------------- O49: no pipeline that SIGPIPEs its producer
+
+def _extra_dropin(units: Path, size: int = 4_000_000) -> None:
+    """A further drop-in after the hold (e.g. from `systemctl edit`): `systemctl cat` is
+    still writing it when an early-exiting grep has already seen the hold condition."""
+    line = "# local override comment (no settings)\n"
+    (units / "cyberalertx-telegram.service.d" / "zz-local-override.conf").write_text(line * (size // len(line) + 1))
+
+
+def test_the_hold_check_is_not_fooled_by_a_long_unit_listing(host: dict[str, str]) -> None:
+    _extra_dropin(Path(host["UNITS"]))
+    r = _run_fake(host, "apply")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "O35 APPLY COMPLETED" in r.stdout and "not in effect" not in r.stdout
+    assert _run_fake(host, "check").returncode == 0
+
+
+def test_the_hold_check_still_refuses_a_weakened_condition(host: dict[str, str]) -> None:
+    hold = Path(host["UNITS"]) / "cyberalertx-telegram.service.d" / "stage-c-hold.conf"
+    hold.write_text(hold.read_text().replace("ConditionPathExists=", "#ConditionPathExists="))
+    _extra_dropin(Path(host["UNITS"]))
+    r = _run_fake(host, "apply")
+    assert r.returncode == 1 and f"ConditionPathExists={host['O35_MARKER']} not in effect" in r.stdout
+    assert "WorkingDirectory=/home/cax/cax\n" in (Path(host["UNITS"]) / "cyberalertx-analytics.service").read_text()

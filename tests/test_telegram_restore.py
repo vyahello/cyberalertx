@@ -113,7 +113,9 @@ def _host(tmp_path: Path, check_ok: bool = True) -> dict[str, str]:
 echo "systemctl $*" >> {log}
 case "$1" in
   show) case "$*" in *WorkingDirectory*) echo {cur};; *DropInPaths*) ls {units}/cyberalertx-telegram.service.d/*.conf | tr '\\n' ' ';; esac;;
-  cat) cat {units}/cyberalertx-telegram.service {units}/cyberalertx-telegram.service.d/*.conf;;
+  cat) [ -f {tmp_path}/cat_rc ] && {{ echo "No files found for cyberalertx-telegram.service." >&2; exit $(cat {tmp_path}/cat_rc); }}
+       if [ -f {tmp_path}/cat_stale ]; then cat {tmp_path}/cat_stale; else
+       cat {units}/cyberalertx-telegram.service {units}/cyberalertx-telegram.service.d/*.conf; fi;;
   is-active) [ -f {tmp_path}/timer_on ] && echo active || echo inactive;;
   is-enabled) [ -f {tmp_path}/timer_on ] && echo enabled || echo disabled;;
   enable) touch {tmp_path}/timer_on;;
@@ -173,3 +175,72 @@ def test_deactivate_restores_the_hold(tmp_path: Path) -> None:
     r = _ta(env, "deactivate")
     assert r.returncode == 0 and "DEACTIVATED" in r.stdout
     assert not Path(env["TA_MARKER"]).exists() and not (tmp_path / "timer_on").exists()
+
+
+# ---------------------------------------------------------------- O49: no pipeline that SIGPIPEs its producer
+
+#: Larger than what `grep -q` reads before it stops (GNU grep: 96 KiB) plus the
+#: pipe buffer (64 KiB): a producer still writing after grep's first match always
+#: gets SIGPIPE. Real `systemctl cat` writes each unit file separately, and any
+#: further drop-in (e.g. from `systemctl edit`) comes after the ExecStart line.
+LONG_LISTING = 4_000_000
+
+
+def _extra_dropin(units: Path, size: int) -> None:
+    line = "# local override comment (no settings)\n"
+    (units / "cyberalertx-telegram.service.d" / "zz-local-override.conf").write_text(line * (size // len(line) + 1))
+
+
+@pytestmark_bash
+@pytest.mark.parametrize("size", [0, 200_000, LONG_LISTING])
+def test_activate_is_not_fooled_by_a_long_unit_listing(tmp_path: Path, size: int) -> None:
+    """O49: `systemctl cat | grep -q` under pipefail reported "unit not installed" for an
+    installed unit when grep exited before systemctl finished writing (SIGPIPE, 141)."""
+    env = _host(tmp_path)
+    if size:
+        _extra_dropin(Path(env["TA_UNIT_DIR"]), size)
+    r = _ta(env, "activate")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "TELEGRAM ACTIVATED" in r.stdout and "unit not installed" not in r.stdout
+    assert Path(env["TA_MARKER"]).exists() and (tmp_path / "timer_on").exists()
+
+
+@pytestmark_bash
+@pytest.mark.parametrize("breakage", ["stale_unit", "cat_fails"])
+def test_activate_still_refuses_when_the_unit_is_not_installed(tmp_path: Path, breakage: str) -> None:
+    env = _host(tmp_path)
+    _extra_dropin(Path(env["TA_UNIT_DIR"]), LONG_LISTING)
+    if breakage == "stale_unit":       # daemon-reload left the old publisher loaded
+        (tmp_path / "cat_stale").write_text("[Service]\nExecStart=/old/python -m cyberalertx.main publish-telegram"
+                                            " --limit 1\n" + "# padding\n" * 400_000)
+    else:                              # systemctl cannot show the unit at all
+        (tmp_path / "cat_rc").write_text("1")
+    r = _ta(env, "activate")
+    assert r.returncode == 1 and "TELEGRAM ACTIVATE FAILED: unit not installed; restore from" in r.stdout
+    assert "unexpected error" not in r.stdout
+    assert not Path(env["TA_MARKER"]).exists() and not (tmp_path / "timer_on").exists()
+    assert not any("baseline" in line for line in Path(env["LOG"]).read_text().splitlines())
+
+
+@pytestmark_bash
+def test_check_reports_the_command_with_a_long_unit_listing(tmp_path: Path) -> None:
+    env = _host(tmp_path)
+    assert _ta(env, "activate").returncode == 0
+    _extra_dropin(Path(env["TA_UNIT_DIR"]), LONG_LISTING)
+    r = _ta(env, "check")
+    assert r.returncode == 0 and "FAILED" not in r.stdout
+    assert "command:  /home/cax/cyberalertx/current/venv/bin/python -m cyberalertx.tools.publish cycle --send --limit 1" \
+        in r.stdout
+
+
+def test_release_scripts_never_pipe_into_an_early_exiting_grep() -> None:
+    """`producer | grep -q` (or -m) under `set -o pipefail` fails whenever the producer
+    is still writing when grep stops reading. Match captured output instead."""
+    import re
+    bad = []
+    for script in sorted((REPO / "ops" / "release").glob("*.sh")):
+        for n, line in enumerate(script.read_text().splitlines(), 1):
+            code = line.split("#", 1)[0] if not line.lstrip().startswith("#") else ""
+            if re.search(r"\|\s*grep\s+(-\w*[qm]|--quiet|--max-count)", code):
+                bad.append(f"{script.name}:{n}: {line.strip()}")
+    assert bad == []
