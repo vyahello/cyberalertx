@@ -1,6 +1,6 @@
 import { StoryVisual } from "@/components/media/StoryVisual";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, ChevronRight, Clock } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Clock, Newspaper } from "lucide-react";
 import { ArticleMarks } from "@/components/article/ArticleMarks";
 import { InlineText, RichText } from "@/components/article/RichText";
 import { CategoryKicker } from "@/components/marks/CategoryKicker";
@@ -26,7 +26,7 @@ interface Props {
   lang: Locale;
 }
 
-const H2 = "font-sans font-semibold text-ink tracking-[-0.022em] text-[clamp(1.375rem,1.15rem+0.7vw,1.75rem)] leading-tight";
+const H2 = "font-serif font-semibold text-ink tracking-[-0.012em] text-[clamp(1.375rem,1.15rem+0.7vw,1.75rem)] leading-tight";
 const H3 = "font-sans text-[1rem] font-semibold text-ink";
 const SECTION = "mt-12 first:mt-0 enter";
 
@@ -151,31 +151,35 @@ export function ThreatDetail({ post, lang }: Props) {
             {standfirst}
           </p>
         )}
-        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 font-sans text-small text-ink-faint">
-          <span>
-            {s.mark_source}{" "}
-            {post.source_url ? (
-              <a href={post.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink hover:text-signal-hover">
-                {post.source}
-                <span className="sr-only"> ({s.new_tab})</span>
-              </a>
-            ) : (
-              <span className="font-semibold text-ink">{post.source}</span>
-            )}
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-sans text-small text-ink-faint">
+          <span className="inline-flex items-center gap-1.5">
+            <Newspaper aria-hidden className="h-3.5 w-3.5" />
+            <span>
+              {s.mark_source}{" "}
+              {post.source_url ? (
+                <a href={post.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink hover:text-signal-hover">
+                  {post.source}
+                  <span className="sr-only"> ({s.new_tab})</span>
+                </a>
+              ) : (
+                <span className="font-semibold text-ink">{post.source}</span>
+              )}
+            </span>
           </span>
-          <span aria-hidden>·</span>
-          <time dateTime={post.published_at} className="tnum">
-            {s.published_absolute(post.published_at)}
-          </time>
-          <span aria-hidden>·</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays aria-hidden className="h-3.5 w-3.5" />
+            <time dateTime={post.published_at} className="tnum">
+              {s.published_absolute(post.published_at)}
+            </time>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <Clock aria-hidden className="h-3.5 w-3.5" />
             {s.reading_time(readingSeconds)}
           </span>
           {toDo.length > 0 && (
             <a
               href="#actions"
-              className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-signal-tint px-3 font-semibold text-signal-hover hover:bg-signal hover:text-signal-ink"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-signal-tint px-3 font-semibold text-signal-hover hover:bg-signal hover:text-signal-ink sm:ml-auto"
             >
               {s.detail_jump_actions}
               <ArrowDown aria-hidden className="h-3.5 w-3.5" />

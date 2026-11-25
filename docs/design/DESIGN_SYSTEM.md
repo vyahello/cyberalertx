@@ -61,9 +61,13 @@ present. Topic hues always come with the topic's icon and name.
 
 | Role | Face | Notes |
 |---|---|---|
-| Everything readable: headlines, reading text, navigation, controls | **Inter** (variable, optical size axis) | Latin + Cyrillic, so both editions use the same face. The optical size axis makes it a tight display face at 64px and an open text face at 16px. |
+| Editorial headlines: homepage title, lead story, article and topic titles, section headings | **Literata** (variable, optical size axis) | Gives the publication its editorial voice. Latin + Cyrillic. |
+| Everything else: reading text, cards, navigation, metadata, buttons, controls | **Inter** (variable, optical size axis) | Latin + Cyrillic, so both editions use the same faces. |
 | Logotype only | Space Grotesk 600 | The lowercase "cyberalertx" lockup. |
 | CVE ids, code, commands, indicators | JetBrains Mono 400 | Not preloaded. |
+
+Branded social cards (`lib/media/card.tsx`) and the V4.1 illustrations keep
+their own typography; this system does not change them.
 
 | Step | Size | Use |
 |---|---|---|

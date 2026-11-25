@@ -10,8 +10,9 @@ import { Wordmark } from "./Wordmark";
 /**
  * One bar, three zones: the wordmark; the sections (Latest and the four
  * topics); then Follow (Telegram, Threads, RSS for this edition) and the
- * language switch. Sticky, translucent over a blurred page, with a hairline
- * underneath.
+ * language switch. Sticky, near-opaque, with a hairline underneath. No
+ * backdrop-filter: it would make the header the containing block of the
+ * mobile menu's fixed sheet and clip it to the bar's height.
  *
  * Below `lg`: wordmark left; language, then the menu button at the far
  * right. The sections and Follow move into the menu. Every control is a
@@ -21,8 +22,7 @@ export function Header({ lang }: { lang: Locale }) {
   const s = strings(lang);
   return (
     <header
-      className="sticky top-0 z-30 border-b border-line bg-ground/90 pt-[env(safe-area-inset-top)]
-                 backdrop-blur-md supports-[backdrop-filter]:bg-ground/75"
+      className="sticky top-0 z-30 border-b border-line bg-ground/[0.97] pt-[env(safe-area-inset-top)]"
     >
       <div className="page flex h-16 items-center gap-3">
         <Link

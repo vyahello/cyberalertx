@@ -23,7 +23,7 @@ export function PriorityList({ posts, lang, className }: Props) {
   return (
     <section aria-labelledby="priority-heading" className={cn("min-w-0", className)}>
       <div className="flex items-center justify-between gap-4 border-b border-line pb-3">
-        <h2 id="priority-heading" className="font-sans text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink">
+        <h2 id="priority-heading" className="font-serif text-[1.1875rem] font-semibold tracking-[-0.01em] text-ink">
           {s.section_priority}
         </h2>
         <Link

@@ -90,7 +90,7 @@ function Lead({ lead, lang }: { lead: LocalizedThreatPost; lang: Locale }) {
       </div>
       <h2
         id="lead-title"
-        className="mt-3 font-sans font-bold text-ink tracking-[-0.03em] leading-[1.1] text-balance
+        className="mt-3 font-serif font-semibold text-ink tracking-[-0.016em] leading-[1.12] text-balance
                    text-[clamp(1.75rem,1.25rem+1.9vw,2.75rem)] animate-reveal [animation-delay:60ms]"
       >
         <Link

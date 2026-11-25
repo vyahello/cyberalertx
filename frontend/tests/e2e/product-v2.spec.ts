@@ -147,13 +147,25 @@ test.describe("layout integrity", () => {
     });
   }
 
-  test("type: Inter for text, Space Grotesk for the logotype only", async ({ page }) => {
-    await page.goto("/ua");
-    const body = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(body).toMatch(/Inter|__Inter/i);
-    const h1 = await page.locator("h1").first().evaluate((e) => getComputedStyle(e).fontFamily);
-    expect(h1).toMatch(/Inter|__Inter/i);
-  });
+  for (const lang of ["en", "ua"] as const) {
+    test(`type: Literata headlines, Inter text and interface, Space Grotesk logo (${lang})`, async ({ page }) => {
+      const family = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).fontFamily);
+      await page.goto(`/${lang}`);
+      expect(await family("body")).toMatch(/Inter|__Inter/i);
+      expect(await family("h1")).toMatch(/Literata|__Literata/i);
+      expect(await family("#lead-title")).toMatch(/Literata|__Literata/i);
+      expect(await family("#feed-heading")).toMatch(/Literata|__Literata/i);
+      // Cards, navigation, metadata and controls stay in Inter.
+      expect(await family("#feed article h4")).toMatch(/Inter|__Inter/i);
+      expect(await family("header nav a")).toMatch(/Inter|__Inter/i);
+      expect(await family("#feed time")).toMatch(/Inter|__Inter/i);
+      expect(await family("header [data-wordmark-text]")).toMatch(/Space_Grotesk|Space Grotesk|__Space/i);
+      await page.goto(await firstArticleHref(page, lang));
+      expect(await family("main h1")).toMatch(/Literata|__Literata/i);
+      expect(await family("#sec-sources")).toMatch(/Literata|__Literata/i);
+      expect(await family(".prose-brief p")).toMatch(/Inter|__Inter/i);
+    });
+  }
 
   test("mobile: filter toolbar stays in reach and the sheet opens", async ({ page, isMobile }) => {
     test.skip(!isMobile, "mobile project only");

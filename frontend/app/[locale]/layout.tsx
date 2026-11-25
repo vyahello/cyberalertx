@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Inter, JetBrains_Mono, Literata, Space_Grotesk } from "next/font/google";
 import "../globals.css";
 import { Header } from "@/components/layout/Header";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -12,15 +12,24 @@ import { HTML_LANG, SUPPORTED_LOCALES, isLocale } from "@/lib/types";
 
 /**
  * Type system (docs/design/DESIGN_SYSTEM.md):
- *   - Inter (variable, optical-size axis): the one text face. Headlines,
- *     reading text, navigation and controls. The optical-size axis makes it
- *     a tight display face at 64px and an open text face at 16px. Latin +
- *     Cyrillic, so both editions render in the same face.
+ *   - Literata (variable, optical-size axis): editorial headlines — the
+ *     homepage title, the lead story, article and topic titles, section
+ *     headings. Latin + Cyrillic.
+ *   - Inter (variable, optical-size axis): everything else — reading text,
+ *     cards, navigation, metadata, buttons and controls. Latin + Cyrillic,
+ *     so both editions render in the same faces.
  *   - Space Grotesk 600: the logotype only ("cyberalertx", glyph first).
  *     Latin subset, one weight; every letter of the logotype is in it.
  *   - JetBrains Mono: CVE identifiers, code, commands and indicators.
  *     Not preloaded; most pages show it below the fold.
  */
+const serif = Literata({
+  subsets: ["latin", "latin-ext", "cyrillic"],
+  display: "swap",
+  variable: "--font-serif",
+  axes: ["opsz"],
+});
+
 const sans = Inter({
   subsets: ["latin", "latin-ext", "cyrillic"],
   display: "swap",
@@ -186,7 +195,7 @@ export default async function LocaleRootLayout({
   return (
     <html
       lang={HTML_LANG[locale]}
-      className={`${sans.variable} ${logo.variable} ${mono.variable}`}
+      className={`${serif.variable} ${sans.variable} ${logo.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-screen flex flex-col">

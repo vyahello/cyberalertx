@@ -156,18 +156,19 @@
   }
 
   /* ---- Type roles --------------------------------------------------- */
+  /* Editorial headlines: Literata. Everything else is Inter. */
   .t-display {
-    @apply font-sans text-display font-bold;
+    @apply font-serif text-display font-semibold;
   }
   .t-head {
-    @apply font-sans text-head font-bold;
+    @apply font-serif text-head font-semibold;
   }
   .t-title {
-    @apply font-sans text-title font-semibold;
+    @apply font-serif text-title font-semibold;
   }
   .t-section {
     /* Section headings (h2). */
-    @apply font-sans font-semibold tracking-[-0.022em];
+    @apply font-serif font-semibold tracking-[-0.012em];
     font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
     line-height: 1.2;
   }

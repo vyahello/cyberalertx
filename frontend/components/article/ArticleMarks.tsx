@@ -32,7 +32,7 @@ export function ArticleMarks({ post, content, lang, readingSeconds, cves, classN
 
   return (
     <div className={cn("panel overflow-hidden font-sans text-small", className)}>
-      <h2 className="border-b border-line px-5 py-3.5 t-kicker text-ink-faint">{s.detail_glance}</h2>
+      <h2 className="border-b border-line px-4 py-3.5 t-kicker text-ink-faint sm:px-5">{s.detail_glance}</h2>
       <dl className="divide-y divide-line">
         <Row label={s.mark_severity}>
           <SeverityMark level={post.threat_level} lang={lang} size="md" />
@@ -113,7 +113,7 @@ export function ArticleMarks({ post, content, lang, readingSeconds, cves, classN
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-4 px-5 py-3.5 lg:grid-cols-1 lg:gap-y-1.5">
+    <div className="grid grid-cols-1 gap-y-1.5 px-4 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-4 sm:px-5 lg:grid-cols-1">
       <dt className="text-ink-faint">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>

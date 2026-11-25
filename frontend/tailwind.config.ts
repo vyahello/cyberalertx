@@ -15,6 +15,9 @@ import type { Config } from "tailwindcss";
  *             colour alone; `*-tint` fills sit behind severity badges.
  *   topic   — one quiet hue per topic family, paired with its icon and name.
  *
+ * Type: Literata for editorial headlines (`font-serif`), Inter for every
+ * other word (`font-sans`), Space Grotesk for the logotype only.
+ *
  * Every value here has a CSS custom property twin in app/globals.css for
  * contexts Tailwind doesn't reach (SVG, inline styles, third-party widgets).
  */
@@ -68,8 +71,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        // Inter (variable, optical size axis): the one text face for
-        // headlines, reading and interface, Latin + Cyrillic.
+        // Literata (variable, optical size): editorial headlines only.
+        serif: ["var(--font-serif)", "Georgia", "Cambria", "serif"],
+        // Inter (variable, optical size): reading text, cards and interface.
         sans: ["var(--font-sans)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         // The logotype only ("cyberalertx" in the header and footer lockup).
         logo: ["var(--font-logo)", "var(--font-sans)", "sans-serif"],
@@ -85,9 +89,9 @@ const config: Config = {
         read: ["clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem)", { lineHeight: "1.7" }],
         lead: ["clamp(1.125rem, 1.02rem + 0.4vw, 1.3125rem)", { lineHeight: "1.5" }],
         card: ["clamp(1.0625rem, 1rem + 0.3vw, 1.25rem)", { lineHeight: "1.3", letterSpacing: "-0.012em" }],
-        title: ["clamp(1.375rem, 1.1rem + 1vw, 1.875rem)", { lineHeight: "1.18", letterSpacing: "-0.022em" }],
-        head: ["clamp(2rem, 1.35rem + 2.5vw, 3.25rem)", { lineHeight: "1.08", letterSpacing: "-0.032em" }],
-        display: ["clamp(2.25rem, 1.5rem + 3vw, 4rem)", { lineHeight: "1.06", letterSpacing: "-0.038em" }],
+        title: ["clamp(1.375rem, 1.1rem + 1vw, 1.875rem)", { lineHeight: "1.2", letterSpacing: "-0.015em" }],
+        head: ["clamp(2rem, 1.35rem + 2.5vw, 3.25rem)", { lineHeight: "1.1", letterSpacing: "-0.018em" }],
+        display: ["clamp(2.25rem, 1.5rem + 3vw, 4rem)", { lineHeight: "1.06", letterSpacing: "-0.022em" }],
       },
       spacing: {
         // Section rhythm: one value for the gap between page sections.

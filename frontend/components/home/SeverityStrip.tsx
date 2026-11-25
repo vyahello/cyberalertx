@@ -41,21 +41,21 @@ export function SeverityStrip({
           <span key={l} className={cn("h-full", SEV_FILL[l])} style={{ flexGrow: counts.byLevel[l] }} />
         ))}
       </div>
-      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-5">
+      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
         {LEVELS.map((level) => {
           const n = counts.byLevel[level];
           const label = s.level[level];
           return (
-            <li key={level}>
+            <li key={level} className="min-w-0">
               <Link
                 href={`/${lang}?level=${level}#feed`}
                 prefetch={false}
                 aria-label={s.overview_show(label, n)}
-                className="group flex min-h-[44px] items-center gap-2 rounded-md px-1 -mx-1 hover:bg-ground-raised sm:flex-col sm:items-start sm:gap-0.5 sm:py-1.5"
+                className="-mx-1.5 flex min-h-[44px] items-center gap-2 rounded-md px-1.5 hover:bg-ground-raised sm:flex-col sm:items-start sm:gap-1 sm:py-1.5"
               >
                 <span className="text-[1.375rem] font-bold leading-none text-ink tnum sm:text-[1.5rem]">{n}</span>
-                <span className={cn("inline-flex items-center gap-1.5 text-small font-medium", SEV_TEXT[level])}>
-                  <span aria-hidden className="inline-flex items-end gap-[2px]">
+                <span className={cn("inline-flex min-w-0 items-center gap-1.5 text-small font-medium", SEV_TEXT[level])}>
+                  <span aria-hidden className="inline-flex shrink-0 items-end gap-[2px]">
                     {[1, 2, 3, 4].map((i) => (
                       <span
                         key={i}
@@ -64,30 +64,25 @@ export function SeverityStrip({
                       />
                     ))}
                   </span>
-                  {label}
+                  <span className="truncate">{label}</span>
                 </span>
               </Link>
             </li>
           );
         })}
-        {counts.exploited > 0 && (
-          <li className="col-span-2 sm:col-span-1">
-            <Link
-              href={`/${lang}?exploited=1#feed`}
-              prefetch={false}
-              className="group flex min-h-[44px] items-center gap-2 rounded-md px-1 -mx-1 hover:bg-ground-raised sm:flex-col sm:items-start sm:gap-0.5 sm:py-1.5"
-            >
-              <span className="text-[1.375rem] font-bold leading-none text-sev-critical tnum sm:text-[1.5rem]">
-                {counts.exploited}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-small font-medium text-sev-critical">
-                <CircleAlert aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
-                {s.overview_exploited}
-              </span>
-            </Link>
-          </li>
-        )}
       </ul>
+      {counts.exploited > 0 && (
+        <Link
+          href={`/${lang}?exploited=1#feed`}
+          prefetch={false}
+          className="-mx-1.5 mt-1 flex min-h-[44px] items-center gap-2 rounded-md px-1.5 text-small font-medium text-sev-critical hover:bg-ground-raised"
+        >
+          <CircleAlert aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2.25} />
+          <span>
+            <span className="font-bold tnum">{counts.exploited}</span> · {s.overview_exploited}
+          </span>
+        </Link>
+      )}
     </div>
   );
 }
