@@ -49,6 +49,9 @@ IMAGE_VARIANT = "telegram.png"
 SEND_RESERVE_S = 90.0
 #: Worst case for a status check and the publish call of a ready container.
 FINISH_RESERVE_S = 45.0
+#: An unavailable editorial writer (outage, usage limit): seconds before the job
+#: is tried again. Waiting spends no attempt; the publication window still ends it.
+WRITER_RETRY_S = 1800.0
 
 
 def _norm(text: str) -> str:
@@ -129,7 +132,7 @@ class ThreadsDestination:
             raise DeliveryError(f"{self.name}: daily limit of {self.settings.daily_limit} reached", category=WAITING)
         url = deep_link(self.base, job.locale, str(payload["id"]))
         if self._editorial is not None:
-            from .editorial import EditorialDeferred, EditorialRejected
+            from .editorial import EditorialDeferred, EditorialRejected, writer_unavailable
             try:
                 post = self._editorial.post(payload, job.locale, url, remaining=self._remaining)
             except EditorialRejected as exc:
@@ -139,8 +142,17 @@ class ThreadsDestination:
                 raise DeliveryError(str(exc), category=WAITING) from exc
             except DeliveryError:
                 raise
-            except Exception as exc:                 # the writer is unavailable: try again later
-                raise DeliveryError(f"editorial writer unavailable: {type(exc).__name__}: {exc}"[:300],
+            except Exception as exc:
+                kind = writer_unavailable(exc)
+                if kind:
+                    # The writer's infrastructure is down (O66): wait without spending an
+                    # attempt; the publication window still ends the job.
+                    logger.warning("%s: editorial writer unavailable (%s); %s waits, no attempt spent",
+                                   self.name, kind, job.job_id)
+                    raise DeliveryError(f"editorial writer unavailable ({kind}): {type(exc).__name__}: {exc}"[:300],
+                                        category=WAITING, retry_after=WRITER_RETRY_S) from exc
+                # Authentication, configuration, a malformed answer: a failed attempt.
+                raise DeliveryError(f"editorial writer failed: {type(exc).__name__}: {exc}"[:300],
                                     category="temporary", retry_after=1800) from exc
         else:
             try:

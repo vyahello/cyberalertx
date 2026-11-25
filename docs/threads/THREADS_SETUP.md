@@ -143,7 +143,14 @@ Threads when `THREADS_ENABLED=1`, as destinations `threads@en` and
   while the evidence is unchanged, so a retry always sends the same text.
   A draft that fails a hard gate is **never published**: the job fails as
   invalid content and there is no fallback to another text. If the writer
-  (the site's LLM provider) is unavailable, the job waits and is retried.
+  (the site's LLM provider) is unavailable — the CLI is missing or cannot
+  start, it times out or is killed, it cannot connect, or the service
+  reports a usage or rate limit, an overload or a 5xx — the job **waits**
+  without spending an attempt and is tried again after 30 minutes (next
+  publish run), until the article leaves the 48 h publication window, when
+  it expires. Authentication or configuration errors ("Not logged in",
+  401/403) and malformed answers are not unavailability: they spend attempts
+  and the job fails after five, so an operator sees them (O66).
   Discussion prompts are drafted for the editor and never posted; nothing
   replies or comments automatically.
 

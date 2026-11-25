@@ -640,10 +640,11 @@ def run(
                 report.cancelled.append({"job_id": job.job_id, "reason": str(exc)})
                 continue
             if exc.category == WAITING:
-                def wait(j: PublicationJob, reason: str = str(exc), t: datetime = clock()) -> None:
+                def wait(j: PublicationJob, reason: str = str(exc), t: datetime = clock(),
+                         after: float = max(1200.0, exc.retry_after)) -> None:
                     j.status, j.claimed_by, j.lease_until, j.phase = "retrying", "", "", ""
                     j.attempts = max(0, j.attempts - 1)
-                    j.next_attempt_at = _iso(t + timedelta(minutes=20))
+                    j.next_attempt_at = _iso(t + timedelta(seconds=after))
                     j.last_error = reason
                     j.note(t, "waiting", reason=reason)
                 store.update(job.job_id, wait, clock())

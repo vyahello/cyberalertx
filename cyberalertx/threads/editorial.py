@@ -688,6 +688,34 @@ class EditorialRejected(ValueError):
     """The story's draft failed a gate: it must not be published."""
 
 
+#: HTTP statuses of a failed provider call that mean "the service is down or busy".
+_UNAVAILABLE_STATUSES = frozenset({408, 429, 500, 502, 503, 504, 529})
+
+
+def writer_unavailable(exc: BaseException) -> str:
+    """The kind of infrastructure unavailability behind a writer failure, or "".
+
+    Recognised: `ai.provider.ProviderUnavailable` (the Claude CLI provider:
+    missing or unstartable executable, timeout, kill, connection failure, usage
+    or rate limit, overload, 5xx) and the Anthropic SDK's connection/timeout
+    errors and retryable statuses. Anything else (authentication, configuration,
+    a malformed answer, a bug) returns "": the caller treats it as a failed attempt."""
+    from ..ai.provider import ProviderUnavailable
+    if isinstance(exc, ProviderUnavailable):
+        return exc.kind
+    try:
+        import anthropic
+    except ImportError:                                  # pragma: no cover - the SDK is a dependency
+        return ""
+    if isinstance(exc, anthropic.APITimeoutError):
+        return "timeout"
+    if isinstance(exc, anthropic.APIConnectionError):
+        return "network"
+    if isinstance(exc, anthropic.APIStatusError) and exc.status_code in _UNAVAILABLE_STATUSES:
+        return "rate_limit" if exc.status_code == 429 else "server_error"
+    return ""
+
+
 class Editorial:
     """What the Threads destination calls: the post text for one locale."""
 
@@ -753,4 +781,5 @@ def default_provider() -> tuple[JsonProvider, str]:
 
 
 __all__ = ["ATTRIBUTION", "DraftResponse", "DraftStore", "Editorial", "EditorialDeferred", "EditorialRejected", "Evidence", "GATES",
-           "Review", "SAMPLE_URL", "SYSTEM", "check", "compose", "default_provider", "evidence_from", "write"]
+           "Review", "SAMPLE_URL", "SYSTEM", "check", "compose", "default_provider", "evidence_from", "write",
+           "writer_unavailable"]

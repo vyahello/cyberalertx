@@ -46,3 +46,19 @@ class LLMProvider(Protocol):
         so they keep working unchanged.
         """
         ...
+
+
+class ProviderUnavailable(RuntimeError):
+    """The provider's infrastructure, not the request, failed: the writer could
+    not start (executable missing, spawn failure), timed out, could not reach
+    the service, or the service said it is temporarily unavailable (overloaded,
+    5xx, rate or usage limit). Retrying the same request later can succeed.
+
+    A RuntimeError, so every existing `except RuntimeError` / `except Exception`
+    fallback behaves exactly as before. Authentication, configuration and
+    content problems are never raised as this.
+    """
+
+    def __init__(self, message: str, *, kind: str) -> None:
+        super().__init__(message)
+        self.kind = kind   # missing | spawn | timeout | network | killed | rate_limit | usage_limit | overloaded | server_error

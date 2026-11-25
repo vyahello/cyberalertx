@@ -25,6 +25,13 @@ How it maps onto the `LLMProvider` contract:
   * **Failure semantics.** Anything wrong — CLI missing, not logged in,
     non-zero exit, timeout, error envelope, unparseable JSON — raises so the
     caller's existing try/except falls through to the deterministic generator.
+    Infrastructure failures raise `ProviderUnavailable` (a RuntimeError), so a
+    caller that can wait (the Threads writer) tells them apart: the CLI cannot
+    be found or started, it timed out or was killed by a signal, or its error
+    envelope reports a connection failure, a usage limit, a rate limit, an
+    overload or a server error (see `_unavailable`). Everything else, from
+    "Not logged in" and other authentication errors to a bad answer, stays a
+    plain RuntimeError.
 
 Switching back to Haiku is a one-liner: set `CYBERALERTX_AI_PROVIDER=anthropic`
 (the AnthropicProvider and all its logic are left fully intact).
@@ -55,6 +62,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from ..models import ThreatPostResponse
+from ..provider import ProviderUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -186,10 +194,11 @@ class ClaudeCliProvider:
             # Mirror AnthropicProvider's "missing dep is a clear error, not
             # import death" contract: raise RuntimeError so the factory logs
             # it and stays offline (rule-based) instead of crashing.
-            raise RuntimeError(
+            raise ProviderUnavailable(
                 f"claude CLI not found (looked for {binary!r} on PATH and in "
                 f"{', '.join(_FALLBACK_BIN_DIRS)}). Install Claude Code or set "
-                "CYBERALERTX_CLAUDE_CLI_BIN to its absolute path."
+                "CYBERALERTX_CLAUDE_CLI_BIN to its absolute path.",
+                kind="missing",
             )
         self._binary = resolved
         self._model = model
@@ -285,15 +294,23 @@ class ClaudeCliProvider:
                 env=env,
             )
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(
-                f"claude CLI timed out after {self._timeout}s"
+            raise ProviderUnavailable(
+                f"claude CLI timed out after {self._timeout}s", kind="timeout"
+            ) from exc
+        except OSError as exc:  # the executable vanished, lost its permission, no memory or processes
+            raise ProviderUnavailable(
+                f"claude CLI could not start: {type(exc).__name__}: {exc}", kind="spawn"
             ) from exc
 
         if proc.returncode != 0:
-            raise RuntimeError(
-                f"claude CLI exited {proc.returncode}: "
-                f"{(proc.stderr or proc.stdout or '').strip()[:500]}"
-            )
+            message = (f"claude CLI exited {proc.returncode}: "
+                       f"{(proc.stderr or proc.stdout or '').strip()[:500]}")
+            if proc.returncode < 0:  # killed by a signal (OOM killer, shutdown), not a verdict on the request
+                raise ProviderUnavailable(message, kind="killed")
+            kind = _unavailable(_envelope_or_none(proc.stdout))
+            if kind:
+                raise ProviderUnavailable(message, kind=kind)
+            raise RuntimeError(message)
 
         envelope = self._parse_envelope(proc.stdout)
         result_text = self._result_text(envelope)
@@ -327,9 +344,11 @@ class ClaudeCliProvider:
         the human message in `result` — surface it as a raise so we fall back.
         """
         if envelope.get("is_error") or envelope.get("subtype") not in (None, "success"):
-            raise RuntimeError(
-                f"claude CLI error: {str(envelope.get('result', envelope))[:300]}"
-            )
+            message = f"claude CLI error: {str(envelope.get('result', envelope))[:300]}"
+            kind = _unavailable(envelope)
+            if kind:
+                raise ProviderUnavailable(message, kind=kind)
+            raise RuntimeError(message)
         result = envelope.get("result")
         if not isinstance(result, str) or not result.strip():
             raise RuntimeError("claude CLI envelope had no `result` text")
@@ -376,6 +395,47 @@ class ClaudeCliProvider:
                         cache_write_tokens=cache_write, cost_usd=total_cost_usd, cost_source="claude-cli")
         except Exception as exc:  # pragma: no cover — defensive
             logger.debug("usage ledger skipped: %s", exc)
+
+
+#: `api_error` values of the CLI's result envelope that mean the service could
+#: not be used right now (`usage_limit_reached`: a plan or spend limit that
+#: resets; the CLI's message says when). TLS, credential and gateway sign-in
+#: errors are configuration, so they are not listed.
+_UNAVAILABLE_API_ERRORS = {
+    "connection_failed": "network", "stream_idle_timeout": "network", "no_response": "network",
+    "usage_limit_reached": "usage_limit",
+}
+#: HTTP statuses of the failed API call that mean "try again later".
+_UNAVAILABLE_STATUSES = {408: "timeout", 429: "rate_limit", 500: "server_error", 502: "server_error",
+                         503: "server_error", 504: "server_error", 529: "overloaded"}
+_UNAVAILABLE_TYPES = {"rate_limit_error": "rate_limit", "overloaded_error": "overloaded"}
+
+
+def _envelope_or_none(stdout: str) -> dict[str, Any] | None:
+    try:
+        data = json.loads(stdout or "")
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _unavailable(envelope: Mapping[str, Any] | None) -> str:
+    """The kind of infrastructure unavailability an error envelope reports, or "".
+
+    Only the envelope's structured fields count (`api_error`, `api_error_status`,
+    `api_error_type`), never its prose, and only on an error result. "Not logged
+    in" (no status), 401/403, 400 and anything unrecognised return ""."""
+    if not envelope or envelope.get("is_error") is not True:
+        return ""
+    api_error = envelope.get("api_error")
+    if isinstance(api_error, str) and api_error in _UNAVAILABLE_API_ERRORS:
+        return _UNAVAILABLE_API_ERRORS[api_error]
+    status = envelope.get("api_error_status")
+    if isinstance(status, int) and not isinstance(status, bool) and status in _UNAVAILABLE_STATUSES:
+        return _UNAVAILABLE_STATUSES[status]
+    if status is None and envelope.get("api_error_type") in _UNAVAILABLE_TYPES:
+        return _UNAVAILABLE_TYPES[str(envelope["api_error_type"])]
+    return ""
 
 
 def _extract_json_object(text: str) -> str:
