@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   CyberAlertX — "field guide on the axis"
+   CyberAlertX — Product UI v2, "intelligence desk"
    Tokens mirror tailwind.config.ts. Rationale: docs/design/DESIGN_SYSTEM.md
    ========================================================================== */
 
@@ -12,34 +12,26 @@
     /* Always dark: a brand commitment, not a default. */
     color-scheme: dark;
 
-    --ground: #0e1116;
-    --ground-raised: #161b22;
-    --ground-high: #1e242d;
-    --ground-sunk: #0a0d11;
+    --ground: #0b0e13;
+    --ground-raised: #12161d;
+    --ground-high: #1a2029;
+    --ground-sunk: #07090c;
     --ink: #eceef1;
-    --ink-muted: #a6aeba;
+    --ink-muted: #a9b1bd;
     --ink-faint: #8c95a3;
     --signal: #06b6d4;
     --signal-hover: #22d3ee;
     --signal-ink: #071318;
-    --signal-deep: #0b3a44;
     --sev-critical: #ff5c6c;
     --sev-high: #ff9f43;
     --sev-medium: #ede58a;
     --sev-low: #8c95a3;
-    --line: #2a313b;
-    --field: #0b2a30;
-    --field-ink: #e4f1f3;
-    --field-muted: #a9c9ce;
-    --field-faint: #8fb7bd;
+    --line: #232a34;
+    --line-strong: #323b48;
 
-    /* The frame. One pair of outer margins at every width, one gutter, and
-       one vertical axis at 42% of the content width. Every section that
-       uses the axis builds its last column from --right, so the axis lands
-       on the same pixel whatever the column count. */
-    --margin: clamp(1.25rem, 0.6rem + 2.8vw, 3rem);
-    --gutter: clamp(1.25rem, 0.8rem + 1.2vw, 2rem);
-    --right: calc((100% - var(--gutter)) * 0.58);
+    /* The frame: equal outer margins at every width and one gutter. */
+    --margin: clamp(1rem, 0.4rem + 2.6vw, 2.5rem);
+    --gutter: clamp(1rem, 0.6rem + 1.4vw, 2rem);
     --header-h: 4rem;
   }
 
@@ -60,10 +52,10 @@
 
   body {
     @apply bg-ground text-ink font-sans text-body;
-    /* Proportional figures and real hyphens by default. Tabular figures are
-       opt-in (.tnum) — applying `tnum` to all text is what turned every
-       hyphen into a wide tabular glyph ("real - world") on the old site. */
-    font-feature-settings: "kern" 1;
+    /* Inter: contextual alternates and the straight-sided 1 read best in a
+       product that is full of version numbers and CVE ids. Tabular figures
+       are opt-in (.tnum) so hyphens stay hyphens. */
+    font-feature-settings: "kern" 1, "calt" 1, "ss01" 0, "cv01" 1;
     font-variant-ligatures: common-ligatures;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
@@ -84,17 +76,16 @@
     color: var(--ink);
   }
 
-  /* One focus treatment everywhere: a 2px cyan ring offset from the
-     element, following its own (square) corners. */
+  /* One focus treatment everywhere: a 2px cyan ring offset from the element. */
   :focus {
     outline: none;
   }
   :focus-visible {
     outline: 2px solid var(--signal);
     outline-offset: 3px;
+    border-radius: 4px;
   }
 
-  /* Themed scrollbars: the browser surfaces carry the palette too. */
   * {
     scrollbar-color: var(--ground-high) transparent;
     scrollbar-width: thin;
@@ -108,17 +99,18 @@
   }
   ::-webkit-scrollbar-thumb {
     background: var(--ground-high);
+    border-radius: 10px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--line);
+    background: var(--line-strong);
   }
 
-  /* Headings: Literata, balanced, never orphaned. */
   h1,
   h2,
   h3,
   h4 {
     text-wrap: balance;
+    font-optical-sizing: auto;
   }
   p,
   li,
@@ -131,7 +123,7 @@
   samp,
   pre {
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 0.9em;
+    font-size: 0.88em;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -153,113 +145,35 @@
     @apply mx-auto w-full max-w-page;
     padding-inline: var(--margin);
   }
-
-  /* Two zones split on the axis: side notes left, text right. Collapses to
-     one column below the lg breakpoint. */
-  .axis {
-    display: grid;
-    column-gap: var(--gutter);
-    grid-template-columns: minmax(0, 1fr);
+  /* Break a child out to the viewport edges inside .page (phones only). */
+  .bleed {
+    margin-inline: calc(var(--margin) * -1);
   }
-  @media (min-width: 1024px) {
-    .axis {
-      grid-template-columns: minmax(0, 1fr) var(--right);
-    }
-    .axis > .on-axis {
-      grid-column: 2;
-    }
-  }
-
-  /* ---- Feed: filter rail | side-note marks | text on the axis --------
-     Phones: one column, marks inline above each headline.
-     md:     marks column + text column.
-     lg:     rail + marks + text; the text column is --right, so headlines
-             start on the same axis as the lead story above them. Rows are
-             subgrids, so every row's marks and text share the same tracks. */
-  .feed-grid {
-    display: grid;
-    column-gap: var(--gutter);
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .feed-rail {
-    display: none;
-  }
-  .feed-list {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .feed-row__inner {
-    display: grid;
-    row-gap: 0.5rem;
-    padding-block: 0.75rem;
-  }
-  .feed-day {
-    padding-top: 2.5rem;
-    padding-bottom: 0.25rem;
-  }
-  .feed-day-group:first-of-type .feed-day {
-    padding-top: 1rem;
-  }
-  @media (min-width: 768px) {
-    .feed-grid {
-      grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
-    }
-    .feed-list {
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-    }
-    .feed-day-group,
-    .feed-day-list,
-    .feed-row {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: subgrid;
-    }
-    .feed-day {
-      grid-column: 1 / -1;
-    }
-    .feed-row__inner {
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-      row-gap: 0;
-    }
-  }
-  @media (min-width: 1024px) {
-    .feed-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) var(--right);
-    }
-    .feed-rail {
-      display: block;
-      grid-column: 1;
-      grid-row: 1;
-      align-self: start;
-      /* Not sticky: the rail is taller than most viewports, and a capped
-         sticky panel hid its last groups with no visible way to reach them.
-         It scrolls with the page, so every group is reachable. */
-      padding-right: 0.75rem;
-    }
-    .feed-list {
-      grid-column: 2 / 4;
-      grid-row: 1;
+  @media (min-width: 640px) {
+    .bleed {
+      margin-inline: 0;
     }
   }
 
   /* ---- Type roles --------------------------------------------------- */
   .t-display {
-    @apply font-serif text-display font-light;
-    font-variation-settings: "opsz" 72;
+    @apply font-sans text-display font-bold;
   }
   .t-head {
-    @apply font-serif text-head font-semibold;
+    @apply font-sans text-head font-bold;
   }
-  .t-lead {
-    @apply font-serif text-lead;
+  .t-title {
+    @apply font-sans text-title font-semibold;
   }
   .t-section {
-    /* Section headings (h2) — the head step at its lower end. */
-    @apply font-serif font-semibold tracking-[-0.01em];
-    font-size: clamp(1.625rem, 1.2rem + 1.2vw, 2.25rem);
-    line-height: 1.15;
+    /* Section headings (h2). */
+    @apply font-sans font-semibold tracking-[-0.022em];
+    font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    line-height: 1.2;
+  }
+  .t-kicker {
+    /* Short uppercase labels: category, section eyebrow. Never sentences. */
+    @apply font-sans text-micro font-semibold uppercase;
   }
   .t-small {
     @apply font-sans text-small;
@@ -268,35 +182,60 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Section header: a title and an optional link on one baseline. */
+  .section-head {
+    @apply flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line pb-4;
+  }
+
+  /* ---- Surfaces ----------------------------------------------------- */
+  .panel {
+    @apply rounded-lg border border-line bg-ground-raised;
+  }
+  .media-frame {
+    @apply overflow-hidden rounded-md bg-ground-raised ring-1 ring-inset ring-white/[0.06];
+  }
+
+  /* Card with one stretched link: the whole card is the target, there is
+     one tab stop, and the focus ring follows the card. */
+  .card-link {
+    @apply relative transition-colors duration-150;
+  }
+  .card-link:has(a.stretched:focus-visible) {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+  }
+  .card-link a.stretched:focus-visible {
+    outline: none;
+  }
+
   /* Reading column for article prose. */
   .prose-brief {
-    @apply font-serif text-body text-ink;
-    /* ~70 characters of Literata. `ch` measures its wide zero and gave ~80. */
-    max-width: 34em;
+    @apply font-sans text-read text-ink;
+    max-width: 42rem;
   }
   .prose-brief p + p {
     margin-top: 1em;
   }
   .prose-brief a {
-    @apply text-signal underline decoration-1 underline-offset-[3px];
-    text-decoration-color: rgba(6, 182, 212, 0.45);
+    @apply text-signal-hover underline decoration-1 underline-offset-[3px];
+    text-decoration-color: rgba(34, 211, 238, 0.45);
   }
   .prose-brief a:hover {
     text-decoration-color: currentColor;
   }
   .prose-brief code {
-    @apply bg-ground-raised text-ink px-1 py-px;
-    font-size: 0.86em;
+    @apply rounded-sm bg-ground-high px-1 py-px text-ink;
+    font-size: 0.84em;
     word-break: break-word;
   }
   .prose-brief pre {
-    @apply bg-ground-sunk text-ink p-4 overflow-x-auto text-small my-4;
+    @apply my-4 overflow-x-auto rounded-md border border-line bg-ground-sunk p-4 text-small text-ink;
   }
   .prose-brief pre code {
     @apply bg-transparent p-0;
   }
   .prose-brief table {
-    @apply w-full text-small font-sans my-4 border-collapse;
+    @apply my-4 w-full border-collapse font-sans text-small;
   }
   .prose-brief th,
   .prose-brief td {
@@ -305,41 +244,41 @@
 
   /* ---- Controls ----------------------------------------------------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5
-           font-sans text-[1rem] font-semibold leading-none
-           transition-[background-color,color,transform] duration-150 ease-out
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5
+           font-sans text-[0.9375rem] font-semibold leading-none
+           transition-[background-color,color,border-color,transform] duration-150 ease-out
            active:translate-y-px;
   }
   .btn-primary {
     @apply btn bg-signal text-signal-ink hover:bg-signal-hover;
   }
   .btn-quiet {
-    @apply btn bg-ground-raised text-ink hover:bg-ground-high;
+    @apply btn border border-line bg-ground-raised text-ink hover:border-line-strong hover:bg-ground-high;
   }
   .link {
-    @apply text-signal underline decoration-1 underline-offset-[3px]
-           transition-colors duration-150 hover:text-signal-hover;
-    text-decoration-color: rgba(6, 182, 212, 0.45);
+    @apply text-signal-hover underline decoration-1 underline-offset-[3px]
+           transition-colors duration-150 hover:text-ink;
+    text-decoration-color: rgba(34, 211, 238, 0.45);
   }
   .link:hover {
     text-decoration-color: currentColor;
   }
 
-  /* Field input: filled, no outline at rest, clear focus. */
+  /* Field input: filled, hairline at rest, clear focus. */
   .field {
-    @apply w-full bg-ground-raised text-ink font-sans text-[1rem] min-h-[44px] px-3
-           placeholder:text-ink-faint transition-colors duration-150
-           hover:bg-ground-high focus-visible:bg-ground-high;
+    @apply min-h-[44px] w-full rounded-md border border-line bg-ground-raised px-3 font-sans text-[1rem] text-ink
+           transition-colors duration-150 placeholder:text-ink-faint
+           hover:border-line-strong focus-visible:border-signal focus-visible:bg-ground-high;
   }
 
-  /* Toggle chip used by filters: square, filled, pressed state inverts. */
+  /* Toggle chip used by filters: pressed state fills with ink. */
   .toggle {
-    @apply inline-flex items-center min-h-[40px] px-3 font-sans text-small font-medium
-           bg-ground-raised text-ink-muted transition-colors duration-150
-           hover:bg-ground-high hover:text-ink;
+    @apply inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-ground-raised px-3.5
+           font-sans text-small font-medium text-ink-muted transition-colors duration-150
+           hover:border-line-strong hover:text-ink;
   }
   .toggle[aria-pressed="true"] {
-    @apply bg-ink text-ground;
+    @apply border-ink bg-ink text-ground;
   }
 
   /* Skip link: hidden until focused. */
@@ -347,13 +286,13 @@
     @apply sr-only;
   }
   .skip-link:focus-visible {
-    @apply not-sr-only fixed top-3 left-3 z-50 inline-flex items-center px-4 py-2
-           bg-signal text-signal-ink font-sans font-semibold;
+    @apply not-sr-only fixed left-3 top-3 z-50 inline-flex items-center rounded-md bg-signal px-4 py-2
+           font-sans font-semibold text-signal-ink;
   }
 
   /* Loading placeholder blocks. */
   .skeleton {
-    @apply bg-ground-raised animate-pulse;
+    @apply animate-pulse rounded bg-ground-raised;
   }
 
   /* ---- Motion: section entrances ------------------------------------
@@ -364,7 +303,7 @@
       .enter {
         animation: enter-rise linear both;
         animation-timeline: view();
-        animation-range: entry 0% entry 55%;
+        animation-range: entry 0% entry 45%;
       }
     }
   }
@@ -373,7 +312,7 @@
 @keyframes enter-rise {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(18px);
   }
   to {
     opacity: 1;
@@ -388,7 +327,7 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  /* Stretch a row's single link over the whole row without nesting
+  /* Stretch a card's single link over the whole card without nesting
      interactive elements. */
   .stretched::after {
     content: "";

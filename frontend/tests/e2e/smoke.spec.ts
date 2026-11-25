@@ -132,8 +132,11 @@ test.describe("smoke @smoke", () => {
       ["ua", "cyberalertx_ua"],
     ] as const) {
       await page.goto(`/${locale}`);
+      // The edition's own Follow column (the footer's last line also links
+      // the other edition's accounts).
       const link = page
         .getByRole("contentinfo")
+        .getByTestId("footer-follow")
         .getByRole("link", { name: /telegram/i });
       await expect(link).toHaveAttribute("href", `https://t.me/${channel}`);
     }

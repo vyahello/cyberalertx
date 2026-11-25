@@ -29,37 +29,34 @@ export function MethodSection({ posts, lang }: Props) {
 
   return (
     <section aria-labelledby="method-heading" className="page mt-section enter">
-      <div className="axis gap-y-10">
-        <div className="lg:col-start-2 lg:row-start-1">
+      <div className="grid gap-x-gutter gap-y-10 border-t border-line pt-10 lg:grid-cols-12">
+        <div className="lg:col-span-7">
           <h2 id="method-heading" className="t-section text-ink">
             {s.method_heading}
           </h2>
-          <p className="mt-5 font-serif text-lead text-ink max-w-[60ch]">{s.method_body}</p>
+          <p className="mt-4 max-w-[62ch] text-[1.0625rem] leading-relaxed text-ink-muted">{s.method_body}</p>
+          <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 font-sans sm:grid-cols-3">
+            <div>
+              <dt className="t-kicker text-ink-faint">{s.method_sources}</dt>
+              <dd className="mt-1.5 text-[1.5rem] font-bold leading-none text-ink tnum">{s.method_sources_value(list.length)}</dd>
+            </div>
+            <div>
+              <dt className="t-kicker text-ink-faint">{s.method_editions}</dt>
+              <dd className="mt-1.5 text-[0.9375rem] font-semibold text-ink">English · Українська</dd>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="t-kicker text-ink-faint">{s.method_cadence}</dt>
+              <dd className="mt-1.5 text-[0.9375rem] font-semibold text-ink">{s.method_cadence_value}</dd>
+            </div>
+          </dl>
         </div>
 
-        <dl className="lg:col-start-1 lg:row-start-1 grid grid-cols-2 gap-x-6 gap-y-5 font-sans text-small lg:grid-cols-1 lg:max-w-[16rem] lg:pt-2">
-          <div>
-            <dt className="text-ink-faint">{s.method_sources}</dt>
-            <dd className="text-ink font-semibold tnum mt-0.5">{s.method_sources_value(list.length)}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-faint">{s.method_editions}</dt>
-            <dd className="text-ink font-semibold mt-0.5">English · Українська</dd>
-          </div>
-          <div className="col-span-2 lg:col-span-1">
-            <dt className="text-ink-faint">{s.method_cadence}</dt>
-            <dd className="text-ink font-semibold mt-0.5">{s.method_cadence_value}</dd>
-          </div>
-        </dl>
-
         {list.length > 0 && (
-          <>
-            <h3 className="font-sans text-small font-semibold text-ink-muted lg:pt-1">
-              {s.method_outlets_heading}
-            </h3>
-            <ul className="on-axis grid gap-x-16 gap-y-2.5 font-sans text-small sm:grid-cols-2 max-w-[44rem]">
+          <div className="lg:col-span-5">
+            <h3 className="t-kicker text-ink-faint">{s.method_outlets_heading}</h3>
+            <ul className="mt-3 grid gap-x-8 font-sans text-small sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               {list.map(([name, { tier, count }]) => (
-                <li key={name} className="flex items-baseline justify-between gap-4">
+                <li key={name} className="flex items-baseline justify-between gap-4 border-b border-line py-2">
                   <span className="text-ink">
                     {name}
                     <span className="sr-only">, {s.mark_trust[tier]}</span>
@@ -68,7 +65,7 @@ export function MethodSection({ posts, lang }: Props) {
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
       </div>
     </section>

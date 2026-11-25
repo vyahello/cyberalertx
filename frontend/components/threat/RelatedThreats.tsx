@@ -1,4 +1,4 @@
-import { StoryRow } from "@/components/feed/StoryRow";
+import { StoryCard } from "@/components/feed/StoryCard";
 import { strings } from "@/lib/i18n";
 import { topicForCategory } from "@/lib/topics";
 import type { Locale, LocalizedThreatPost } from "@/lib/types";
@@ -11,8 +11,8 @@ interface Props {
 
 /**
  * "More on this topic": up to four entries that share the category, a
- * platform or an audience with the current story, closest first. Same row
- * anatomy as the feed, so the reader already knows how to scan it.
+ * platform or an audience with the current story, closest first, as
+ * illustrated tiles with the same marks as the feed cards.
  */
 export function RelatedThreats({ pool, current, lang }: Props) {
   const s = strings(lang);
@@ -46,17 +46,18 @@ export function RelatedThreats({ pool, current, lang }: Props) {
 
   return (
     <section aria-labelledby="related-heading" className="page mt-section enter">
-      <h2 id="related-heading" className="t-section text-ink mb-6">
-        {s.detail_related}
-      </h2>
-      <div className="feed-grid">
-        <div className="hidden lg:block" aria-hidden />
-        <ol className="feed-list">
-          {related.map((post) => (
-            <StoryRow key={post.id} post={post} lang={lang} level={3} />
-          ))}
-        </ol>
+      <div className="section-head">
+        <h2 id="related-heading" className="t-section text-ink">
+          {s.detail_related}
+        </h2>
       </div>
+      <ol className="mt-6 grid gap-x-gutter gap-y-10 sm:grid-cols-2 xl:grid-cols-4">
+        {related.map((post) => (
+          <li key={post.id}>
+            <StoryCard post={post} lang={lang} level={3} layout="tile" />
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

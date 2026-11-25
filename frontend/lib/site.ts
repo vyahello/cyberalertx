@@ -37,6 +37,31 @@ export const TELEGRAM_CHANNELS: Record<Locale, string> = {
   ua: "https://t.me/cyberalertx_ua",
 };
 
+/**
+ * Threads profiles, per locale: the accounts the Threads publisher posts to
+ * (`threads@en` → @cyberalertx, `threads@ua` → @cyberalertx_ua). Links only;
+ * the site never embeds the Threads feed.
+ */
+export const THREADS_PROFILES: Record<Locale, string> = {
+  en: "https://www.threads.com/@cyberalertx",
+  ua: "https://www.threads.com/@cyberalertx_ua",
+};
+
+export const THREADS_HANDLES: Record<Locale, string> = {
+  en: "@cyberalertx",
+  ua: "@cyberalertx_ua",
+};
+
+/** Every place a reader can follow one edition, in display order. */
+export type FollowChannel = "telegram" | "threads" | "rss";
+export const FOLLOW_ORDER: readonly FollowChannel[] = ["telegram", "threads", "rss"];
+
+export function followUrl(channel: FollowChannel, locale: Locale): string {
+  if (channel === "telegram") return TELEGRAM_CHANNELS[locale];
+  if (channel === "threads") return THREADS_PROFILES[locale];
+  return `/${locale}/feed.xml`;
+}
+
 /** Absolute URL for a path that already starts with "/". */
 export function absoluteUrl(path: string): string {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;

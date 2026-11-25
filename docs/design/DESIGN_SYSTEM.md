@@ -1,4 +1,4 @@
-# CyberAlertX design system — "field guide on the axis"
+# CyberAlertX design system — Product UI v2, "intelligence desk"
 
 Source of truth for values: `frontend/tailwind.config.ts` (Tailwind tokens) and
 `frontend/app/globals.css` (CSS custom properties, components, motion). This
@@ -9,145 +9,162 @@ stale.
 
 ## 1. Idea
 
-Every story is an **entry in a field guide**. Its *field marks* — severity and
-why, whether it is being exploited, when, who reported it and how many outlets
-confirmed it — hang in a fixed side-note margin to the left of one vertical
-**axis** at 42% of the content width. Headlines and text hang to the right of
-it. The same axis organises the masthead, the lead story, the feed, the article
-and the footer, so the whole product reads as one edited publication rather
-than a stack of widgets.
+CyberAlertX reads as a premium security intelligence publication. It does not
+look like a news feed or an admin dashboard. Three ideas hold it together:
 
-What it refuses: chip-stacked cards, KPI counters, a slogan hero, gradients,
-glows, glass, outlined boxes, tiny uppercase labels.
+- **Severity is the spine.** Every story carries the same severity badge (word,
+  1–4 segment mark, colour) and, when there is one, its evidence status
+  ("Exploitation confirmed"). The masthead shows the week by severity, and the
+  feed gives critical and confirmed-exploitation stories more room.
+- **Each story has its own picture.** The V4.1 editorial illustration
+  (`cax-editorial-4`) leads the homepage, sits beside every card and opens
+  every article. It is the same canonical asset that Telegram and Threads
+  attach.
+- **Kinds are recognisable.** Each of the four topic families has an icon and
+  a quiet hue. These are used the same way in the navigation, the topic doors,
+  the card kickers and the topic pages.
 
-## 2. How the three design skills were combined
+What it refuses: KPI dashboards, chips stacked on every card, glows,
+decorative gradients, stock imagery, shadows on surfaces at rest, colour as
+the only signal.
 
-| Skill | Role in this redesign | What it decided |
+## 2. Colour
+
+Dark only (a brand commitment). Panels are one tone step up from the page
+with a 1px hairline, so they read on any screen.
+
+| Token | Value | Use |
 |---|---|---|
-| **UI UX Pro Max** | Design-system research and UX rules | Recommended an *Editorial Grid / Swiss* style and an editorial serif + sans pairing for news. Its first recommendation (Cyberpunk UI, Matrix green) and its palettes were **rejected** as contradicting the brief and the brand. Its UX/accessibility rules (4.5:1 contrast, 44px targets, visible focus, reduced motion, deep links) are applied throughout. |
-| **Taste** | Art direction and visual implementation | Dealt the *"printed annual" (editorial-report)* direction: one fixed vertical axis at 42%, side notes left of it, text right of it, solid colour fields instead of decoration. Its house rules (no eyebrows, no hairlines, no gradients, no shadows at rest, two typefaces, sentence-case labels, ≥13px text) are enforced. Its inspector measured before/after. |
-| **Impeccable** | Product record, direction contract, critique and refinement | The product record and direction contract (local tool files, not in the repository), the Read-mode rule that the world owns the frame while the reading column stays calm, the craft floor, the mechanical detector (0 findings at the end) and the finish review. |
+| `ground` | `#0B0E13` | page |
+| `ground-raised` | `#12161D` | panels, cards, inputs |
+| `ground-high` | `#1A2029` | hover on raised, chips |
+| `ground-sunk` | `#07090C` | footer, code blocks, dialog backdrop |
+| `line` / `line-strong` | `#232A34` / `#323B48` | hairlines; hover hairline |
+| `ink` | `#ECEEF1` | headlines and running text (16.6:1) |
+| `ink-muted` | `#A9B1BD` | standfirsts, summaries (8.9:1) |
+| `ink-faint` | `#8C95A3` | metadata floor (6.4:1 on ground, 5.4:1 on `ground-high`) |
+| `signal` / `signal-hover` | `#06B6D4` / `#22D3EE` | primary action, links, focus ring, brand ping |
+| `sev-critical` | `#FF5C6C` | severity, confirmed exploitation |
+| `sev-high` | `#FF9F43` | severity, attacks observed |
+| `sev-medium` | `#EDE58A` | severity, suspected activity |
+| `sev-low` | `#8C95A3` | severity (neutral by intent) |
+| `sev-*-tint` | 10–12% of the level | behind severity badges |
+| `topic-vulnerabilities` | `#7DD3FC` | topic mark |
+| `topic-malware` | `#C4B5FD` | topic mark |
+| `topic-breaches` | `#6EE7B7` | topic mark |
+| `topic-phishing` | `#F0ABFC` | topic mark |
 
-Where the skills conflicted, the order of precedence was: **the owner's brief
-and brand commitments → accessibility → Taste house rules → dealt blueprints**.
+Every text colour clears 4.5:1 on every ground step; the lowest pair is a severity word on its own tint (Low 5.1:1, Critical 5.3:1). Severity is **never colour alone**: the word and a 1–4 segment mark are always
+present. Topic hues always come with the topic's icon and name.
 
-### Deliberate deviations from the dealt direction (Taste)
-
-| Dealt | Done instead | Why |
-|---|---|---|
-| Imbue + Albert Sans | Literata + Fira Sans Condensed | Neither dealt face has Cyrillic; the Ukrainian edition would fall back to system fonts. |
-| Hero: upper 60% empty, statement on axis | Masthead left of the axis, **lead story** on it | The brief requires the first screen to show the most important intelligence. |
-| List: cards folding into spines (pinned, 4 screens) | Two-ended rows | A scroll-jacked deck is hostile to scanning news. |
-| About: wide photo + colour tile | Side facts + paragraph | No honest photograph of the subject exists. |
-| ≥4 real pictures | None | No per-story imagery exists, outlets' images are not licensed for reuse, and the brief forbids decoration. The only figure is a data figure (7-day overview). |
-| Headlines ≤ 2 lines | Real pipeline headlines (6–14 words) may wrap to 3 | Headlines are content, not slogans. |
-
-## 3. Colour
-
-One ground, one ink, one signal colour; surfaces are separated by **tone
-steps**, never by outlines or shadows. Dark only (a brand commitment).
-
-| Token | Value | Use | Contrast on ground |
-|---|---|---|---|
-| `ground` | `#0E1116` | page | — |
-| `ground-raised` | `#161B22` | filled panels, inputs, toggles, hover | — |
-| `ground-high` | `#1E242D` | hover on raised, empty bar segments | — |
-| `ground-sunk` | `#0A0D11` | code blocks, dialog backdrop | — |
-| `ink` | `#ECEEF1` | all running text and headlines | 16.3:1 |
-| `ink-muted` | `#A6AEBA` | secondary text (summaries, standfirst) | 8.5:1 |
-| `ink-faint` | `#8C95A3` | metadata floor | 6.3:1 (5.2:1 on `ground-high`) |
-| `signal` | `#06B6D4` | primary button, links, focus ring, footer field | 7.8:1 |
-| `signal-ink` / `signal-deep` | `#071318` / `#0B3A44` | text on the cyan field | 7.8:1 / 5.1:1 |
-| `sev-critical` | `#FF5C6C` | severity | 6.3:1 |
-| `sev-high` | `#FF9F43` | severity | 9.3:1 |
-| `sev-medium` | `#EDE58A` | severity | 14.6:1 |
-| `sev-low` | `#8C95A3` | severity (neutral by intent) | 6.3:1 |
-| `line` | `#2A313B` | real tables and form fields only | — |
-
-The severity colours were re-stepped and checked with the dataviz palette
-validator: colour-blind separation (worst adjacent pair ΔE 10.9, deuteranopia)
-and the normal-vision floor (ΔE 16.2) both pass. Severity is **never colour
-alone**: every mark carries the word and a 1–4 segment count.
-
-The brand's brighter `#00E5FF` stays reserved for the glyph's alert ping and the
-OG card.
-
-## 4. Type
+## 3. Type
 
 | Role | Face | Notes |
 |---|---|---|
-| Reading (headlines, standfirsts, article text, feed summaries) | **Literata** (variable, optical size 7–72) | One family is a crisp display face at 88px and a sturdy text face at 17px. Latin + Cyrillic. |
-| Interface (field marks, navigation, controls, labels) | **Fira Sans Condensed** | Narrow enough for one-line metadata; standard Cyrillic forms. (Sofia Sans was tried first and dropped: its default Cyrillic draws Bulgarian letter shapes.) |
-| Logotype only | Space Grotesk 600 | The ten letters of "cyberalert"; part of the logo, not the type system. |
-| Code, commands, hashes, indicators | JetBrains Mono 400 | Not preloaded; only inside `<code>`/`<pre>`. |
-
-Five steps, nothing meant to be read below 14px:
+| Everything readable: headlines, reading text, navigation, controls | **Inter** (variable, optical size axis) | Latin + Cyrillic, so both editions use the same face. The optical size axis makes it a tight display face at 64px and an open text face at 16px. |
+| Logotype only | Space Grotesk 600 | The lowercase "cyberalertx" lockup. |
+| CVE ids, code, commands, indicators | JetBrains Mono 400 | Not preloaded. |
 
 | Step | Size | Use |
 |---|---|---|
-| `small` | 14px | field marks, labels, controls |
-| `body` | 17→18px, leading 1.6 | running text |
-| `lead` | 19→22px | feed headlines, standfirsts |
-| `head` | 28→44px | article h1; section h2 uses 26→36px; article h2 22→28px |
-| `display` | 48→88px | masthead h1 only |
+| `micro` | 12px, uppercase, +0.06em | kickers and group labels only, never sentences |
+| `small` | 14px | metadata, controls |
+| `body` | 16–17px | interface text |
+| `read` | 17–19px, leading 1.7 | article prose |
+| `lead` | 18–21px | standfirsts, topic descriptions |
+| `card` | 17–20px | card headlines |
+| `title` | 22–30px | alert-card headlines, panel titles |
+| `head` | 32–52px | article h1, topic h1 |
+| `display` | 36–64px | homepage h1 only |
 
-Tabular figures are **opt-in** (`.tnum`). The old site set `tnum` on the whole
-body, which in Inter also swapped the hyphen for a wide tabular glyph and
-rendered every compound word as "real - world".
+Tabular figures are opt-in (`.tnum`) for counts and dates.
 
-## 5. Space and frame
+## 4. Frame
 
-- Outer margins `--margin`: 20→48px, equal on both sides at every width.
-- Gutter `--gutter`: 20→32px.
-- Axis: the right zone is `--right = (100% − gutter) × 0.58`. Every section
-  that uses the axis builds its last column from `--right`, so the axis lands on
-  the same pixel whatever the column count (2-column `.axis`, 3-column
-  `.feed-grid` with filter rail + marks + text).
-- Content max width 1440px (90rem); centred with equal margins at 1920.
-- Section rhythm `section`: 72→128px between page sections, clearly larger
-  than any gap inside a section.
-- Reading measure: 68ch.
-- Radius: square system (0); 2px only where a bar end needs softening.
+- Content max width 86rem (1376px), centred. Outer margins `--margin` are
+  16→40px; the gutter `--gutter` is 16→32px.
+- Homepage: a 12-column grid. The lead story takes 8 columns and the
+  significant-stories rail 4.
+- Feed: a 16.5rem filter rail plus the stream (from `lg`). On phones and
+  tablets the stream is full width, with a sticky search and filter bar.
+- Article: the header is up to 56rem wide. Below it sit the illustration and
+  prose (42rem reading measure) on the left, and "At a glance" with the page
+  contents on the right (sticky from `lg`).
+- Section rhythm `section`: 56→104px.
+- Radius: 4px for chips and code, 6–8px for media and inputs, 12px for panels.
+  Pills (`rounded-full`) are used for severity badges, filter chips and the
+  language switch.
 
-## 6. Components
+## 5. Components
 
 | Component | File | Notes |
 |---|---|---|
-| SeverityMark | `components/marks/SeverityMark.tsx` | word + 4 segments + colour; screen readers hear "Severity: Critical" |
-| FieldMarks | `components/marks/FieldMarks.tsx` | severity, exploited, time, source (+N outlets); stacked in the side column from `md`, inline on phones |
-| TimeAgo | `components/marks/TimeAgo.tsx` | relative time with absolute date in `title`, `<time datetime>` |
-| StoryRow | `components/feed/StoryRow.tsx` | one stretched link per row (one tab stop), focus ring on the row |
-| FeedSection | `components/feed/FeedSection.tsx` | filters, live result count (`aria-live`), day groups, empty states, deep links `?level=`, `?exploited=1`, `?q=` |
-| FilterPanel / FilterSheet | `components/feed/*` | toggle buttons with `aria-pressed`; on phones a native `<dialog>` sheet |
-| LeadStory | `components/home/LeadStory.tsx` | masthead + most significant story (`lib/significance.ts`) |
-| PriorityList | `components/home/PriorityList.tsx` | two-ended rows |
-| ThreatOverview | `components/home/ThreatOverview.tsx` | 7-day counts by severity / exploited / topic; every row links into the feed |
-| MethodSection | `components/home/MethodSection.tsx` | how the product works, outlets in this edition (from data) |
-| ThreatDetail | `components/threat/ThreatDetail.tsx` | the brief as one article; marks in a sticky side column |
-| RichText | `components/article/RichText.tsx` | paragraphs, `code`, fenced blocks, CVE → NVD links; text nodes only |
-| Header / SiteNav / MobileMenu / LanguageSwitcher | `components/layout/*` | plain solid bar; topics as navigation; language always visible |
-| SiteFooter | `components/layout/SiteFooter.tsx` | the one whole-field colour section; wordmark full width |
+| Header | `components/layout/Header.tsx` | wordmark · sections · Follow (Telegram, Threads, RSS) · EN/UA; sticky, translucent; menu below `lg` |
+| SiteNav | `components/layout/SiteNav.tsx` | `bar` (short labels, cyan rule under the current section) and `menu` (full names with topic icons) |
+| MobileMenu | `components/layout/MobileMenu.tsx` | sheet under the header: sections, then the Follow group; focus trap, Escape, scroll lock |
+| LanguageSwitcher | `components/layout/LanguageSwitcher.tsx` | two-segment control; keeps the reader on the same page |
+| FollowLinks | `components/layout/FollowLinks.tsx` | the edition's Telegram, Threads and RSS as `icons`, `list` or `buttons` |
+| ChannelIcon | `components/brand/SocialIcons.tsx` | official Telegram and Threads glyphs (Simple Icons, CC0), RSS symbol |
+| SiteFooter | `components/layout/SiteFooter.tsx` | sections, editions, Follow (this edition), contact; the other edition's Telegram and Threads |
+| SeverityMark | `components/marks/SeverityMark.tsx` | `badge` (tinted pill) or `plain`; screen readers hear "Severity: Critical" |
+| StatusMarks / StoryMeta | `components/marks/FieldMarks.tsx` | severity + one evidence status; time · outlet · +N outlets |
+| CategoryKicker | `components/marks/CategoryKicker.tsx` | topic icon + category label in the topic hue |
+| StoryCard | `components/feed/StoryCard.tsx` | `feed` (treatment by story), `tile`, `compact`; one stretched link per card |
+| FeedSection / FilterPanel / FilterSheet | `components/feed/*` | search, quick views, severity, topic, audience, platform and action filters; deep links `?level=`, `?exploited=1`, `?q=`; native `<dialog>` sheet on phones |
+| LeadStory / SeverityStrip / PriorityList | `components/home/*` | masthead, week by severity, lead story, significant-stories rail |
+| TopicGrid / FollowBand / MethodSection | `components/home/*` | topic doors, where to follow, how the publication works |
+| ThreatDetail / ArticleMarks | `components/threat/ThreatDetail.tsx`, `components/article/ArticleMarks.tsx` | article and "At a glance" |
+| RelatedThreats | `components/threat/RelatedThreats.tsx` | four illustrated tiles |
 
-Buttons: `.btn-primary` (cyan fill, dark ink, ≥44px), `.btn-quiet` (raised
-tone). Links in text: cyan with underline offset. Inputs: filled, no outline at
-rest, cyan focus ring.
+### Story treatments (`lib/presentation.ts`)
+
+| Treatment | When | Looks like |
+|---|---|---|
+| `alert` | Critical, or exploitation confirmed | raised card, severity rule on the left edge, larger illustration, 3-line summary |
+| `standard` | High, Medium | headline, 2-line summary, thumbnail |
+| `brief` | Low, or Medium with no action needed | compact text row, no image |
+
+### Article order
+
+Kicker and status → headline → standfirst → reporter, date and reading time
+(with a "What to do" jump) → illustration → What happened → Why it matters →
+Who is affected (and how to check) → What to do (numbered steps; "if already
+affected"; what to avoid) → Key details → Technical details (CVE chips,
+advisories) → What is not yet known → Sources (provenance, original report,
+other coverage) → share, usefulness, problem report → related stories.
+
+## 6. Follow channels
+
+| Edition | Telegram | Threads | RSS |
+|---|---|---|---|
+| EN | `https://t.me/cyberalertx_en` | `https://www.threads.com/@cyberalertx` | `/en/feed.xml` |
+| UA | `https://t.me/cyberalertx_ua` | `https://www.threads.com/@cyberalertx_ua` | `/ua/feed.xml` |
+
+Defined once in `frontend/lib/site.ts`. They must match the accounts the
+publishers post to. These are links only: the site never embeds a feed.
 
 ## 7. Motion
 
-- Signature: the lead headline (and article h1) reveals with a clip-path mask,
-  900ms, strong ease-out.
-- Masthead and lead parts rise in sequence (80ms stagger).
-- Below the fold, sections and day groups enter with a scroll-driven
-  animation (`animation-timeline: view()`) where supported; elsewhere they are
-  simply visible. Nothing is hidden by default.
-- Controls: colour/tone transitions 150ms, 1px press.
+- The lead headline and the article h1 reveal with a clip-path mask (800ms,
+  strong ease-out). The masthead and lead parts rise in sequence.
+- Below the fold, sections enter with a scroll-driven animation where
+  supported. Elsewhere they are simply visible, and nothing is hidden by
+  default.
+- The live dot next to the edition date pings. The mobile menu drops in and
+  the filter sheet slides up.
 - `prefers-reduced-motion: reduce` collapses all of it to the final state.
 
 ## 8. Accessibility rules in force
 
-WCAG 2.2 AA contrast for every text token (lowest 5.1:1); visible 2px focus
-ring with offset on every control; one tab stop per story; 44px minimum targets
-on phones; `lang="uk"` on the Ukrainian edition; heading outline without gaps
-(h1 → h2 → h3 → h4, adjusted on topic pages); landmarks (banner, nav, main,
-contentinfo); `aria-live` result count when filters change; native `<dialog>`
-for the filter sheet; skip link; no information carried by colour alone.
+- WCAG 2.2 AA contrast for every text token.
+- A visible 2px focus ring with offset on every control.
+- One tab stop per card.
+- 44px minimum targets on phones.
+- `lang="uk"` on the Ukrainian edition.
+- A heading outline without gaps.
+- Landmarks: banner, nav, main, complementary ("At a glance") and
+  contentinfo.
+- An `aria-live` result count when filters change.
+- A native `<dialog>` for the filter sheet, and a skip link.
+- External links say that they open in a new tab.
+- No information carried by colour alone.

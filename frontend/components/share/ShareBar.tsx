@@ -87,12 +87,12 @@ export function ShareBar({ title, lang, className }: Props) {
 
   // 40px tap lane on phones (thumb targets), compact chip from sm+.
   const itemClass =
-    "inline-flex items-center gap-2 min-h-[44px] px-3.5 bg-ground-raised font-sans text-small font-semibold " +
-    "text-ink-muted transition-colors duration-150 hover:bg-ground-high hover:text-ink active:translate-y-px";
+    "inline-flex items-center gap-2 min-h-[44px] rounded-full border border-line px-4 bg-ground-raised font-sans text-small font-semibold " +
+    "text-ink-muted transition-colors duration-150 hover:border-line-strong hover:bg-ground-high hover:text-ink active:translate-y-px";
 
   return (
     <div className={className}>
-      <h2 className="font-sans text-[1rem] font-semibold text-ink mb-3">{s.share_label}</h2>
+      <h2 className="t-kicker mb-3 text-ink-faint">{s.share_label}</h2>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={copyLink} className={itemClass} aria-live="polite">
           {copied ? (

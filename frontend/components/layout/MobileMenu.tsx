@@ -2,10 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
 import { strings } from "@/lib/i18n";
-import { TELEGRAM_CHANNELS } from "@/lib/site";
 import type { Locale } from "@/lib/types";
+import { FollowLinks } from "./FollowLinks";
 import { SiteNav } from "./SiteNav";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -13,9 +12,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
 /**
  * Below `lg` the section links fold behind a hamburger at the far right of
  * the header. Open, the three lines turn into an X in the same place and a
- * sheet drops from under the header: the sections first, then a separate
- * follow group (Telegram, RSS). The sheet is as tall as its content; the
- * page behind is dimmed, and tapping it closes the menu.
+ * sheet drops from under the header: the sections first (with their topic
+ * icons), then a separate Follow group (Telegram, Threads, RSS for this
+ * edition). The sheet is as tall as its content; the page behind is dimmed,
+ * and tapping it closes the menu.
  *
  * Body scroll is locked while open. Escape, a link, the X or the dimmed page
  * closes it, and focus returns to the button. Tab cycles within the header
@@ -78,10 +78,6 @@ export function MobileMenu({ lang }: { lang: Locale }) {
   }, [open]);
 
   const bar = "absolute left-1/2 h-[2px] w-[22px] -translate-x-1/2 rounded-sm bg-current transition-transform duration-200 ease-out motion-reduce:transition-none";
-  const follow =
-    "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[1rem] font-semibold text-ink-muted " +
-    "transition-colors duration-150 hover:text-ink";
-
   return (
     <div className="lg:hidden">
       <button
@@ -107,22 +103,17 @@ export function MobileMenu({ lang }: { lang: Locale }) {
       >
         {/* The dimmed page: a pointer target only (keyboard users have
             Escape and the X), so it stays out of the tab order. */}
-        <div aria-hidden="true" className="absolute inset-0 bg-ground-sunk/75" onClick={() => setOpen(false)} />
+        <div aria-hidden="true" className="absolute inset-0 bg-ground-sunk/80 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
         <div
           ref={panel}
-          className="relative max-h-full overflow-y-auto overscroll-contain bg-ground-raised"
+          className="relative max-h-full overflow-y-auto overscroll-contain border-b border-line bg-ground-raised shadow-float animate-drop-in"
           onClick={(e) => {
             // Also close for the link to the current page (no route change).
             if ((e.target as HTMLElement).closest("a")) setOpen(false);
           }}
         >
-          <nav aria-label={s.nav_label} data-testid="menu-primary" className="page pt-3 pb-4">
-            <SiteNav
-              lang={lang}
-              labels="name"
-              className="flex flex-col"
-              itemClassName="flex w-full min-h-[52px] text-[1.1875rem] leading-tight"
-            />
+          <nav aria-label={s.nav_label} data-testid="menu-primary" className="page pt-3 pb-3">
+            <SiteNav lang={lang} variant="menu" className="flex flex-col gap-0.5 -mx-2" />
           </nav>
           <div
             role="group"
@@ -130,22 +121,10 @@ export function MobileMenu({ lang }: { lang: Locale }) {
             data-testid="menu-secondary"
             className="page border-t border-line pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
           >
-            <p id={followId} className="font-sans text-small text-ink-faint">
+            <p id={followId} className="t-kicker text-ink-faint">
               {s.footer_follow}
             </p>
-            <ul className="flex flex-wrap gap-x-7">
-              <li>
-                <a href={TELEGRAM_CHANNELS[lang]} target="_blank" rel="noopener noreferrer" className={follow}>
-                  {s.subscribe_telegram}
-                  <ArrowUpRight className="h-4 w-4" aria-hidden />
-                </a>
-              </li>
-              <li>
-                <a href={`/${lang}/feed.xml`} className={follow}>
-                  {s.subscribe_rss}
-                </a>
-              </li>
-            </ul>
+            <FollowLinks lang={lang} variant="list" className="mt-2 flex flex-col" />
           </div>
         </div>
       </div>

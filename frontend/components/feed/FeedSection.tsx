@@ -19,9 +19,9 @@ import {
   type LocalizedThreatPost,
   type ThreatLevel,
 } from "@/lib/types";
-import { FilterPanel, SearchField, type FilterOptions } from "./FilterPanel";
+import { FilterPanel, PresetChips, SearchField, type FilterOptions } from "./FilterPanel";
 import { FilterSheet } from "./FilterSheet";
-import { StoryRow } from "./StoryRow";
+import { StoryCard } from "./StoryCard";
 
 interface Props {
   /** Posts already restricted to this locale, newest first. */
@@ -32,6 +32,8 @@ interface Props {
   headingLevel?: 1 | 2;
   /** Optional sentence under the heading (topic pages). */
   description?: string;
+  /** Optional element before the heading (topic pages: the topic mark). */
+  kicker?: React.ReactNode;
   className?: string;
 }
 
@@ -50,6 +52,7 @@ export function FeedSection({
   heading,
   headingLevel = 2,
   description,
+  kicker,
   className,
 }: Props) {
   const s = strings(lang);
@@ -118,63 +121,84 @@ export function FeedSection({
       aria-labelledby="feed-heading"
       className={cn("page scroll-mt-20", className)}
     >
-      <header className="axis gap-y-3 mb-8 sm:mb-10">
-        <Heading
-          id="feed-heading"
-          className={cn(
-            "text-ink",
-            headingLevel === 1 ? "t-head" : "t-section",
-            "lg:col-span-2",
-          )}
-        >
-          {heading}
-        </Heading>
-        {description && (
-          <p className="font-serif text-lead text-ink-muted max-w-measure lg:col-span-2">
-            {description}
-          </p>
-        )}
+      <header className={cn(headingLevel === 1 ? "max-w-3xl" : "section-head")}>
+        <div className="min-w-0">
+          {kicker}
+          <Heading
+            id="feed-heading"
+            className={cn("text-ink", headingLevel === 1 ? "t-head mt-3" : "t-section")}
+          >
+            {heading}
+          </Heading>
+          {description && <p className="mt-4 text-lead text-ink-muted max-w-measure">{description}</p>}
+        </div>
       </header>
 
-      <div className="feed-grid">
-        <aside className="feed-rail" aria-label={s.filters_title}>
+      <div className="mt-6 grid gap-x-10 lg:mt-8 lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:gap-x-14">
+        <aside className="hidden lg:block" aria-label={s.filters_title}>
+          {/* Not sticky: the rail is taller than most viewports, and a capped
+              sticky panel hid its last groups. It scrolls with the page. */}
           <FilterPanel state={filters} onChange={setFilters} lang={lang} options={options} />
         </aside>
 
-        {/* Phones and tablets: search stays in reach, the rest opens in a sheet. */}
-        <div className="lg:hidden col-span-full mb-4 flex gap-2">
-          <div className="flex-1">
-            <SearchField
-              value={filters.query}
-              placeholder={s.filter_search_placeholder}
-              label={s.filter_search}
-              onChange={(query) => setFilters({ ...filters, query })}
+        <div className="min-w-0">
+          {/* Phones and tablets: search and the filter button stay in reach
+              under the header; the quick views are one tap away. */}
+          <div
+            className="lg:hidden sticky top-[calc(var(--header-h)+env(safe-area-inset-top))] z-20 -mx-margin
+                       border-b border-line bg-ground/95 px-margin pb-3 pt-3 backdrop-blur-md supports-[backdrop-filter]:bg-ground/80"
+          >
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <SearchField
+                  value={filters.query}
+                  placeholder={s.filter_search_placeholder}
+                  label={s.filter_search}
+                  onChange={(query) => setFilters({ ...filters, query })}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(true)}
+                className="btn-quiet shrink-0 px-3.5"
+                aria-haspopup="dialog"
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                <span>{s.filters_button}</span>
+                {active > 0 && (
+                  <span className="tnum inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-signal px-1.5 text-[0.75rem] text-signal-ink">
+                    {active}
+                  </span>
+                )}
+              </button>
+            </div>
+            <PresetChips
+              state={filters}
+              onChange={setFilters}
+              lang={lang}
+              className="no-scrollbar -mx-margin mt-3 flex gap-2 overflow-x-auto px-margin"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className="btn-quiet px-4"
-            aria-haspopup="dialog"
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
-            {s.filters_button}
-            {active > 0 && <span className="tnum text-signal">{active}</span>}
-          </button>
-        </div>
 
-        <div className="feed-list">
-          <p
-            className="col-span-full t-small text-ink-faint tnum pb-1 md:col-start-2"
-            aria-live="polite"
-          >
-            {s.feed_count(filtered.length, posts.length)}
-            {active > 0 && <span className="text-signal"> · {s.filters_active(active)}</span>}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4 lg:pt-0">
+            <p className="t-small text-ink-faint tnum" aria-live="polite">
+              {s.feed_count(filtered.length, posts.length)}
+              {active > 0 && <span className="text-signal-hover"> · {s.filters_active(active)}</span>}
+            </p>
+            {active > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilters({ ...EMPTY_FILTERS })}
+                className="link min-h-[44px] text-small font-semibold"
+              >
+                {s.filters_reset}
+              </button>
+            )}
+          </div>
 
           {filtered.length === 0 ? (
-            <div role="status" className="col-span-full md:col-start-2 py-12">
-              <p className="font-serif text-lead text-ink">
+            <div role="status" className="panel mt-4 px-6 py-12 text-center">
+              <p className="text-lead font-semibold text-ink">
                 {posts.length === 0 ? s.empty_backend_updating : s.empty_feed}
               </p>
               <p className="mt-2 text-ink-muted">
@@ -182,18 +206,25 @@ export function FeedSection({
               </p>
             </div>
           ) : (
-            groups.map((g) => (
-              <div key={g.key} className="feed-day-group enter">
+            groups.map((g, i) => (
+              <div key={g.key} className="enter">
                 <DayHeading
                   id={`day-${g.key}`}
-                  className="feed-day font-sans text-small font-semibold text-ink-muted"
+                  className={cn(
+                    "flex items-center gap-3 pb-1 font-sans text-small font-semibold text-ink",
+                    i === 0 ? "pt-4" : "pt-10",
+                  )}
                   suppressHydrationWarning
                 >
-                  {dayLabel(g.key, lang)}
+                  <span suppressHydrationWarning>{dayLabel(g.key, lang)}</span>
+                  <span aria-hidden className="h-px flex-1 bg-line" />
+                  <span aria-hidden className="tnum font-normal text-ink-faint">{g.posts.length}</span>
                 </DayHeading>
-                <ol className="feed-day-list" aria-labelledby={`day-${g.key}`}>
+                <ol aria-labelledby={`day-${g.key}`}>
                   {g.posts.map((post) => (
-                    <StoryRow key={post.id} post={post} lang={lang} level={rowLevel} />
+                    <li key={post.id}>
+                      <StoryCard post={post} lang={lang} level={rowLevel} />
+                    </li>
                   ))}
                 </ol>
               </div>

@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { strings } from "@/lib/i18n";
 import { TONE_CLASS, evidenceRows } from "@/lib/evidence";
@@ -8,54 +9,57 @@ import { TimeAgo } from "./TimeAgo";
 interface Props {
   post: LocalizedThreatPost;
   lang: Locale;
-  /**
-   * `row`   — feed rows: inline on phones, stacked in the side-note column
-   *           from `md` up.
-   * `inline`— always one wrapping line (lead story, related rows).
-   */
-  variant?: "row" | "inline";
+  size?: "sm" | "md";
   className?: string;
 }
 
 /**
- * The field marks of a story: how severe, whether it is being exploited,
- * when, and who reported it. This is the side-note column of the feed —
- * the thing a reader scans before deciding to read a headline.
+ * How bad, and what is established: the severity badge and the one evidence
+ * status worth a scanning reader's glance ("Exploitation confirmed",
+ * "Attacks observed"). Muted states ("no exploitation reported") belong on
+ * the article page.
  */
-export function FieldMarks({ post, lang, variant = "row", className }: Props) {
+export function StatusMarks({ post, lang, size = "sm", className }: Props) {
+  const status = evidenceRows(post, lang).find((r) => r.tone !== "muted");
+  return (
+    <span className={cn("inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5", className)}>
+      <SeverityMark level={post.threat_level} lang={lang} size={size} />
+      {status && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 font-sans font-semibold leading-tight",
+            size === "md" ? "text-[0.9375rem]" : "text-[0.8125rem]",
+            TONE_CLASS[status.tone],
+          )}
+        >
+          {status.tone === "critical" && <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />}
+          {status.value}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** When and who: relative time (absolute in the tooltip), the outlet, +N. */
+export function StoryMeta({ post, lang, className }: Omit<Props, "size">) {
   const s = strings(lang);
   const outlets = post.story_source_count ?? (post.corroborating_sources?.length ?? 0) + 1;
-  // The one status worth a feed reader's glance; muted states ("not
-  // confirmed", "no exploitation reported") belong on the article page.
-  const status = evidenceRows(post, lang).find((r) => r.tone !== "muted");
-  // Who it hits: the pipeline's audiences, most specific first.
-  const audience =
-    (post.audience_targets[0] && s.audience[post.audience_targets[0]]) ||
-    post.who_should_care?.[lang]?.trim() ||
-    "";
-
   return (
-    <div
-      className={cn(
-        "font-sans text-small text-ink-faint",
-        "flex flex-wrap items-center gap-x-3 gap-y-1",
-        variant === "row" && "md:flex-col md:items-start md:gap-y-0.5 md:leading-tight",
-        className,
-      )}
-    >
-      <span className="inline-flex flex-wrap items-center gap-x-2">
-        <SeverityMark level={post.threat_level} lang={lang} />
-        {status && (
-          <span className={`${TONE_CLASS[status.tone]} font-medium`}>{status.value}</span>
-        )}
-      </span>
-      <span>
-        <TimeAgo iso={post.published_at} lang={lang} className="tnum whitespace-nowrap" />
-        {"\u00a0· "}
-        <span className="text-ink-muted whitespace-nowrap">{post.source}</span>
-        {outlets > 1 && <span className="whitespace-nowrap"> {s.mark_more_outlets(outlets - 1)}</span>}
-      </span>
-      {audience && <span>{audience}</span>}
+    <span className={cn("inline-flex flex-wrap items-center gap-x-1.5 font-sans text-small text-ink-faint", className)}>
+      <TimeAgo iso={post.published_at} lang={lang} className="tnum whitespace-nowrap" />
+      <span aria-hidden>·</span>
+      <span className="whitespace-nowrap text-ink-muted">{post.source}</span>
+      {outlets > 1 && <span className="whitespace-nowrap">{s.mark_more_outlets(outlets - 1)}</span>}
+    </span>
+  );
+}
+
+/** Both lines together, for compact places (related stories, empty states). */
+export function FieldMarks({ post, lang, className }: Omit<Props, "size">) {
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5", className)}>
+      <StatusMarks post={post} lang={lang} />
+      <StoryMeta post={post} lang={lang} />
     </div>
   );
 }

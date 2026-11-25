@@ -1,25 +1,27 @@
 import { ArrowUpRight } from "lucide-react";
 import { SeverityMark } from "@/components/marks/SeverityMark";
-import { TimeAgo } from "@/components/marks/TimeAgo";
+import { cn } from "@/lib/cn";
 import { strings } from "@/lib/i18n";
 import { TONE_CLASS, evidenceRows } from "@/lib/evidence";
-import type { LocalizedContent, Locale, LocalizedThreatPost } from "@/lib/types";
+import type { LocalizedContent, Locale, LocalizedThreatPost, ThreatReference } from "@/lib/types";
 
 interface Props {
   post: LocalizedThreatPost;
   content: LocalizedContent;
   lang: Locale;
   readingSeconds: number;
-  hasActions: boolean;
+  /** CVE references with their record links, in order. */
+  cves: ThreatReference[];
+  className?: string;
 }
 
 /**
- * The entry's field marks as a definition list: severity and why, status,
- * what it affects, who should care, who reported it, when, and how long it
- * takes to read. Every value comes from the post; rows without data are
- * left out rather than filled with "unknown".
+ * "At a glance": the brief's facts as one panel — severity and why, what is
+ * established, what it affects, who should care, the CVE ids, who reported
+ * it, when, and how long it takes to read. Every value comes from the post;
+ * rows without data are left out rather than filled with "unknown".
  */
-export function ArticleMarks({ post, content, lang, readingSeconds, hasActions }: Props) {
+export function ArticleMarks({ post, content, lang, readingSeconds, cves, className }: Props) {
   const s = strings(lang);
   const evidence = evidenceRows(post, lang);
   const outlets = post.story_source_count ?? (post.corroborating_sources?.length ?? 0) + 1;
@@ -29,17 +31,24 @@ export function ArticleMarks({ post, content, lang, readingSeconds, hasActions }
   const reason = content.severity_reason?.trim();
 
   return (
-    <div className="font-sans text-small">
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 lg:grid-cols-1 lg:gap-y-5">
+    <div className={cn("panel overflow-hidden font-sans text-small", className)}>
+      <h2 className="border-b border-line px-5 py-3.5 t-kicker text-ink-faint">{s.detail_glance}</h2>
+      <dl className="divide-y divide-line">
         <Row label={s.mark_severity}>
-          <SeverityMark level={post.threat_level} lang={lang} />
-          {reason && <p className="mt-1.5 text-ink-muted leading-relaxed">{reason}</p>}
+          <SeverityMark level={post.threat_level} lang={lang} size="md" />
+          {reason && <p className="mt-2 leading-relaxed text-ink-muted">{reason}</p>}
         </Row>
-        {evidence.map((r) => (
-          <Row key={r.key} label={r.label}>
-            <span className={`font-semibold ${TONE_CLASS[r.tone]}`}>{r.value}</span>
+        {evidence.length > 0 && (
+          <Row label={s.mark_status}>
+            <ul className="space-y-1">
+              {evidence.map((r) => (
+                <li key={r.key} className={`font-semibold ${TONE_CLASS[r.tone]}`}>
+                  {r.key === "campaign" ? `${r.label}: ${r.value}` : r.value}
+                </li>
+              ))}
+            </ul>
           </Row>
-        ))}
+        )}
         {post.affected_platforms.length > 0 && (
           <Row label={s.mark_affects}>
             <span className="text-ink">{post.affected_platforms.join(", ")}</span>
@@ -48,6 +57,25 @@ export function ArticleMarks({ post, content, lang, readingSeconds, hasActions }
         {whoShouldCare && (
           <Row label={s.mark_for}>
             <span className="text-ink">{whoShouldCare}</span>
+          </Row>
+        )}
+        {cves.length > 0 && (
+          <Row label={s.detail_cves}>
+            <ul className="flex flex-wrap gap-1.5">
+              {cves.map((r) => (
+                <li key={r.label}>
+                  <a
+                    href={r.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[32px] items-center rounded-sm border border-line bg-ground-high px-2 font-mono text-[0.8125rem] text-ink transition-colors hover:border-signal/60 hover:text-signal-hover"
+                  >
+                    {r.label}
+                    <span className="sr-only"> ({s.new_tab})</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </Row>
         )}
         <Row label={s.mark_source}>
@@ -60,9 +88,10 @@ export function ArticleMarks({ post, content, lang, readingSeconds, hasActions }
             >
               {post.source}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+              <span className="sr-only"> ({s.new_tab})</span>
             </a>
           ) : (
-            <span className="text-ink font-semibold">{post.source}</span>
+            <span className="font-semibold text-ink">{post.source}</span>
           )}
           <span className="block text-ink-faint">
             {s.mark_trust[post.source_tier]}
@@ -70,22 +99,22 @@ export function ArticleMarks({ post, content, lang, readingSeconds, hasActions }
           </span>
         </Row>
         <Row label={s.mark_published}>
-          <span className="block text-ink tnum">{s.published_absolute(post.published_at)}</span>
-          <TimeAgo iso={post.published_at} lang={lang} className="text-ink-faint" />
+          <time dateTime={post.published_at} className="block text-ink tnum">
+            {s.published_absolute(post.published_at)}
+          </time>
         </Row>
         <Row label={s.mark_reading}>
           <span className="text-ink">{s.reading_time(readingSeconds)}</span>
         </Row>
       </dl>
-      {/* The "What to do" anchor sits under the standfirst (all widths). */}
     </div>
   );
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="contents lg:block">
-      <dt className="text-ink-faint lg:mb-1">{label}</dt>
+    <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-4 px-5 py-3.5 lg:grid-cols-1 lg:gap-y-1.5">
+      <dt className="text-ink-faint">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
   );

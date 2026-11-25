@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FeedSection } from "@/components/feed/FeedSection";
+import { TOPIC_ICON } from "@/components/marks/CategoryKicker";
 import { BreadcrumbJsonLd, FeedJsonLd } from "@/components/seo/JsonLd";
 import { fetchPosts } from "@/lib/api";
 import { slimForFeed } from "@/lib/feed";
 import { strings } from "@/lib/i18n";
 import { SITE_URL, absoluteUrl } from "@/lib/site";
 import { TOPIC_CATEGORIES, TOPIC_SLUGS, isTopic } from "@/lib/topics";
+import { cn } from "@/lib/cn";
+import { TOPIC_TEXT } from "@/lib/presentation";
 import { SUPPORTED_LOCALES, isLocale, postsAvailableIn } from "@/lib/types";
 
 export const revalidate = 300;
@@ -65,8 +68,18 @@ export default async function TopicPage({
     locale,
   ).filter((p) => categories.includes(p.category));
 
+  const Icon = TOPIC_ICON[slug];
+  const kicker = (
+    <span className={cn("t-kicker inline-flex items-center gap-2", TOPIC_TEXT[slug])}>
+      <span aria-hidden className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-ground-raised ring-1 ring-inset ring-line">
+        <Icon className="h-4 w-4" strokeWidth={2.25} />
+      </span>
+      {s.nav_label} · {s.topic[slug].nav}
+    </span>
+  );
+
   return (
-    <main className="pt-8 sm:pt-12 lg:pt-16">
+    <main className="pt-8 sm:pt-12 lg:pt-14">
       <BreadcrumbJsonLd
         items={[
           { name: s.edition_title, url: absoluteUrl(`/${locale}`) },
@@ -80,6 +93,7 @@ export default async function TopicPage({
         heading={s.topic[slug].name}
         headingLevel={1}
         description={s.topic[slug].description}
+        kicker={kicker}
       />
     </main>
   );

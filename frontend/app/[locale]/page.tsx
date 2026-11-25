@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import { FeedSection } from "@/components/feed/FeedSection";
+import { FollowBand } from "@/components/home/FollowBand";
 import { LeadStory } from "@/components/home/LeadStory";
 import { MethodSection } from "@/components/home/MethodSection";
-import { PriorityList } from "@/components/home/PriorityList";
-import { countOverview } from "@/components/home/ThreatOverview";
+import { TopicGrid } from "@/components/home/TopicGrid";
 import { FeedJsonLd } from "@/components/seo/JsonLd";
 import { fetchPosts } from "@/lib/api";
 import { slimForFeed } from "@/lib/feed";
 import { strings } from "@/lib/i18n";
+import { countOverview } from "@/lib/overview";
 import { pickFrontPage } from "@/lib/significance";
 import { SUPPORTED_LOCALES, isLocale, postsAvailableIn } from "@/lib/types";
 
@@ -46,9 +47,17 @@ export default async function LocaleHomePage({
   return (
     <main>
       <FeedJsonLd posts={posts} lang={locale} />
-      <LeadStory lead={lead} total={posts.length} lang={locale} now={now} />
-      <PriorityList posts={priority} lang={locale} overview={overview} />
+      <LeadStory
+        lead={lead}
+        priority={priority}
+        overview={overview}
+        total={posts.length}
+        lang={locale}
+        now={now}
+      />
+      <TopicGrid counts={overview} lang={locale} />
       <FeedSection posts={slimForFeed(posts, locale)} lang={locale} heading={s.section_feed} className="mt-section" />
+      <FollowBand lang={locale} />
       <MethodSection posts={posts} lang={locale} />
     </main>
   );

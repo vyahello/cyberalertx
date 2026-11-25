@@ -50,22 +50,25 @@ export function FilterSheet({
         // A click on the backdrop lands on the <dialog> itself.
         if (e.target === e.currentTarget) onClose();
       }}
-      className="lg:hidden m-0 mt-auto w-full max-w-none max-h-[88dvh] p-0
-                 bg-ground-raised text-ink open:animate-sheet-in
-                 backdrop:bg-ground-sunk/80"
+      className="lg:hidden m-0 mt-auto w-full max-w-none max-h-[88dvh] p-0 rounded-t-xl border-t border-line
+                 bg-ground-raised text-ink shadow-float open:animate-sheet-in
+                 backdrop:bg-ground-sunk/80 backdrop:backdrop-blur-[2px]"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between bg-ground-raised px-5 pt-4 pb-3">
+      <div className="sticky top-0 z-10 bg-ground-raised px-5 pt-2.5 pb-3">
+        <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-full bg-line-strong" />
+        <div className="flex items-center justify-between">
         <h2 id="filter-sheet-title" className="font-sans text-lead font-semibold">
           {s.filters_title}
         </h2>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-11 w-11 items-center justify-center -mr-2 text-ink-muted hover:text-ink hover:bg-ground-high"
+          className="inline-flex h-11 w-11 items-center justify-center -mr-2 rounded-full text-ink-muted hover:text-ink hover:bg-ground-high"
           aria-label={s.menu_close}
         >
           <X className="h-5 w-5" aria-hidden />
         </button>
+        </div>
       </div>
       <div className="px-5 pb-6">
         <FilterPanel
@@ -76,7 +79,7 @@ export function FilterSheet({
           withSearch={false}
         />
       </div>
-      <div className="sticky bottom-0 bg-ground-raised px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 border-t border-line bg-ground-raised px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button type="button" onClick={onClose} className="btn-primary w-full">
           {s.filters_apply(resultCount)}
         </button>

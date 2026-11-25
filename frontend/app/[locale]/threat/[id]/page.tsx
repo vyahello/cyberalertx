@@ -181,14 +181,12 @@ function NotFound({ lang }: { lang: "en" | "ua" }) {
   const s = strings(lang);
   return (
     <main className="page py-section">
-      <div className="axis">
-        <div className="on-axis">
-          <h1 className="t-head text-ink">{s.detail_not_found_title}</h1>
-          <p className="mt-4 text-ink-muted max-w-measure">{s.detail_not_found_hint}</p>
-          <Link href={`/${lang}`} prefetch={false} className="btn-primary mt-8">
-            {s.detail_back_home}
-          </Link>
-        </div>
+      <div className="panel mx-auto max-w-2xl px-6 py-12 text-center sm:px-10">
+        <h1 className="t-title text-ink">{s.detail_not_found_title}</h1>
+        <p className="mt-4 text-ink-muted">{s.detail_not_found_hint}</p>
+        <Link href={`/${lang}`} prefetch={false} className="btn-primary mt-8">
+          {s.detail_back_home}
+        </Link>
       </div>
     </main>
   );

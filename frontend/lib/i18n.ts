@@ -123,6 +123,29 @@ type StringTable = {
   subscribe_telegram: string;
   subscribe_rss: string;
 
+  // Follow (header, menu, footer, homepage band)
+  follow_short: Record<"telegram" | "threads" | "rss", string>;
+  follow_name: Record<"telegram" | "threads" | "rss", string>;
+  new_tab: string;
+  follow_band_heading: string;
+  follow_band_body: string;
+  follow_other_edition: string;
+  edition_names: Record<Locale, string>;
+
+  // Home v2
+  lead_kicker: string;
+  home_topics_heading: string;
+  topic_week: (n: number) => string;
+  priority_all: string;
+
+  // Article v2
+  detail_glance: string;
+  detail_contents: string;
+  detail_technical: string;
+  detail_cves: string;
+  detail_advisories: string;
+  detail_read_original: string;
+
   // Article
   breadcrumb_label: string;
   detail_what_happened: string;
@@ -391,6 +414,31 @@ const EN: StringTable = {
   subscribe_telegram: "Telegram channel",
   subscribe_rss: "RSS feed",
 
+  follow_short: { telegram: "Telegram", threads: "Threads", rss: "RSS" },
+  follow_name: {
+    telegram: "CyberAlertX on Telegram",
+    threads: "CyberAlertX on Threads",
+    rss: "RSS feed",
+  },
+  new_tab: "opens in a new tab",
+  follow_band_heading: "Follow the briefing",
+  follow_band_body:
+    "Selected briefs go out on Telegram and Threads through the day. The RSS feed carries every brief.",
+  follow_other_edition: "Ukrainian edition",
+  edition_names: { en: "English", ua: "Українська" },
+
+  lead_kicker: "Top story",
+  home_topics_heading: "Browse by topic",
+  topic_week: (n) => (n === 1 ? "1 brief in 7 days" : `${n} briefs in 7 days`),
+  priority_all: "All briefs",
+
+  detail_glance: "At a glance",
+  detail_contents: "On this page",
+  detail_technical: "Technical details",
+  detail_cves: "CVE identifiers",
+  detail_advisories: "Advisories and links",
+  detail_read_original: "Read the original report",
+
   breadcrumb_label: "Breadcrumb",
   detail_what_happened: "What happened",
   detail_why: "Why it matters",
@@ -638,6 +686,31 @@ const UK: StringTable = {
   footer_rights: "© 2026 CyberAlertX",
   subscribe_telegram: "Канал у Telegram",
   subscribe_rss: "RSS-стрічка",
+
+  follow_short: { telegram: "Telegram", threads: "Threads", rss: "RSS" },
+  follow_name: {
+    telegram: "CyberAlertX у Telegram",
+    threads: "CyberAlertX у Threads",
+    rss: "RSS-стрічка",
+  },
+  new_tab: "відкриється в новій вкладці",
+  follow_band_heading: "Стежте за оглядом",
+  follow_band_body:
+    "Добірка матеріалів щодня виходить у Telegram і Threads. RSS-стрічка містить усі матеріали.",
+  follow_other_edition: "Англійська версія",
+  edition_names: { en: "English", ua: "Українська" },
+
+  lead_kicker: "Головна подія",
+  home_topics_heading: "Розділи",
+  topic_week: (n) => `${n} ${plural3(n, "матеріал", "матеріали", "матеріалів")} за 7 днів`,
+  priority_all: "Усі матеріали",
+
+  detail_glance: "Коротко",
+  detail_contents: "На цій сторінці",
+  detail_technical: "Технічні деталі",
+  detail_cves: "Ідентифікатори CVE",
+  detail_advisories: "Бюлетені й посилання",
+  detail_read_original: "Читати першоджерело",
 
   breadcrumb_label: "Навігаційний ланцюжок",
   detail_what_happened: "Що сталося",

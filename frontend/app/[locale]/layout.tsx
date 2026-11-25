@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { JetBrains_Mono, Literata, Fira_Sans_Condensed, Space_Grotesk } from "next/font/google";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "../globals.css";
 import { Header } from "@/components/layout/Header";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -12,30 +12,20 @@ import { HTML_LANG, SUPPORTED_LOCALES, isLocale } from "@/lib/types";
 
 /**
  * Type system (docs/design/DESIGN_SYSTEM.md):
- *   - Literata: the reading face. Headlines, standfirsts, article text.
- *     Variable with an optical-size axis, so one family is a crisp display
- *     face at 88px and a sturdy text face at 17px. Latin + Cyrillic.
- *   - Fira Sans Condensed: field marks, navigation, controls. Narrow enough
- *     to keep a story's metadata on one line; standard (Russian/Ukrainian)
- *     Cyrillic forms. Sofia Sans was dropped: its default Cyrillic draws
- *     Bulgarian shapes (т as "m", д as "g"), wrong for Ukrainian readers.
+ *   - Inter (variable, optical-size axis): the one text face. Headlines,
+ *     reading text, navigation and controls. The optical-size axis makes it
+ *     a tight display face at 64px and an open text face at 16px. Latin +
+ *     Cyrillic, so both editions render in the same face.
  *   - Space Grotesk 600: the logotype only ("cyberalertx", glyph first).
  *     Latin subset, one weight; every letter of the logotype is in it.
- *   - JetBrains Mono: code, commands and indicators only. Not preloaded;
- *     most pages never show code.
+ *   - JetBrains Mono: CVE identifiers, code, commands and indicators.
+ *     Not preloaded; most pages show it below the fold.
  */
-const serif = Literata({
-  subsets: ["latin", "latin-ext", "cyrillic"],
-  display: "swap",
-  variable: "--font-serif",
-  axes: ["opsz"],
-});
-
-const sans = Fira_Sans_Condensed({
+const sans = Inter({
   subsets: ["latin", "latin-ext", "cyrillic"],
   display: "swap",
   variable: "--font-sans",
-  weight: ["400", "500", "600"],
+  axes: ["opsz"],
 });
 
 const logo = Space_Grotesk({
@@ -163,7 +153,7 @@ export async function generateMetadata({
 export const viewport: Viewport = {
   // Matches `--brand-bg` in globals.css. Used by mobile browsers for the
   // status-bar tint and the PWA splash background.
-  themeColor: "#0e1116",
+  themeColor: "#0b0e13",
   width: "device-width",
   initialScale: 1,
   // Allow user zoom; never trap accessibility for visual control.
@@ -196,7 +186,7 @@ export default async function LocaleRootLayout({
   return (
     <html
       lang={HTML_LANG[locale]}
-      className={`${serif.variable} ${sans.variable} ${logo.variable} ${mono.variable}`}
+      className={`${sans.variable} ${logo.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-screen flex flex-col">

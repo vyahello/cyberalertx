@@ -172,11 +172,11 @@ function ThumbButton({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-2 min-h-[44px] px-4 font-sans text-small font-semibold",
+        "inline-flex items-center gap-2 min-h-[44px] rounded-full border px-4 font-sans text-small font-semibold",
         "transition-colors duration-150 active:translate-y-px",
         pressed
-          ? "bg-ink text-ground"
-          : "bg-ground-raised text-ink-muted hover:bg-ground-high hover:text-ink",
+          ? "border-ink bg-ink text-ground"
+          : "border-line bg-ground-raised text-ink-muted hover:border-line-strong hover:bg-ground-high hover:text-ink",
       )}
     >
       <Icon

@@ -138,7 +138,7 @@ test.describe("mobile header", () => {
   });
 
   for (const lang of ["en", "ua"] as const) {
-    test(`menu groups: primary sections, then Telegram and RSS (${lang})`, async ({ page }) => {
+    test(`menu groups: primary sections, then Telegram, Threads and RSS (${lang})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(`/${lang}`);
       await page.getByTestId("menu-button").click();
@@ -154,12 +154,17 @@ test.describe("mobile header", () => {
       expect((await primary.locator("li a").allInnerTexts()).map((t) => t.trim())).toEqual(names);
       await expect(primary.locator('a[aria-current="page"]')).toHaveAttribute("href", `/${lang}`);
 
-      // Secondary: a labelled group with exactly Telegram and RSS, below the sections.
+      // Secondary: a labelled group with exactly this edition's Telegram,
+      // Threads and RSS, below the sections.
       await expect(secondary).toHaveAttribute("role", "group");
       const links = secondary.getByRole("link");
-      await expect(links).toHaveCount(2);
+      await expect(links).toHaveCount(3);
       await expect(links.nth(0)).toHaveAttribute("href", `https://t.me/cyberalertx_${lang}`);
-      await expect(links.nth(1)).toHaveAttribute("href", `/${lang}/feed.xml`);
+      await expect(links.nth(1)).toHaveAttribute(
+        "href",
+        lang === "en" ? "https://www.threads.com/@cyberalertx" : "https://www.threads.com/@cyberalertx_ua",
+      );
+      await expect(links.nth(2)).toHaveAttribute("href", `/${lang}/feed.xml`);
       const p = await box(primary);
       const s = await box(secondary);
       expect(s.y).toBeGreaterThanOrEqual(p.y + p.height - 1);
@@ -182,6 +187,8 @@ test("footer keeps every destination", async ({ page }) => {
     "/en/topic/phishing",
     "/ua",
     "https://t.me/cyberalertx_en",
+    "https://www.threads.com/@cyberalertx",
+    "https://www.threads.com/@cyberalertx_ua",
     "/en/feed.xml",
   ]) {
     expect(hrefs, h).toContain(h);

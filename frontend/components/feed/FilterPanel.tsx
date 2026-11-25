@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { SEV_FILL } from "@/lib/presentation";
 import { strings } from "@/lib/i18n";
 import {
   PRESETS,
@@ -73,21 +74,11 @@ export function FilterPanel({
     onChange({ ...state, [key]: next });
   }
 
-  const presetLabel: Record<PresetId, string> = {
-    all: s.preset_all,
-    critical: s.preset_critical,
-    exploited: s.preset_exploited,
-    everyday: s.preset_everyday,
-    it: s.preset_it,
-    developers: s.preset_developers,
-    mobile: s.preset_mobile,
-  };
-
   return (
-    <div className={cn("space-y-7 font-sans", className)}>
+    <div className={cn("space-y-6 font-sans", className)}>
       {withSearch && (
         <div>
-          <label htmlFor={searchId} className="block text-small font-semibold text-ink mb-2">
+          <label htmlFor={searchId} className="t-kicker mb-2 block text-ink-faint">
             {s.filter_search}
           </label>
           <SearchField
@@ -100,15 +91,7 @@ export function FilterPanel({
       )}
 
       <Group legend={s.preset_label}>
-        {PRESET_ORDER.map((id) => (
-          <ToggleButton
-            key={id}
-            pressed={presetMatches(state, { ...PRESETS[id], query: state.query })}
-            onClick={() => onChange({ ...PRESETS[id], query: state.query })}
-          >
-            {presetLabel[id]}
-          </ToggleButton>
-        ))}
+        <PresetChips state={state} onChange={onChange} lang={lang} bare />
       </Group>
 
       <Group legend={s.filter_severity}>
@@ -118,6 +101,7 @@ export function FilterPanel({
             pressed={state.threat_levels.includes(v)}
             onClick={() => toggle("threat_levels", v)}
           >
+            <span aria-hidden className={cn("h-2 w-2 rounded-full", SEV_FILL[v])} />
             {s.level[v]}
           </ToggleButton>
         ))}
@@ -181,11 +165,58 @@ export function FilterPanel({
         <button
           type="button"
           onClick={() => onChange({ ...PRESETS.all })}
-          className="link text-small font-semibold"
+          className="link min-h-[44px] text-small font-semibold"
         >
           {s.filters_reset}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * The quick views as one row of chips. In the rail and the sheet they wrap
+ * inside their group; on phones the same chips scroll sideways under the
+ * search field, so the common views are one tap away without the sheet.
+ */
+export function PresetChips({
+  state,
+  onChange,
+  lang,
+  className,
+  bare = false,
+}: {
+  state: FilterState;
+  onChange: (next: FilterState) => void;
+  lang: Locale;
+  className?: string;
+  /** Inside a fieldset that already names the group. */
+  bare?: boolean;
+}) {
+  const s = strings(lang);
+  const label: Record<PresetId, string> = {
+    all: s.preset_all,
+    critical: s.preset_critical,
+    exploited: s.preset_exploited,
+    everyday: s.preset_everyday,
+    it: s.preset_it,
+    developers: s.preset_developers,
+    mobile: s.preset_mobile,
+  };
+  const chips = PRESET_ORDER.map((id) => (
+    <ToggleButton
+      key={id}
+      pressed={presetMatches(state, { ...PRESETS[id], query: state.query })}
+      onClick={() => onChange({ ...PRESETS[id], query: state.query })}
+      className="shrink-0 whitespace-nowrap"
+    >
+      {label[id]}
+    </ToggleButton>
+  ));
+  if (bare) return <>{chips}</>;
+  return (
+    <div role="group" aria-label={s.preset_label} className={className}>
+      {chips}
     </div>
   );
 }
@@ -228,7 +259,7 @@ export function SearchField({
 function Group({ legend, children }: { legend: string; children: React.ReactNode }) {
   return (
     <fieldset>
-      <legend className="text-small font-semibold text-ink mb-2.5">{legend}</legend>
+      <legend className="t-kicker mb-2.5 text-ink-faint">{legend}</legend>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </fieldset>
   );
@@ -238,13 +269,15 @@ function ToggleButton({
   pressed,
   onClick,
   children,
+  className,
 }: {
   pressed: boolean;
   onClick: () => void;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} className="toggle">
+    <button type="button" aria-pressed={pressed} onClick={onClick} className={cn("toggle", className)}>
       {children}
     </button>
   );
