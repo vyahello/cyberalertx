@@ -181,3 +181,12 @@ test.describe("layout integrity", () => {
     await expect(page.locator("dialog[open]")).toHaveCount(0);
   });
 });
+
+test("test runs never record analytics page views", async ({ page }) => {
+  const reached: string[] = [];
+  page.on("response", (r) => {
+    if (/umami/i.test(new URL(r.url()).hostname)) reached.push(r.url());
+  });
+  await page.goto("/en", { waitUntil: "networkidle" });
+  expect(reached).toEqual([]);
+});

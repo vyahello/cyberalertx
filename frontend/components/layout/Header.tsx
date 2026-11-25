@@ -27,6 +27,7 @@ export function Header({ lang }: { lang: Locale }) {
       <div className="page flex h-16 items-center gap-3">
         <Link
           href={`/${lang}`}
+          prefetch={false}
           aria-label={`${s.brand} — ${s.nav_latest}`}
           data-testid="header-logo"
           className="inline-flex h-11 min-w-0 shrink items-center text-ink text-[1.125rem] min-[360px]:text-[1.25rem] lg:text-[1.3125rem] hover:text-ink"

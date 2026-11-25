@@ -48,7 +48,11 @@ for (const locale of ["en", "ua"] as const) {
     const href = await firstArticle(page, locale);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(href);
+      // Rewrite the headline only once the page is interactive: changing it
+      // during hydration makes React replace the node (a detached h1 reads
+      // as empty styles), and before the entrance starts it reads as the
+      // reveal's first frame. Same race as the journeys spec (O50).
+      await page.goto(href, { waitUntil: "networkidle" });
       for (const title of HARD_TITLES) {
         await page.locator("main h1").first().evaluate((h, t) => { h.textContent = t; }, title);
         expect(await clippingProblems(page, "main h1"), `${width}px: ${title}`).toEqual([]);

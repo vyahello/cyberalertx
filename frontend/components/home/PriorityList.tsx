@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowDown } from "lucide-react";
 import { StoryCard } from "@/components/feed/StoryCard";
 import { cn } from "@/lib/cn";
@@ -26,13 +25,13 @@ export function PriorityList({ posts, lang, className }: Props) {
         <h2 id="priority-heading" className="font-serif text-[1.1875rem] font-semibold tracking-[-0.01em] text-ink">
           {s.section_priority}
         </h2>
-        <Link
+        <a
           href="#feed"
           className="inline-flex min-h-[44px] shrink-0 items-center gap-1 font-sans text-small font-semibold text-signal-hover hover:text-ink"
         >
           {s.priority_all}
           <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-        </Link>
+        </a>
       </div>
       <ol className="divide-y divide-line">
         {posts.map((post) => (

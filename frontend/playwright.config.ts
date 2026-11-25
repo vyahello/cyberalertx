@@ -15,6 +15,10 @@ export default defineConfig({
 
   use: {
     baseURL: BASE_URL,
+    // Test runs are not readers: the analytics host never resolves, so no
+    // run (local, staging or production) records page views. The build
+    // embeds the production Umami id; this is the only place to stop it.
+    launchOptions: { args: ["--host-resolver-rules=MAP cloud.umami.is ~NOTFOUND"] },
     // Pin Accept-Language so locale-negotiation redirects (`/` → `/en`)
     // are deterministic across local CI agents and contributor laptops.
     extraHTTPHeaders: { "Accept-Language": "en-US,en;q=0.9" },
