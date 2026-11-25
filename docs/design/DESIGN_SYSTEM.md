@@ -126,7 +126,7 @@ Tabular figures are opt-in (`.tnum`) for counts and dates.
 |---|---|---|
 | `alert` | Critical, or exploitation confirmed | raised card, severity rule on the left edge, larger illustration, 3-line summary |
 | `standard` | High, Medium | headline, 2-line summary, thumbnail |
-| `brief` | Low, or Medium with no action needed | compact text row, no image |
+| `brief` | Low, or Medium with no action needed | compact row: small thumbnail (the story's validated illustration, or a neutral category mark when it has none), one-line summary |
 
 ### Article order
 
