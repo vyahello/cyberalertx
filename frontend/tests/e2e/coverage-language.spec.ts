@@ -49,6 +49,7 @@ test("the Ukrainian 1Password page shows no English coverage headline", async ({
 
 for (const lang of ["en", "ua"] as const) {
   test(`coverage headlines are in the edition's language on every article sampled (${lang})`, async ({ page }) => {
+    test.setTimeout(120_000); // eight article pages, rendered cold on a fresh server
     for (const href of await articleHrefs(page, lang, 8)) {
       await page.goto(href);
       for (const r of await coverageRows(page)) {

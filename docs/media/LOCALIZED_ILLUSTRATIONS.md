@@ -1,0 +1,111 @@
+# Per-edition illustrations (EN / UA)
+
+26 Nov 2026. Code: `cyberalertx/media/v4/labels.py`, `media/v4/brief.py`
+(`EditorialBrief.locale`), `media/v4/kit.py` (`Doc.t`), the localized scenes,
+`media/assets.py` (`illustration_for_member`, `edition_illustration`),
+`media/engine.py` (`localize_variant`, `localize_existing`), `api/app.py`
+(`media.illustrations`), `frontend/lib/illustration.ts`. Tests:
+`tests/test_localized_illustrations.py`, `frontend/tests/e2e/edition-images.spec.ts`.
+
+## Why
+
+One illustration served both editions. The V4.1 renderer sets some words of
+its own (headings, status badges, severity, units, "+N more"), in English, so
+the Ukrainian Drupal article showed "Advisory", "EXPLOITED", "CRITICAL",
+"+1 more".
+
+## What sets text in an image (findings)
+
+| Renderer | Generation model | Text in the image |
+|---|---|---|
+| V2 / V3 programmatic SVG (`media/svg_art.py`) | `cax-svg-1/2/3` | none: language-neutral, shared by both editions |
+| V4.1 editorial SVG (`media/v4`) | `cax-editorial-4` | yes: story text (names, CVE ids, figures, domains) and the renderer's own labels |
+| V4.1 library photographs | `cax-editorial-4` | a photograph plus a V4.1 annotation (same rules) |
+| AI raster (ComfyUI) | none in production | no provider configured (O13/O41) |
+| Branded cards (`media/cards`) | `satori/resvg` | already per edition (`card:<id>:<locale>`, UA title) |
+
+V4.1 draws text as vector paths from `media/v4/glyphs.json` (no font lookup at
+rasterization), so there is no raster text to edit and no OCR: localizing means
+drawing the renderer's labels in Ukrainian. The glyph table had no Cyrillic;
+`ops/media/build_glyphs.py --add-cyrillic` added it to all five fonts without
+changing any existing glyph (Fira Sans Condensed outlines where Space Grotesk
+and Geist Mono have none, scaled to the font's cap height).
+
+## Design: one story, one brief, two words
+
+```
+story -> one brief (facts, scene, palette, seed) -> one composition
+      -> EN words  -> illus:<story>      (locale "en"; legacy records "")
+      -> UA words  -> illus:<story>:ua   (locale "ua")
+```
+
+- `EditorialBrief.locale` ("en" | "ua"); the English brief's inputs hash leaves
+  it out, so every existing image keeps its hash (nothing is redrawn) and the
+  English SVG is byte-identical (verified on all 182 stories of the 26 Nov
+  data). The UA brief's hash includes it: its own cache key.
+- `Doc.t(label)` gives a renderer label in the image's language from
+  `labels.UA`; `tr` raises for an unknown label (a missing translation fails a
+  test, it is never drawn in English). Story text never goes through it:
+  product, company, group and malware names, CVE ids, numbers and the
+  source's own nouns are drawn as they are. Figure units become Ukrainian
+  (`~37.6M+` -> `~37,6 млн+`), the number stays the source's.
+- Localized scenes (`LOCALIZED_SCENES`): `vuln_advisory`, `dossier`,
+  `breach_notice`, `malware_campaign`, `vishing_sso`, `credential_phish`,
+  `ransomware_impact`, `third_party_script`, `governance`. Longer Ukrainian
+  strings fit by the scenes' existing fit rules, plus: status badges are
+  measured on the shown word (and right-aligned where the English layout
+  assumed a width), and a malware tag that would leave the frame moves to the
+  row above. Other scenes have no UA image yet.
+- Files are content-addressed: a scene that draws no renderer words renders
+  identical bytes for both editions and the two records share one file.
+
+## Which image an edition shows
+
+`MediaStore.illustration_for_member(fingerprint, locale)`, behind
+`CYBERALERTX_MEDIA_LOCALIZED_IMAGES`:
+
+| Switch | EN edition | UA edition |
+|---|---|---|
+| off (default) | the shared/English image, as before | the same image, as before |
+| on | the English image | its `illus:<story>:ua` image; else text-free V2/V3 artwork; else **none** (the neutral fallback mark, never English renderer words) |
+
+The API adds `media.illustrations: {en, ua}` (`media.illustration` stays the
+English one). Every consumer takes its edition's block
+(`edition_illustration` / `editionIllustration`): homepage hero and cards,
+topic pages, article page and its credit, Open Graph image and branded card
+art, Telegram (EN channel EN image, UA channel UA image; a UA job without a UA
+image waits like any job without its illustration), Threads (per account),
+the edition hash and the publisher's readiness probe. Alt text is per image:
+the UA image's Ukrainian alt quotes its Ukrainian labels, and the consistency
+check compares Cyrillic quotes for a UA image.
+
+Turning the switch on changes the Threads evidence digest of stories whose UA
+image differs, so their pending Threads drafts are re-checked (and, if needed,
+re-drafted) once.
+
+## Lifecycle
+
+- A new or redrawn V4.1 image gets its UA twin in the same media run.
+- Existing images get one only through `tools.media localize` (no automatic
+  backfill).
+- When a story's English image is redrawn and no twin can match it (its scene
+  is not localized, or it is no longer V4.1), the old twin becomes
+  `superseded`: kept, its URL still served, never chosen for a page.
+- Old files, URLs and asset ids are never removed.
+
+## Migration
+
+```bash
+python -m cyberalertx.tools.media localize                 # dry run: what would be created
+python -m cyberalertx.tools.media localize --apply         # all live stories
+python -m cyberalertx.tools.media localize --apply --limit 20 --story s:<key>   # in batches / one story
+```
+
+A twin is made only when the stored English image is what the current code
+draws for the story (same inputs hash), so both match. Then set
+`CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1` (read by the API on start). Rollback:
+set it back to 0 (every edition shows the shared image again; the twins stay).
+
+Scenes not yet localized (no UA image while the switch is on): add their
+labels to `labels.UA`, route their words through `doc.t`, add the scene to
+`LOCALIZED_SCENES`, then run `localize` again.

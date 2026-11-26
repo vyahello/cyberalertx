@@ -22,6 +22,7 @@ async function articleHrefs(page: Page, lang: "en" | "ua", n: number): Promise<s
 for (const lang of ["en", "ua"] as const) {
   test(`articles show this edition's illustration (${lang})`, async ({ page, request }) => {
     test.skip(!API, "API_URL is not set");
+    test.setTimeout(120_000); // ten article pages, rendered cold on a fresh server
     let checked = 0;
     for (const href of await articleHrefs(page, lang, 10)) {
       const id = href.split("/").pop()!;
