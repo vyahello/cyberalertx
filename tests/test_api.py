@@ -6,7 +6,7 @@ an in-memory NewsItem list — keeps tests fast and avoids touching disk.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import List
+from typing import Any, List
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,8 +16,8 @@ from cyberalertx.ai.generator import ContentGenerator
 from cyberalertx.models import NewsItem
 
 
-def _item(**overrides) -> NewsItem:
-    base = dict(
+def _item(**overrides: Any) -> NewsItem:
+    base: dict[str, Any] = dict(
         title="Critical RCE in widget framework",
         source="BleepingComputer",
         url=f"https://e.test/{overrides.get('url_id', 'x')}",

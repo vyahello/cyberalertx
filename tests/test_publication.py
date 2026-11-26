@@ -23,7 +23,7 @@ from cyberalertx.publish.destinations import TelegramDestination, WebsiteDestina
 from cyberalertx.publish.jobs import JobStore, PublicationJob, RetryPolicy
 from cyberalertx.publish.ledger import PublishLedger
 from cyberalertx.publish.orchestrator import (
-    ActionError, IntelView, PublishPolicy, cancel_job, plan, reconcile_job, retry_job, run,
+    ActionError, EditionSource, IntelView, PublishPolicy, cancel_job, plan, reconcile_job, retry_job, run,
 )
 from cyberalertx.publish.telegram import TelegramError, TelegramPublisher
 
@@ -57,9 +57,13 @@ def payload(it: NewsItem, locales: tuple[str, ...] = ("en", "ua"), level: str = 
             "translations": {loc: text[loc] for loc in locales}}
 
 
-class FakeSource:
+class FakeSource(EditionSource):
+    """The orchestrator's edition source without a post service: it overrides
+    every method the orchestrator calls (items, payload, review_status)."""
+
     def __init__(self, items: list[NewsItem], payloads: dict[tuple[str, str], dict[str, Any]],
                  review: dict[tuple[str, str], str] | None = None) -> None:
+        super().__init__(service=None)
         self._items, self.payloads, self.review = items, payloads, review or {}
 
     def items(self) -> list[NewsItem]:
@@ -121,6 +125,7 @@ class Bot:
                 return httpx.Response(200, json={"ok": True, "result": {"message_id": self.next_id}})
         if isinstance(out, BaseException):
             raise out
+        assert isinstance(out, httpx.Response), out
         return out
 
     def factory(self) -> Callable[[], TelegramPublisher]:
