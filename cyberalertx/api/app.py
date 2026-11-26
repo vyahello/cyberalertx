@@ -26,6 +26,7 @@ import base64
 import binascii
 import json
 import logging
+import re
 import threading
 import time
 from collections import deque
@@ -505,6 +506,20 @@ class _PostService:
             # Telegram never link an unverified record (intel/cve_records.py).
             "cve_links": _cve_links(item, translations),
         }
+
+
+_CYRILLIC = re.compile(r"[\u0400-\u04FF]")
+
+
+def _coverage_language(item: NewsItem) -> str:
+    """'ua' or 'en' for a coverage entry: the article's language, or (when the
+    feed did not say: 'other', 'unknown') the script of its headline."""
+    lang = (item.language or "").lower()
+    if lang in ("ua", "uk"):
+        return "ua"
+    if lang == "en":
+        return "en"
+    return "ua" if _CYRILLIC.search(item.title or "") else "en"
 
 
 def _cve_links(item: NewsItem, translations: dict[str, dict[str, Any]]) -> dict[str, str]:
@@ -1017,11 +1032,14 @@ def build_app(
                 i.source for i in siblings if i.source != target.source
             )),
         )
+        # Each entry carries its article's language: the edition shows a
+        # headline only in its own language (frontend lib/coverage.ts).
         payload["story_coverage"] = [
             {
                 "source": i.source,
                 "url": i.url,
                 "title": i.title,
+                "language": _coverage_language(i),
                 "published_at": i.published_at.astimezone(timezone.utc).isoformat(),
             }
             for i in sorted(siblings, key=lambda x: x.published_at, reverse=True)

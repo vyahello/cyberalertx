@@ -272,6 +272,8 @@ export interface StoryCoverage {
   source: string;
   url: string;
   title: string;
+  /** The article's language ("en" | "ua"); the edition shows headlines only in its own. */
+  language?: Locale;
   published_at: string;
 }
 

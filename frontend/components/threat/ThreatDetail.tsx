@@ -9,6 +9,7 @@ import { ShareBar } from "@/components/share/ShareBar";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { ReportProblem } from "./ReportProblem";
 import { cn } from "@/lib/cn";
+import { coverageFor } from "@/lib/coverage";
 import { isCveRef, resolveRefs, type CveLinks } from "@/lib/cve";
 import { evidenceOf, unknownsOf } from "@/lib/evidence";
 import { strings } from "@/lib/i18n";
@@ -495,9 +496,8 @@ function TechnicalDetails({
 
 function SourcesSection({ post, lang }: { post: LocalizedThreatPost; lang: Locale }) {
   const s = strings(lang);
-  const others = (post.story_coverage ?? []).filter(
-    (c) => c.url && c.url !== post.source_url && c.source !== post.source,
-  );
+  // Headlines only in this edition's language (lib/coverage.ts).
+  const others = coverageFor(post, lang);
   const ev = evidenceOf(post);
   // A reporter's name is shown as the author; a "Sponsored by …" line is not
   // an author, it is the disclosure below.
@@ -550,6 +550,7 @@ function SourcesSection({ post, lang }: { post: LocalizedThreatPost; lang: Local
                   <span className="sr-only"> ({s.new_tab})</span>
                 </a>
                 {o.title && <span className="text-ink-faint"> — {o.title}</span>}
+                {o.otherLanguage && <span className="text-ink-faint"> — {s.coverage_language[o.otherLanguage]}</span>}
               </li>
             ))}
           </ul>

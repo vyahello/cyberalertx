@@ -150,6 +150,8 @@ type StringTable = {
   detail_technical: string;
   detail_cves: string;
   cve_unpublished: string;
+  /** A coverage link whose article is in another language (its headline is not shown). */
+  coverage_language: Record<Locale, string>;
   detail_advisories: string;
   detail_read_original: string;
 
@@ -448,6 +450,7 @@ const EN: StringTable = {
   detail_technical: "Technical details",
   detail_cves: "CVE identifiers",
   cve_unpublished: "No public CVE record has been published for an unlinked identifier yet.",
+  coverage_language: { en: "in English", ua: "in Ukrainian" },
   detail_advisories: "Advisories and links",
   detail_read_original: "Read the original report",
 
@@ -726,6 +729,7 @@ const UK: StringTable = {
   detail_technical: "Технічні деталі",
   detail_cves: "Ідентифікатори CVE",
   cve_unpublished: "Для ідентифікатора без посилання публічний запис CVE ще не опубліковано.",
+  coverage_language: { en: "англійською", ua: "українською" },
   detail_advisories: "Бюлетені й посилання",
   detail_read_original: "Читати першоджерело",
 
