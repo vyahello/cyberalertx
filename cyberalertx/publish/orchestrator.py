@@ -68,6 +68,12 @@ class PublishPolicy:
     breaking_updates: bool = False
     #: Record website revisions when an edition's visible content changes.
     website_updates: bool = True
+    #: Telegram queue ageing (expiry guard). A ready Daily Top job within this
+    #: many hours of its window closing is scheduled just below Breaking, so a
+    #: stream of newer top stories can never starve it until it expires. 10 h
+    #: leaves at least 3 scheduled runs (one attempt and two retries) on the
+    #: 10-runs-a-day timer. 0 turns it off. See `effective_priority`.
+    expiry_guard_hours: float = 10.0
     timezone: str = KYIV
 
     @classmethod
@@ -81,12 +87,60 @@ class PublishPolicy:
             max_attempts=int(os.getenv("CYBERALERTX_PUBLISH_MAX_ATTEMPTS", "5")),
             top10_at=(os.getenv("CYBERALERTX_PUBLISH_TOP10_AT") or "").strip(),
             breaking_updates=flag("CYBERALERTX_PUBLISH_BREAKING_UPDATES"),
+            expiry_guard_hours=float(os.getenv("CYBERALERTX_PUBLISH_EXPIRY_GUARD_HOURS", "10")),
         )
 
 
 PRIORITY_BREAKING = 100
 PRIORITY_TOP = 50          # + (11 - rank)
 PRIORITY_ORDINARY = 10
+
+
+@dataclass(frozen=True)
+class EffectivePriority:
+    """The priority a job is scheduled by in this run. The stored
+    `PublicationJob.priority` (the editorial priority) is never changed."""
+    value: int
+    reason: str = ""                      # "" = the stored priority, unchanged
+    expires_at: datetime | None = None    # set when the expiry guard applies (ordering among guarded jobs)
+
+
+def effective_priority(job: PublicationJob, now: datetime, policy: "PublishPolicy", *,
+                       ready: bool) -> EffectivePriority:
+    """Telegram queue ageing: the expiry guard.
+
+    Each run sends one Telegram post per language, by priority. Priority is set
+    when the job is planned, so newer Daily Top stories kept outranking an
+    older one until its 48 h window closed (s:dd727fa5922c78, 25-26 Nov; 13 top
+    stories expired that way since 5 Nov). Within `expiry_guard_hours` of its
+    window closing, a Daily Top job (priority 51-60) that is ready to send is
+    scheduled at 99: above every routine story, still below Breaking (100).
+    Guarded jobs go earliest-expiry first.
+
+    Deliberately narrow (chosen by replaying the real run history): Telegram
+    initial posts only; Breaking is never touched; ordinary stories (10) keep
+    newest-first and may still age out (the 10-a-day volume choice, see
+    cyberalertx-telegram.timer); a job that is not ready (edition withheld or
+    unrendered, image missing) gets no boost, so it cannot take a slot it
+    would only give back. Pure: the same job, time and readiness always give
+    the same answer.
+    """
+    base = int(job.priority)
+    if (job.destination != "telegram" or job.publication_type != "initial" or not ready
+            or policy.expiry_guard_hours <= 0 or not PRIORITY_TOP < base < PRIORITY_BREAKING):
+        return EffectivePriority(base)
+    published = _parse_ts(job.article_published_at)
+    if published is None:
+        return EffectivePriority(base)
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
+    expires = published + timedelta(hours=policy.window_hours)
+    left = expires - now
+    if timedelta(0) < left <= timedelta(hours=policy.expiry_guard_hours):
+        return EffectivePriority(PRIORITY_BREAKING - 1,
+                                 f"expiry guard: {left.total_seconds() / 3600:.1f} h before the window closes",
+                                 expires)
+    return EffectivePriority(base)
 
 
 # ---------------------------------------------------------------- inputs
@@ -450,23 +504,34 @@ class RunReport:
     deferred: list[dict[str, str]] = field(default_factory=list)
     previews: list[dict[str, Any]] = field(default_factory=list)
     paused: list[str] = field(default_factory=list)
+    #: Telegram jobs inside the expiry guard this run: base and effective priority, and why.
+    ageing: list[dict[str, Any]] = field(default_factory=list)
     dry_run: bool = False
 
     def summary(self) -> dict[str, Any]:
-        return {k: (len(v) if isinstance(v, list) and k != "paused" else v) for k, v in self.__dict__.items()
-                if k != "previews"}
+        return {k: (len(v) if isinstance(v, list) and k not in ("paused", "ageing") else v)
+                for k, v in self.__dict__.items() if k != "previews"}
 
 
-def _selector(destinations: Mapping[str, Any], policy: PublishPolicy,
-              limit: int | None) -> Callable[[list[PublicationJob]], list[PublicationJob]]:
+def _selector(destinations: Mapping[str, Any], policy: PublishPolicy, limit: int | None, *,
+              now: datetime | None = None,
+              ready: Mapping[str, bool] | None = None) -> Callable[[list[PublicationJob]], list[PublicationJob]]:
     def select(due: list[PublicationJob]) -> list[PublicationJob]:
-        # Highest priority first; within a priority the NEWEST article first,
-        # as the legacy publisher does — with more qualifying stories than
-        # slots, oldest-first would post an ever-staler backlog.
+        # Highest (effective) priority first; within a priority the NEWEST
+        # article first, as the legacy publisher does — with more qualifying
+        # stories than slots, oldest-first would post an ever-staler backlog.
+        # Without the expiry guard the effective priority is the stored one,
+        # and this is exactly the earlier order; the job id makes it total.
         def newest(j: PublicationJob) -> float:
             t = _parse_ts(j.article_published_at or j.scheduled_at)
             return -t.timestamp() if t else 0.0
-        due = sorted(due, key=lambda j: (-j.priority, newest(j), j.created_at))
+
+        def key(j: PublicationJob) -> tuple[Any, ...]:
+            e = (effective_priority(j, now, policy, ready=(ready or {}).get(j.job_id, False))
+                 if now is not None else EffectivePriority(j.priority))
+            return (-e.value, e.expires_at.timestamp() if e.expires_at else 0.0, -j.priority, newest(j),
+                    j.created_at, j.job_id)
+        due = sorted(due, key=key)
         caps: dict[tuple[str, str], int] = {}
         out = []
         for j in due:
@@ -486,6 +551,41 @@ def _selector(destinations: Mapping[str, Any], policy: PublishPolicy,
             out.append(j)
         return out
     return select
+
+
+def _guard_readiness(jobs: Iterable[PublicationJob], now: datetime, policy: PublishPolicy, source: EditionSource,
+                     by_fp: Mapping[str, NewsItem], destinations: Mapping[str, Any],
+                     report: RunReport) -> dict[str, bool]:
+    """{job id: ready} for the due Telegram jobs the expiry guard would boost.
+
+    Ready = what `run` needs to send it: the article is stored and inside the
+    window, its edition is available (rendered, not withheld), and it has its
+    illustration when the channel requires one. Only these few jobs are
+    probed; every other job keeps its stored priority. Recorded in
+    `report.ageing` (base and effective priority, and why)."""
+    tg = destinations.get("telegram")
+    need_image = bool(getattr(getattr(tg, "settings", None), "require_illustration", False))
+    out: dict[str, bool] = {}
+    for j in jobs:
+        if not j.due(now) or not effective_priority(j, now, policy, ready=True).reason:
+            continue
+        item = by_fp.get(j.fingerprint)
+        why = ""
+        if item is None:
+            why = "article no longer stored"
+        elif item.published_at < now - timedelta(hours=policy.window_hours):
+            why = "outside the publication window"
+        else:
+            payload = source.payload(item, j.locale)
+            if payload is None:
+                why = "edition not available"
+            elif need_image and not ((payload.get("media") or {}).get("illustration") or {}).get("asset_id"):
+                why = "waiting for the story's illustration"
+        out[j.job_id] = not why
+        eff = effective_priority(j, now, policy, ready=not why)
+        report.ageing.append({"job_id": j.job_id, "priority": j.priority, "effective_priority": eff.value,
+                              "reason": eff.reason if not why else f"not boosted: {why}"})
+    return out
 
 
 def run(
@@ -510,16 +610,20 @@ def run(
     retry = retry or RetryPolicy.from_env()
     worker = worker or f"{socket.gethostname()}:{os.getpid()}"
     report = RunReport(dry_run=dry_run)
-    select = _selector(destinations, policy, limit)
     by_fp = {i.fingerprint: i for i in source.items()}
     stale_before = now - timedelta(hours=policy.window_hours)
+    ready = _guard_readiness(store.all(), now, policy, source, by_fp, destinations, report)
+    select = _selector(destinations, policy, limit, now=now, ready=ready)
 
     if dry_run:
         for j in select([j for j in store.all() if j.due(now)]):
             item = by_fp.get(j.fingerprint)
             payload = source.payload(item, j.locale) if item else None
+            eff = effective_priority(j, now, policy, ready=ready.get(j.job_id, False))
             entry: dict[str, Any] = {"job_id": j.job_id, "fingerprint": j.fingerprint, "status": j.status,
-                                     "priority": j.priority, "reasons": j.reasons, "scheduled_at": j.scheduled_at}
+                                     "priority": j.priority, "effective_priority": eff.value,
+                                     "priority_reason": eff.reason, "reasons": j.reasons,
+                                     "scheduled_at": j.scheduled_at}
             if item is not None and j.destination != "website" and item.published_at < stale_before:
                 entry["would"] = "expire: article older than the publication window"
             elif payload is None:

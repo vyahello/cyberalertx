@@ -298,10 +298,18 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def _list(args: argparse.Namespace, statuses: tuple[str, ...]) -> int:
+    from ..publish.orchestrator import PublishPolicy, effective_priority
+
+    policy, now = PublishPolicy.from_env(), _now()
     jobs = sorted((j for j in JobStore(Path(args.jobs)).all() if j.status in statuses),
                   key=lambda j: (-j.priority, j.scheduled_at))
     for j in jobs[: args.show]:
         print(_line(j))
+        # The scheduling priority, when the Telegram expiry guard raises it
+        # (applied at send time only if the edition is ready).
+        eff = effective_priority(j, now, policy, ready=True)
+        if eff.reason:
+            print(f"{'':20}effective p{eff.value} ({eff.reason}; applies when the edition is ready)")
     print(f"{len(jobs)} job(s)")
     return 0
 
