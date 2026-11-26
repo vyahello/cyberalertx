@@ -26,6 +26,8 @@ from typing import Callable
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, f
+from ..labels import count as count_noun
+from ..labels import figure, tr
 from . import scene
 from ._camera import V3, Camera, path_of
 
@@ -99,7 +101,7 @@ def _fit(s: str, size: float, max_w: float, font: str = "display") -> float:
 
 def _kicker(doc: Doc, x: float, y: float, s: str, color: str) -> None:
     doc.rect(x, y - 40, 56, 7, color)
-    doc.text(s, x, y, 26, doc.pal.muted, "ui_bold", tracking=3)
+    doc.text(doc.t(s), x, y, 26, doc.pal.muted, "ui_bold", tracking=3)
 
 
 # ---------------------------------------------------------------- solid objects
@@ -177,8 +179,9 @@ def _crypto_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.25, 0.15))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = _tone(doc, tone)
-    money = _fact(brief, "money")
+    money = figure(_fact(brief, "money"), doc.locale)
 
     cam = Camera(eye=(-300.0, 300.0, 820.0), target=(240.0, 40.0, 0.0), focal=1700, cx=880, cy=650)
     s_ = 170.0
@@ -220,7 +223,7 @@ def _crypto_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _kicker(doc, x, 130, "COURT DECISION", col)
     size = _fit(word, 150, 820)
     doc.text(word, x - 4, 150 + T.cap_height(size, "display") + 10, size, col, "display")
-    doc.text("crypto heist charges" if re.search(r"heist", brief.text or "") else "crypto theft charges",
+    doc.text(doc.t("crypto heist charges" if re.search(r"heist", brief.text or "") else "crypto theft charges"),
              x, 150 + T.cap_height(size, "display") + 74, 34, _INK, "ui_bold")
     doc.focus = Box(40, 40, 1520, 855)
     _ = (rng, p)
@@ -230,8 +233,9 @@ def _crypto_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     """Scales of justice: the blocks of the case in one pan; the decision below."""
     _paper(doc, (0.5, 0.1))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = _tone(doc, tone)
-    money = _fact(brief, "money")
+    money = figure(_fact(brief, "money"), doc.locale)
     brass = doc.lin([(0, _BRASS[3], 1), (0.4, _BRASS[1], 1), (0.7, _BRASS[2], 1), (1, _BRASS[0], 1)], 0, 0, 1, 0)
     brass_v = doc.lin([(0, _BRASS[1], 1), (1, _BRASS[0], 1)], 0, 0, 0, 1)
     cx = 800.0
@@ -267,7 +271,7 @@ def _crypto_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         doc.text(money, px, py - bw - 40, 96, _INK, "display", anchor="middle")
     # right pan: the charges, as a blank label
     px, py = pans[1]
-    doc.text("CHARGES", px, py - 30, 40, doc.pal.muted, "ui_bold", anchor="middle", tracking=4)
+    doc.text(doc.t("CHARGES"), px, py - 30, 40, doc.pal.muted, "ui_bold", anchor="middle", tracking=4)
     # decision across the foot of the frame
     size = _fit(word, 150, 1200)
     doc.text(word, cx, 820, size, col, "display", anchor="middle", tracking=4)
@@ -294,6 +298,7 @@ def _leak_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.7, 0.1))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = _tone(doc, tone)
     raw = str(brief.facts.get("videos") or "0").replace(",", "")
     n = int(raw) if raw.isdigit() else 0
@@ -334,7 +339,7 @@ def _leak_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _kicker(doc, tx, 170, "LEAKED", p.danger)
     size = _fit(count, 380, W - tx - 60)
     doc.text(count, tx - 10, 190 + T.cap_height(size, "display"), size, _INK, "display")
-    doc.text("videos", tx, 190 + T.cap_height(size, "display") + 80, 64, _INK, "ui_bold")
+    doc.text(doc.n("videos", count), tx, 190 + T.cap_height(size, "display") + 80, 64, _INK, "ui_bold")
     # the legal step, secondary
     by = 190 + T.cap_height(size, "display") + 140
     w = T.measure(word, 34, "ui_bold", 3) + 40
@@ -350,6 +355,7 @@ def _leak_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, W, H, doc.lin([(0, "#1D2433", 1), (1, "#0F141E", 1)], 0, 0, 0.3, 1))
     doc.rect(0, 0, W, H, doc.rad([(0, "#FFFFFF", 0.10), (1, "#FFFFFF", 0)], 0.3, 0.35, 0.6))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = p.danger if tone == "danger" else _tone(doc, tone)
     count = _fact(brief, "videos")
     # reel
@@ -387,7 +393,8 @@ def _leak_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.text("LEAKED", tx, 150, 26, "#AEB6C4", "ui_bold", tracking=3)
     size = _fit(count, 330, 700)
     doc.text(count, tx - 8, 170 + T.cap_height(size, "display"), size, "#F4F6FA", "display")
-    doc.text("videos", tx + T.measure(count, size, "display") + 30, 170 + T.cap_height(size, "display"), 64,
+    doc.text(doc.n("videos", count), tx + T.measure(count, size, "display") + 30,
+             170 + T.cap_height(size, "display"), 64,
              "#F4F6FA", "ui_bold")
     w = T.measure(word, 34, "ui_bold", 3) + 40
     doc.rect(tx, 820 - 60, w, 60, "none", 6, stroke=col, sw=3)
@@ -410,6 +417,7 @@ def _years_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.2, 0.2))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = _tone(doc, tone)
     years = int(str(brief.facts.get("years") or "0"))
     x0, base, hgt = 90.0, 790.0, 300.0
@@ -433,7 +441,9 @@ def _years_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.path("".join(marks), stroke=_INK, sw=sw)
     doc.path("".join(cross), stroke=p.danger, sw=sw)
     _kicker(doc, x0, 130, "PRISON SENTENCE" if _handed_down(brief) else "FACES UP TO", p.danger)
-    doc.text(f"{years} years", x0 - 6, 150 + 112, 160, _INK, "display")
+    doc.text(f"{years} years" if doc.locale == "en" else
+             f"{years} {doc.n('years' if _handed_down(brief) else 'years after up to', str(years))}",
+             x0 - 6, 150 + 112, 160, _INK, "display")
     w = T.measure(word, 64, "ui_bold", 4) + 56
     doc.rect(W - x0 - w, 150, w, 100, "none", 8, stroke=col, sw=5)
     doc.text(word, W - x0 - w + 28, 150 + 50 + T.cap_height(64, "ui_bold") / 2, 64, col, "ui_bold", tracking=4)
@@ -446,6 +456,7 @@ def _years_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.5, 0.2))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = _tone(doc, tone)
     years = str(brief.facts.get("years") or "")
     m = re.search(r"extradited from ([a-z]+) to (?:the )?(us|u\.s\.|united states)", brief.text or "")
@@ -474,11 +485,14 @@ def _years_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         doc.circle(x, y, 26, _PAPER0, stroke=_INK, sw=6)
         doc.circle(x, y, 10, _INK)
         if lab:
-            doc.text(lab, x, y + 90, 56, _INK, "display", anchor="middle", tracking=4)
+            doc.text(doc.t(lab) if lab == "US" else lab, x, y + 90, 56, _INK, "display", anchor="middle", tracking=4)
     size = _fit(word, 120, 900)
     doc.text(word, 800, 200, size, col, "display", anchor="middle")
     if years:
         what = f"sentenced to {years} years" if _handed_down(brief) else f"faces up to {years} years"
+        if doc.locale != "en":
+            what = (f"{doc.t('sentenced to' if _handed_down(brief) else 'faces up to')} {years} "
+                    f"{doc.n('years after up to', years)}")
         doc.text(what, 800, 290, 58, _INK, "ui_bold", anchor="middle")
     doc.focus = Box(140, 70, 1320, 742)
     _ = rng
@@ -489,12 +503,13 @@ def _years_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
 def _gavel_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _paper(doc, (0.6, 0.2))
     word, tone = _verdict(brief.text or "")
+    word = doc.t(word)
     col = _tone(doc, tone)
     _gavel(doc, 960, 560, 1.6, -18)
     _kicker(doc, 90, 170, "IN COURT", col)
     size = _fit(word, 140, 760)
     doc.text(word, 86, 190 + T.cap_height(size, "display"), size, col, "display")
-    money = _fact(brief, "money")
+    money = figure(_fact(brief, "money"), doc.locale)
     if money:
         doc.text(money, 90, 190 + T.cap_height(size, "display") + 150, 120, _INK, "display")
     doc.focus = Box(50, 60, 1500, 844)
@@ -524,20 +539,23 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
                 "outcome as a secondary note.",
                 f"Ілюстрація: стіна порожніх відеокадрів, {n + ' ' if n else ''}злитих відео, з рішенням суду як "
                 "другорядною позначкою.")
+    loc = brief.locale
     if k == "crypto":
         m = str(brief.facts.get("money", ""))
+        m_ua = figure(m, loc)
         return (f"Illustration: a chain of blocks carrying the reported {m} with a gavel resting on it, and the "
                 "court's decision.",
-                f"Ілюстрація: ланцюг блоків із заявленою сумою {m}, на якому лежить суддівський молоток, і рішення "
+                f"Ілюстрація: ланцюг блоків із заявленою сумою {m_ua}, на якому лежить суддівський молоток, і рішення "
                 "суду.")
     if k == "years":
         y = str(brief.facts.get("years", ""))
         if _handed_down(brief):
             return (f"Illustration: {y} tally strokes for the {y}-year prison sentence handed down, marked "
                     f"'{_verdict(brief.text or '')[0]}'.",
-                    f"Ілюстрація: {y} рисок-позначок — призначене покарання {y} років ув'язнення, позначка "
-                    f"«{_verdict(brief.text or '')[0]}».")
+                    f"Ілюстрація: {y} рисок-позначок — призначене покарання: {y} {count_noun('years', y, 'ua')} "
+                    f"ув'язнення, позначка «{tr(_verdict(brief.text or '')[0], loc)}».")
         return (f"Illustration: {y} tally strokes for the maximum sentence of {y} years the defendant faces.",
-                f"Ілюстрація: {y} рисок-позначок — максимальний строк {y} років, який загрожує обвинуваченому.")
+                f"Ілюстрація: {y} рисок-позначок — обвинуваченому загрожує до {y} "
+                f"{count_noun('years after up to', y, 'ua')} ув'язнення.")
     return ("Illustration: a judge's gavel with the stage the court case has reached.",
             "Ілюстрація: суддівський молоток і стадія, якої досягла судова справа.")

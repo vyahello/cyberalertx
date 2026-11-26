@@ -77,7 +77,15 @@ def _en(fig: tuple[str, str, str]) -> str:
 
 def _ua(fig: tuple[str, str, str]) -> str:
     hedge, n, unit = fig
-    return " ".join(x for x in (_HEDGE_UA.get(hedge, ""), n, _UNIT_UA[unit]) if x)
+    return " ".join(x for x in (_HEDGE_UA.get(hedge, ""), n.replace(".", ","), _UNIT_UA[unit]) if x)
+
+
+def _head(doc: Doc, fig: Figure) -> str:
+    """The figure as drawn: "NEARLY 2 BILLION"; Ukrainian "МАЙЖЕ 2 МЛРД"."""
+    hedge, n, unit = fig
+    if doc.locale == "en":
+        return " ".join(x for x in (hedge, n, unit) if x)
+    return " ".join(x for x in (doc.t(hedge) if hedge else "", n.replace(".", ","), doc.t(unit)) if x)
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
@@ -149,27 +157,25 @@ def credential_exposure(doc: Doc, brief: EditorialBrief, rng: random.Random) -> 
     for k in range(9):
         _row(doc, 600 + k * 6, 190 + k * 64, 520, 1 - k * 0.08)
     if fx.creds:
-        hedge, n, unit = fx.creds
-        head = " ".join(x for x in (hedge, n, unit) if x)
+        head = _head(doc, fx.creds)
         size = fit_size(head, 58, 600, "display")
         doc.text(head, 600, 70 + T.cap_height(size, "display"), size, p.ink, "display")
-        doc.text("LOGINS AND PASSWORDS", 604, 70 + T.cap_height(size, "display") + 44, 24, p.muted, "ui_bold",
+        doc.text(doc.t("LOGINS AND PASSWORDS"), 604, 70 + T.cap_height(size, "display") + 44, 24, p.muted, "ui_bold",
                  tracking=3)
     if fx.docs:
-        hedge, n, unit = fx.docs
         dx, dy = 1230.0, 330.0
         if fx.among:
             doc.path(f"M{dx - 30:.1f} {dy - 70:.1f}h-34v330h34", stroke=p.accent, sw=5)
-            doc.text("AMONG THEM", dx, dy - 96, 22, p.accent, "ui_bold", tracking=3)
+            doc.text(doc.t("AMONG THEM"), dx, dy - 96, 22, p.accent, "ui_bold", tracking=3)
         _documents(doc, dx, dy)
-        head = " ".join(x for x in (hedge, n, unit) if x)
+        head = _head(doc, fx.docs)
         size = fit_size(head, 34, 320, "display")
         base = dy + 300 + T.cap_height(size, "display")
         doc.text(head, dx, base, size, p.ink, "display")
-        doc.text("DOCUMENTS", dx, base + 36, 22, p.muted, "ui_bold", tracking=3)
+        doc.text(doc.t("DOCUMENTS"), dx, base + 36, 22, p.muted, "ui_bold", tracking=3)
     x = 140.0
     for c in fx.conditions:
-        b = pill(doc, x, 800.0, c, fg="#0B0E12", bg=p.warn, size=22, font="ui_bold", pad=14)
+        b = pill(doc, x, 800.0, doc.t(c), fg="#0B0E12", bg=p.warn, size=22, font="ui_bold", pad=14)
         x = b.r + 18
     doc.focus = Box(100, 50, 1460, 821)
     _ = rng

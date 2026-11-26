@@ -30,6 +30,14 @@ _TILES: tuple[tuple[str, str, str], ...] = (
     ("password", r"default password|blank password|admin:admin", "Password"),
 )
 _FALLBACK = ("server", "browser", "os", "password")
+#: Tile labels that are the renderer's own words (a product name the text gives stays as it is).
+_GENERIC = frozenset({"Server", "Browser", "Fridge", "Robots", "Websites", "Update", "Password"})
+
+
+def _words(doc: Doc, label: str, flag: str) -> tuple[str, str]:
+    """A tile's label and flag in the image's language."""
+    shown = doc.t(label) if label in _GENERIC else label
+    return shown, (doc.t("EXPLOITED FLAG" if flag == "EXPLOITED" and doc.locale != "en" else flag) if flag else "")
 
 
 def _pick(brief: EditorialBrief) -> list[tuple[str, str, str]]:
@@ -145,6 +153,7 @@ def weekly_recap(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     spots = ((40.0, 230.0), (1010.0, 230.0), (40.0, 660.0), (1010.0, 660.0))
     for (kind, label, flag), (qx, cy) in zip(tiles, spots):
         mark = p.danger if flag else p.warn
+        label, flag = _words(doc, label, flag)
         _pict(doc, kind, qx + 140, cy, p.ink, mark)
         size = 56.0
         while size > 26 and T.measure(T.supported(label, "display"), size, "display") > 255:
@@ -152,7 +161,7 @@ def weekly_recap(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         lx = qx + 290
         doc.text(label, lx, cy + 4, size, p.ink, "display")
         if flag:
-            fw = T.measure(flag, 26, "ui_bold", 2) + 40
+            fw = T.measure(T.supported(flag, "ui_bold"), 26, "ui_bold", 2) + 40
             doc.rect(lx + 2, cy + 30, fw, 48, p.danger, 6)
             doc.text(flag, lx + 22, cy + 63, 26, "#FFFFFF", "ui_bold", tracking=2)
     doc.focus = Box(20, 20, 1560, 878)

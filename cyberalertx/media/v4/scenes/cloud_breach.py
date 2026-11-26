@@ -90,7 +90,7 @@ def cloud_breach(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         _cloud(doc, 1360, 720, 330, p.line, p.danger, opacity=0.6)
     _cloud(doc, 1060, 470, 640, p.accent, p.danger)
     if "AWS" in brief.entities:
-        doc.text("AWS", 1060 + 130, 470 + 24, 76, p.accent, "display", anchor="middle")
+        doc.text(doc.t("AWS"), 1060 + 130, 470 + 24, 76, p.accent, "display", anchor="middle")
     if taken:
         for k, (x, y, rot) in enumerate(((1400, 520, 10), (1500, 470, -6), (1570, 400, 14))):
             with doc.g(f"rotate({rot} {x} {y})", opacity=1 - k * 0.2):

@@ -61,6 +61,47 @@ FIXTURES = [
     ("phish", "Phishing campaign steals Microsoft 365 passwords with fake invoices",
      "Attackers send fake invoice emails leading to a Microsoft 365 sign-in page that steals passwords.", "phishing",
      "credential_phish"),
+    # the nine scenes localized in the final pass (26 Nov 2026)
+    ("mfa", "Microsoft to require MFA for all Azure admin accounts",
+     "Microsoft will enforce multi-factor authentication (MFA) for Azure admin sign-ins; passwords alone will no "
+     "longer work.", "other", "mfa_policy"),
+    ("mfa_default", "Zyxel NAS ships with default password admin:admin and no MFA",
+     "Zyxel NAS devices ship with the default password admin:admin and no multi-factor authentication (MFA).",
+     "vulnerability", "mfa_policy"),
+    ("police_case", "Ukraine, FBI arrest ransomware gang members tied to $40M in ransoms",
+     "Ukrainian authorities and the FBI arrested members of a ransomware gang that collected over $40.5 million in "
+     "ransoms.", "other", "police_takedown"),
+    ("police_call", "National Police and FBI expose hacker group posing as IT support in phone calls",
+     "The National Police and the FBI exposed hackers who made calls posing as IT support, using an AI calling "
+     "platform. Victims lost over $40.5 million.", "other", "police_takedown"),
+    ("police_seize", "Police seize 6.4M stolen logins from LummaStealer servers",
+     "Europol and police seized servers of the LummaStealer malware and 6.4 million stolen logins.", "malware",
+     "police_takedown"),
+    ("ai_tool", "FBI warns attackers use ARTEX AI pentest tool to break into corporate networks",
+     "The FBI warned that attackers use ARTEX, an AI-powered penetration testing framework, to break into corporate "
+     "networks.", "other", "ai_offensive_tool"),
+    ("cloud", "Cloud keys leaked in Docker Hub images are stolen within seconds",
+     "Researchers found AWS cloud access keys leaked in Docker Hub images are stolen within seconds of exposure.",
+     "breach", "cloud_breach"),
+    ("court_years", "British hacker sentenced to 6 years in prison",
+     "A British member of Scattered Spider was sentenced to 6 years in prison for SIM-swapping attacks.", "other",
+     "court_case"),
+    ("court_upto", "Hacker extradited to US faces up to 21 years in prison",
+     "The hacker was extradited and faces up to 21 years in prison if convicted.", "other", "court_case"),
+    ("court_gavel", "CTO of RansomwareHelp indicted for wire fraud",
+     "The CTO of RansomwareHelp was indicted and charged with wire fraud in federal court.", "other", "court_case"),
+    ("creds", "Nearly 2 billion logins and passwords exposed without a password",
+     "Nearly 2 billion logins and passwords sat in open access, without a password and without encryption; among them "
+     "about 400 thousand documents.", "breach", "credential_exposure"),
+    ("eos", "SonicWall Warns Gen 6 Firewalls Won't Get Security Patches",
+     "SonicWall Gen 6 firewalls will no longer receive security patches. Customers should retire and replace them.",
+     "vulnerability", "end_of_support"),
+    ("recap", "ThreatsDay: Chrome 0-day exploited, hacked sites, default password flaws + 12 More Stories",
+     "This week: a Chrome zero-day exploited in the wild, hacked WordPress sites, robots with default passwords.",
+     "other", "weekly_recap"),
+    ("hpc", "Japan takes Fugaku supercomputer offline after cyberattack",
+     "RIKEN took the Fugaku supercomputer offline after a cyberattack on the machine hall systems.", "other",
+     "hpc_hall"),
 ]
 
 
@@ -109,6 +150,11 @@ EN_SVG = {
     "adv_patch": "fbe7ffce0bf7190c", "cover_report": "2abeeea1ccdac288", "breach": "f254db5d60ae6214",
     "breach_supplier": "c3ad38b1436edcc6", "malware": "009d7c35e02b7b6b", "vishing": "7b7d726c75f4fe91",
     "phish": "f7b89b51c948cbce",
+    "mfa": "fc6695da0f2469f8", "mfa_default": "332fb0d029849c16", "police_case": "8af3cb4d9ebe874a",
+    "police_call": "87164f932304e0a3", "police_seize": "7a6f797b2b780ade", "ai_tool": "eaf2ca8e66289743",
+    "cloud": "a20c618e7ca14c96", "court_years": "d916bc1513aceb3b", "court_upto": "f8343edcbbf4ae33",
+    "court_gavel": "a5718c864947f084", "creds": "2047e4cbc1e94227", "eos": "b1051d5a3787c68c",
+    "recap": "bd44fe3162101f11", "hpc": "bd0be244b4d8ad40",
 }
 
 
@@ -138,7 +184,15 @@ def test_names_ids_and_numbers_are_never_translated(name: str) -> None:
     names = [lab for lab in en if any(e and e in lab for e in b.entities) and lab not in L.UA] + [
         lab for lab in en if re.fullmatch(r"[A-Z][\w.+-]*(?: [A-Z0-9][\w.+-]*)*", lab) and lab not in L.UA
         and not lab.isupper()]
+    def bodies(lab: str) -> bool:
+        # "National Police + FBI": acting bodies; a Ukrainian body is drawn by its own Ukrainian name
+        # ("Нацполіція"), a country's authorities as "Влада України"; agencies (FBI, Europol) stay as given
+        return " + " in lab and all(x in L.UA or x in L.KEEP or re.fullmatch(
+            r"\w+ (?:authorities|police|law enforcement|prosecutors)", x) for x in lab.split(" + "))
     for lab in names:
+        if bodies(lab):
+            assert all(k in " + ".join(ua) for k in re.findall(r"FBI|Europol|Interpol|US DOJ", lab))
+            continue
         assert lab in ua, f"{lab!r} (a name) changed in the UA image"
     def cves(xs: list[str]) -> list[str]:
         return sorted(c for x in xs for c in re.findall(r"CVE-\d{4}-\d{4,7}", x))
@@ -158,20 +212,31 @@ def test_no_english_renderer_word_on_a_ukrainian_image(name: str) -> None:
 
 @pytest.mark.parametrize("name", IDS)
 def test_ukrainian_text_stays_inside_the_frame(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every text run of the UA image (badges, headings, captions) fits the 1600x900 frame."""
-    runs: list[tuple[str, float, float]] = []
+    """Every text run of the UA image (badges, headings, captions) fits the 1600x900 frame,
+    unless the same run of the English image leaves it too (barrier tape runs off the edges)."""
     real = T.text_path
 
-    def spy(s: str, x: float, y: float, size: float, **kw: Any) -> tuple[str, float]:
-        svg, w = real(s, x, y, size, **kw)
-        anchor = kw.get("anchor", "start")
-        x0 = x - w if anchor == "end" else x - w / 2 if anchor == "middle" else x
-        runs.append((s, x0, x0 + w))
-        return svg, w
-    monkeypatch.setattr(T, "text_path", spy)
-    render_doc(build(name).for_locale("ua"))
-    for s, x0, x1 in runs:
-        assert x0 >= -1 and x1 <= 1601, f"{s!r} spans {x0:.0f}..{x1:.0f}"
+    def runs_of(b: B.EditorialBrief) -> list[tuple[str, float, float]]:
+        runs: list[tuple[str, float, float]] = []
+
+        def spy(s: str, x: float, y: float, size: float, **kw: Any) -> tuple[str, float]:
+            svg, w = real(s, x, y, size, **kw)
+            anchor = kw.get("anchor", "start")
+            x0 = x - w if anchor == "end" else x - w / 2 if anchor == "middle" else x
+            runs.append((s, x0, x0 + w))
+            return svg, w
+        monkeypatch.setattr(T, "text_path", spy)
+        render_doc(b)
+        monkeypatch.setattr(T, "text_path", real)
+        return runs
+    b = build(name)
+    en, ua = runs_of(b), runs_of(b.for_locale("ua"))
+    assert len(en) == len(ua)
+    for (_, e0, e1), (s, x0, x1) in zip(en, ua):
+        if e0 >= -1 and e1 <= 1601:
+            assert x0 >= -1 and x1 <= 1601, f"{s!r} spans {x0:.0f}..{x1:.0f}"
+        else:
+            assert x0 >= e0 - 1 and x1 <= max(e1, 1601) + 1, f"{s!r} spans {x0:.0f}..{x1:.0f}, more than English"
 
 
 @pytest.mark.parametrize("name", IDS)
@@ -240,6 +305,131 @@ def test_translated_text_never_overlaps_other_text(name: str, monkeypatch: pytes
     en, ua = runs_of(b), runs_of(b.for_locale("ua"))
     assert en and len(ua) == len(en)                                    # same composition, same text runs
     assert overlaps(ua) <= overlaps(en)
+
+
+# ---------------------------------------------------------------- final pass (26 Nov 2026): terms, context, numbers
+
+def test_the_approved_refinements() -> None:
+    assert L.tr("SECURITY ADVISORY", "ua") == "ПОПЕРЕДЖЕННЯ ПРО БЕЗПЕКУ"
+    assert L.tr("COMPROMISE CONFIRMED", "ua") == "КОМПРОМЕТАЦІЮ ПІДТВЕРДЖЕНО"
+    assert L.tr("UNDER INVESTIGATION", "ua") == "ТРИВАЄ РОЗСЛІДУВАННЯ"
+    assert L.tr("PATCHING URGED", "ua") == "РЕКОМЕНДУЮТЬ ВСТАНОВИТИ ОНОВЛЕННЯ"
+    assert L.count("credit unions", "40", "ua") == "кредитних спілок"
+    # the earlier approvals stay
+    assert (L.tr("ADVISORY", "ua"), L.tr("VOICE PHISHING", "ua"), L.tr("SINGLE SIGN-ON", "ua"), L.tr("SSO", "ua")) == (
+        "ПОПЕРЕДЖЕННЯ", "ГОЛОСОВИЙ ФІШИНГ", "СИСТЕМА ЄДИНОГО ВХОДУ", "SSO")
+
+
+def test_retired_wording_is_gone() -> None:
+    values = " | ".join(L.UA.values())
+    for old in ("БЮЛЕТЕНЬ", "НІБИТО", "ТЕРМІНОВО ОНОВІТЬ", "Є ДОКАЗ КОНЦЕПЦІЇ", "підробний", "НЕ ПІДТВЕРДЖЕНО",
+                "ЗЛАМ ПІДТВЕРДЖЕНО", "ЄДИНИЙ ВХІД", "ТЕЛЕФОННИЙ ФІШИНГ"):
+        assert old not in values, old
+    assert L.UA["ZERO-DAY"] == "ВРАЗЛИВІСТЬ НУЛЬОВОГО ДНЯ"          # never the bare genitive "НУЛЬОВОГО ДНЯ"
+    assert "ГОЛОСОВИЙ ФІШИНГ" not in L.UA.get("SSO", "SSO")
+
+
+@pytest.mark.parametrize("value,form", [
+    ("1", 0), ("21", 0), ("101", 0), ("2", 1), ("3", 1), ("4", 1), ("22", 1), ("34", 1), ("0", 2), ("5", 2),
+    ("11", 2), ("12", 2), ("14", 2), ("20", 2), ("25", 2), ("111", 2), ("112", 2), ("40,000", 2), ("4,000+", 2),
+    ("~150,000", 2), ("1,001", 0), ("2,5", 3), ("37.6", 3), ("37,6 млн", 2), ("6.4M", 2), ("2 млрд", 2),
+    ("178+", 2), ("~23", 1), ("$40,5 млн", 2),
+])
+def test_ukrainian_plural_rules(value: str, form: int) -> None:
+    assert L.plural(value) == form
+
+
+def test_count_nouns_agree_with_their_number() -> None:
+    assert [L.count("flaws", n, "ua") for n in ("1", "3", "5", "21", "23", "11")] == [
+        "вразливість", "вразливості", "вразливостей", "вразливість", "вразливості", "вразливостей"]
+    assert [L.count("years", n, "ua") for n in ("1", "2", "6")] == ["рік", "роки", "років"]
+    assert [L.count("years after up to", n, "ua") for n in ("1", "2", "21", "27")] == ["року", "років", "року", "років"]
+    assert L.count("people", "2", "ua") == "людини" and L.count("records", "2 млн", "ua") == "записів"
+    assert L.count("flaws", "3", "en") == "flaws"                      # English never changes
+
+
+def test_notified_and_affected_keep_who_they_are() -> None:
+    for who, word in (("customers", "клієнт"), ("employees", "працівник"), ("drivers", "вод"),
+                      ("subscribers", "підписник")):
+        for n in ("1", "3", "40,000"):
+            assert word in L.count(f"{who} notified", n, "ua") and word in L.count(f"{who} affected", n, "ua")
+    assert L.count("customers notified", "1", "ua") == "повідомлений клієнт"
+    assert L.count("customers notified", "3", "ua") == "повідомлені клієнти"
+    assert L.count("drivers notified", "~150,000", "ua") == "повідомлених водіїв"
+    assert L.count("employees affected", "22", "ua") == "постраждалі працівники"
+
+
+@pytest.mark.parametrize("version,word", [("1.31.9", "ВИПРАВЛЕНО В"), ("15.2", "ВИПРАВЛЕНО В"),
+                                          ("v2.4.71", "ВИПРАВЛЕНО У"), ("8.1", "ВИПРАВЛЕНО У"),
+                                          ("2026.1", "ВИПРАВЛЕНО В")])
+def test_fixed_in_follows_the_word_after_it(version: str, word: str) -> None:
+    assert L.fixed_in(version, "ua") == word and L.fixed_in(version, "en") == "FIXED IN"
+
+
+def _adv(title: str, body: str) -> B.EditorialBrief:
+    b = B.build(story(title, body, key="s:poc", category="vulnerability"))
+    assert b.scene == "vuln_advisory"
+    return b
+
+
+def test_a_proof_of_concept_reads_by_what_the_sources_say() -> None:
+    demo = _adv("Researchers demonstrate sandbox escape flaw in Acme Browser",
+                "Researchers demonstrated a sandbox escape in Acme Browser (CVE-2026-40001) at a conference.")
+    code = _adv("Ruby warns 5 flaws have proof-of-concept exploits",
+                "For five of them, proof-of-concept exploits have shown that crafted input can run code "
+                "(CVE-2026-40002).")
+    for b, ua_word in ((demo, "ДЕМОНСТРАЦІЯ КОНЦЕПЦІЇ"), (code, "Є PoC-ЕКСПЛОЙТ")):
+        assert "PROOF OF CONCEPT" in labels(b)                         # the English badge is one word for both
+        ua = labels(b.for_locale("ua"))
+        assert ua_word in ua and not any("ДОКАЗ" in x for x in ua)
+        assert ua_word in B.alt_text(b.for_locale("ua"))["ua"]
+
+
+def test_a_claimed_breach_is_stamped_as_a_claim() -> None:
+    for title, body, word in (
+            ("Acme Bank investigating alleged data breach claimed by hackers",
+             "Hackers claimed a data breach at Acme Bank, saying they stole customer data. Acme Bank is investigating "
+             "the alleged breach.", "ЗАЯВА ПРО ЗЛАМ"),
+            ("Acme Bank investigating alleged data breach and leak claimed by hackers",
+             "Hackers claimed a data breach at Acme Bank and say they leaked customer data. Acme Bank is investigating "
+             "the alleged breach.", "ЗАЯВА ПРО ВИТІК")):
+        b = B.build(story(title, body, key="s:claim", category="breach"))
+        assert b.scene == "breach_notice"
+        en, ua = labels(b), labels(b.for_locale("ua"))
+        assert "ALLEGED" in en and word in ua
+        assert not any(x in ("НІБИТО", "НЕ ПІДТВЕРДЖЕНО") for x in ua)
+        assert f"«{word}»" in B.alt_text(b.for_locale("ua"))["ua"]
+
+
+def test_the_nine_remaining_scenes_are_localized() -> None:
+    assert {"mfa_policy", "police_takedown", "ai_offensive_tool", "cloud_breach", "court_case", "credential_exposure",
+            "end_of_support", "weekly_recap", "hpc_hall"} <= L.LOCALIZED_SCENES
+
+
+@pytest.mark.parametrize("name,ua", [
+    ("police_case", ["УГРУПОВАННЯ ВИМАГАЧІВ", "ЗАТРИМАНО", "Влада України + FBI", "ПОНАД $40,5 млн", "викупу"]),
+    ("police_seize", ["ВИЛУЧЕНО", "LummaStealer", "6,4 млн", "викрадених логінів"]),
+    ("court_years", ["ТЕРМІН УВ'ЯЗНЕННЯ", "6 років", "ЗАСУДЖЕНО"]),
+    ("court_upto", ["ЗАГРОЖУЄ ДО", "21 року", "ЕКСТРАДОВАНО"]),
+    ("court_gavel", ["У СУДІ", "ОБВИНУВАЧЕНО"]),
+    ("eos", ["ПІДТРИМКУ ПРИПИНЕНО", "SonicWall", "брандмауери Gen 6", "без оновлень безпеки", "списати й замінити"]),
+    ("creds", ["МАЙЖЕ 2 МЛРД", "ЛОГІНІВ І ПАРОЛІВ", "СЕРЕД НИХ", "БЛИЗЬКО 400 ТИС.", "ДОКУМЕНТІВ", "ВІДКРИТИЙ ДОСТУП",
+               "БЕЗ ПАРОЛЯ", "БЕЗ ШИФРУВАННЯ"]),
+    ("ai_tool", ["ПЕНТЕСТ", "ARTEX", "ПОПЕРЕДЖЕННЯ FBI", "ШІ-інструмент для пентестів", "використовують для зламу",
+                 "корпоративних мереж"]),
+    ("recap", ["Chrome", "0-DAY", "Сайти", "ЗЛАМАНО", "Пароль", "ЗА ЗАМОВЧУВАННЯМ", "Роботи", "ЗА ЗАМОВЧУВАННЯМ"]),
+    ("hpc", ["ВИМКНЕНО", "після порушення безпеки"]),
+    ("mfa", ["Microsoft", "пароль + MFA"]),
+    ("mfa_default", ["admin:admin", "Zyxel", "без другого фактора"]),
+])
+def test_a_newly_localized_scene_reads_ukrainian(name: str, ua: list[str]) -> None:
+    got = labels(build(name).for_locale("ua"))
+    assert [x for i, x in enumerate(got) if i == 0 or x != got[i - 1]] == ua      # the tape repeats its word
+
+
+def test_a_scene_without_renderer_words_draws_one_file_for_both_editions() -> None:
+    b = build("cloud")
+    assert render_v4(b) == render_v4(b.for_locale("ua"))               # content-addressed: one shared file
 
 
 # ---------------------------------------------------------------- the dictionary
@@ -361,12 +551,13 @@ def test_localize_variant_creates_the_twin_and_shares_text_free_files(tmp_path: 
     assert len(list(store.files.glob("*.svg"))) == 3                      # 2 EN files + 1 UA (phish shares)
 
 
-def test_a_scene_without_ukrainian_words_gets_no_twin(tmp_path: Path) -> None:
+def test_a_scene_without_ukrainian_words_gets_no_twin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     st = story("Police arrest ransomware gang members in Kyiv", "Police arrested five suspects.", key="s:pol",
                category="ransomware")
     plan = plan_for(st, V4)
-    if L.is_localized(plan.brief.scene):
-        pytest.skip(f"{plan.brief.scene} is localized")
+    # every live scene is localized now; the path stays covered for a scene added later
+    monkeypatch.setattr(L, "LOCALIZED_SCENES", L.LOCALIZED_SCENES - {plan.brief.scene})
+    assert not L.is_localized(plan.brief.scene)
     en = MediaAsset(asset_id="illus:s:pol", story_key="s:pol", asset_type="editorial_illustration",
                     status="validated", generation_model=V4)
     assert engine.localize_variant(MediaStore(tmp_path), st, plan, en) == "not localized"

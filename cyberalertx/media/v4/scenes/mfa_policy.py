@@ -106,10 +106,10 @@ def mfa_policy(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     if default_pw:
         # the second factor is missing: an empty hook on the ring, a danger tag on the key
         doc.path(f"M{f(rx + 40)} {f(ry + rr - 12)}c18 30 46 40 54 80", stroke="#7E8790", sw=8, dash="4 14")
-        cred = "admin:admin" if "admin:admin" in t else "blank password" if "blank password" in t else "default"
+        cred = doc.t("admin:admin" if "admin:admin" in t else "blank password" if "blank password" in t else "default")
         tx, ty = 1150.0, 470.0
         doc.path(f"M{f(rx + 4)} {f(ry + rr)}L{f(tx)} {f(ty)}", stroke="#5B5348", sw=3)
-        tw = T.measure(cred, 40, "mono_bold") + 70
+        tw = T.measure(T.supported(cred, "mono_bold"), 40, "mono_bold") + 70
         with doc.g(f"rotate(-6 {f(tx)} {f(ty)})"):
             doc.rect(tx + 6, ty - 34 + 10, tw, 76, "#000", 10, opacity=0.18, extra=f' filter="{doc.blur(6)}"')
             doc.rect(tx, ty - 34, tw, 76, p.danger, 10)
@@ -136,7 +136,7 @@ def mfa_policy(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         size = fit_size(name, 150, 560, "display")
         doc.text(name, lx, 480, size, p.ink, "display")
     if factor:
-        doc.text(f"password + {factor}" if not default_pw else "no second factor", lx + 4,
+        doc.text(f"{doc.t('password')} + {factor}" if not default_pw else doc.t("no second factor"), lx + 4,
                  480 + (84 if name else 0), 44, p.danger if default_pw else p.accent, "ui_bold")
     vignette(doc, 0.3)
     doc.focus = Box(80, 50, 1420, 799)

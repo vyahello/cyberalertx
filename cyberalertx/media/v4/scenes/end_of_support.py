@@ -15,6 +15,7 @@ import re
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, pill
+from ..labels import tr
 from . import scene
 from ._editorial import fit_size, grid, primary_product, stamp
 from ._objects import appliance, server
@@ -44,19 +45,29 @@ def _labels(brief: EditorialBrief) -> tuple[str, str, str, list[str]]:
     return name, model, device, stated
 
 
+def _sub(model: str, device: str, locale: str) -> str:
+    """The line under the name: model and device type ("Gen 6 firewalls"); in
+    Ukrainian the device type leads ("брандмауери Gen 6")."""
+    if locale == "en":
+        return " ".join(x for x in (model, device) if x)
+    return " ".join(x for x in (tr(device, locale) if device else "", model) if x)
+
+
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     name, model, device, stated = _labels(brief)
-    sub = " ".join(x for x in (model, device) if x)
+    sub = _sub(model, device, "en")
     en = "Illustration: a retired device" + (f" labelled '{name}'" if name else "")
-    ua = "Ілюстрація: виведений з обігу пристрій" + (f" з позначкою «{name}»" if name else "")
+    loc = brief.locale
+    ua = "Ілюстрація: виведений з експлуатації пристрій" + (f" з позначкою «{name}»" if name else "")
+    sub_ua = _sub(model, device, loc) if loc != "en" else sub
     if sub:
         en += f" ('{sub}')"
-        ua += f" («{sub}»)"
+        ua += f" («{sub_ua}»)"
     en += ", stamped 'END OF SUPPORT'"
-    ua += ", зі штампом «END OF SUPPORT»"
+    ua += f", зі штампом «{tr('END OF SUPPORT', loc)}»"
     if stated:
         en += ", tagged " + " and ".join(f"'{x}'" for x in stated)
-        ua += ", з позначками " + " і ".join(f"«{x}»" for x in stated)
+        ua += ", з позначками " + " і ".join(f"«{tr(x, loc)}»" for x in stated)
     return en + ".", ua + "."
 
 
@@ -73,22 +84,29 @@ def end_of_support(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
             server(doc, 1020, 600, 740, "#6B7280", rng)
         else:
             appliance(doc, 1030, 640, 880, "#6B7280", rng)
-    stamp(doc, 990, 470, "END OF SUPPORT", p.warn, 66, -7)
+    word = doc.t("END OF SUPPORT")
+    ssz = 66.0
+    if doc.locale != "en":
+        # a longer translated stamp keeps the English stamp's width
+        en_w = T.measure("END OF SUPPORT", ssz, "ui_bold", tracking=ssz * 0.12)
+        ssz *= min(1.0, en_w / T.measure(T.supported(word, "ui_bold"), ssz, "ui_bold", tracking=ssz * 0.12))
+    stamp(doc, 990, 470, word, p.warn, ssz, -7)
     keep.append(Box(610, 380, 760, 170))
     # the product's name and model, as the headline gives them
-    title = name or "End of support"
+    title = name or doc.t("End of support")
     size = fit_size(title, 132, 920)
     base = 110 + T.cap_height(size, "display")
     doc.text(title, 90, base, size, p.ink, "display", tracking=-size * 0.015)
-    keep.append(Box(90, base - T.cap_height(size, "display"), T.measure(title, size, "display"), size))
+    keep.append(Box(90, base - T.cap_height(size, "display"), T.measure(T.supported(title, "display"), size, "display"),
+                    size))
     y = base + 66
-    sub = " ".join(x for x in (model, device) if x)
+    sub = _sub(model, device, doc.locale)
     if sub:
         doc.text(sub, 94, y, 52, p.muted, "ui")
-        keep.append(Box(94, y - 44, T.measure(sub, 52, "ui"), 56))
+        keep.append(Box(94, y - 44, T.measure(T.supported(sub, "ui"), 52, "ui"), 56))
         y += 80
     for label in stated:
-        b = pill(doc, 94, y, label, fg="#0B0E12", bg=p.warn, size=40, font="ui_bold", pad=16)
+        b = pill(doc, 94, y, doc.t(label), fg="#0B0E12", bg=p.warn, size=40, font="ui_bold", pad=16)
         keep.append(b)
         y = b.b + 22
     x0 = min(b.x for b in keep) - 40

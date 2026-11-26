@@ -301,12 +301,13 @@ def _cover(brief: EditorialBrief) -> tuple[_Look, str, list[str], str, tuple[str
     if brief.locale != "en":
         # The UA cover: the same composition and facts; the renderer's own words in Ukrainian.
         from dataclasses import replace
-        from ..labels import figure, tr
+        from ..labels import count, figure, tr
         loc = brief.locale
         look = replace(look, word=tr(look.word, loc))
         lead = tr(lead, loc) if lead_is_label else lead
         status = tr(status, loc) if status else ""
-        fig = (figure(fig[0], loc), tr(fig[1], loc) if fig[1] else "")
+        shown = figure(fig[0], loc)
+        fig = (shown, count(fig[1], shown, loc) if fig[1] else "")
     return look, lead, rest, status, fig
 
 

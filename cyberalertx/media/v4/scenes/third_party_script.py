@@ -18,7 +18,7 @@ import re
 from .. import type as T
 from ..brief import EditorialBrief, mentions
 from ..kit import Box, Doc, W, H, f
-from ..labels import figure
+from ..labels import figure, plural
 from . import scene
 
 _ATTACK = ("exploited", "confirmed", "attacks_observed", "compromise")
@@ -133,7 +133,7 @@ def third_party_script(doc: Doc, brief: EditorialBrief, rng: random.Random) -> N
     if count:
         label = count + ("+" if brief.facts.get("sites_plus") else "")
         doc.text(figure(label, doc.locale), 70, 150, 120, "#FFFFFF", "display")
-        doc.text(doc.t("sites"), 74, 200, 40, "#C9D3E3", "ui")
+        doc.text(doc.n("sites", label), 74, 200, 40, "#C9D3E3", "ui")
     visitors = tainted and re.search(r"visitors|відвідувач", brief.text or "") is not None
     if visitors:
         # the payload reaching the people who load the near pages
@@ -161,7 +161,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str] | None:
     script_en = f"one tampered {vendor} script" if vendor else "one tampered third-party script"
     script_ua = f"один змінений скрипт {vendor}" if vendor else "один змінений сторонній скрипт"
     sites_en = f"{count} websites" if count else "many websites"
-    sites_ua = f"{count} сайтах" if count else "багатьох сайтах"
+    sites_ua = (f"{count} {'сайті' if plural(count) == 0 else 'сайтах'}" if count else "багатьох сайтах")
     en = f"Illustration: {script_en} loaded on {sites_en}"
     ua = f"Ілюстрація: {script_ua} на {sites_ua}"
     if named:

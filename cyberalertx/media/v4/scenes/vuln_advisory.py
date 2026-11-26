@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, Palette, background, f, icon, pill, vignette
+from ..labels import fixed_in
 from . import scene
 from ._editorial import fit_size, grid, primary_product
 from ._objects import ASPECT, DRAW, handset, server
@@ -62,6 +63,9 @@ class _Adv:
     suspected: bool = False
     #: Releases that carry the fix, as the sources name them ("fixed in 2.4.71").
     versions: list[str] = field(default_factory=list)
+    #: The sources name exploit code for the proof of concept ("PoC exploit");
+    #: only the Ukrainian badge words it differently.
+    poc_exploit: bool = False
 
 
 #: Wording that states exploitation of the story's flaw (lower-case source text).
@@ -120,6 +124,10 @@ def _facts(brief: EditorialBrief) -> _Adv:
     research = bool(re.search(r"researchers? (claim|demonstrat|show|found|develop|publish)|proof[- ]of[- ]concept|"
                               r"\bPoC\b|дослідник\w* (показал|продемонстр|заявля)", t, re.I))
     proof = research and not in_wild
+    # exploit code as a noun ("PoC exploits", "the exploits, published ..."), not the verb ("exploits the flaw")
+    poc_exploit = proof and bool(re.search(r"(?:\bpoc|proof[- ]of[- ]concept)\W+(?:\w+\W+){0,2}?exploit|exploit code|"
+                                           r"\bexploits\b(?!\s+(?:the|a|an|this|it|its|flaws?|bugs?|"
+                                           r"vulnerab\w*|cve))|експлойт", t, re.I))
     exploited = not proof and in_wild
     suspected = not exploited and not proof and (hedged or brief.status == "suspected")
     # A fix counts only when the sources say it exists ("patches", "fixed in",
@@ -176,7 +184,8 @@ def _facts(brief: EditorialBrief) -> _Adv:
     kev_total = (int(tm.group(1)) if tm.group(1).isdigit() else words.get(tm.group(1), 0)) if tm else 0
     return _Adv(name=name, others=others[:3], cves=cves, kev_total=kev_total if kev else 0, urged=urged,
                 flaws=flaws, flaws_approx=bool(brief.facts.get("flaws_approx")), exploited=exploited,
-                patched=patched, proof=proof, sev=sev, kind=_kind(t, name), kev=kev, suspected=suspected,
+                patched=patched, proof=proof, poc_exploit=poc_exploit, sev=sev, kind=_kind(t, name), kev=kev,
+                suspected=suspected,
                 versions=[str(v) for v in brief.facts.get("versions", [])][:3],
                 wallet=bool(re.search(r"wallet|crypto|seed phrase|гаманц", t)))
 
@@ -244,6 +253,12 @@ _DISCLOSED_DARK, _DISCLOSED_LIGHT = "#7FB4FF", "#1E4FD8"
 # Darker inks of the four status colours for the light (paper) treatment.
 _ON_PAPER = {"EXPLOITED": "#D7372B", "PROOF OF CONCEPT": "#B86E00", "PATCH AVAILABLE": "#1F8A4C",
              "PATCHING URGED": "#B86E00", "DISCLOSED": _DISCLOSED_LIGHT, "SUSPECTED EXPLOITATION": "#B86E00"}
+
+
+def _shown(label: str, a: _Adv) -> str:
+    """The dictionary key of the status as shown. The same English badge, but a
+    proof of concept the sources call exploit code reads "Є PoC-ЕКСПЛОЙТ"."""
+    return "PROOF-OF-CONCEPT EXPLOIT" if label == "PROOF OF CONCEPT" and a.poc_exploit else label
 
 
 def _status(a: _Adv, p: Palette) -> tuple[str, str]:
@@ -328,16 +343,23 @@ def _name(doc: Doc, a: "_Adv") -> str:
 
 
 def _badge(doc: Doc, x: float, y: float, label: str, col: str, size: float, on_fill: str,
-           right: float | None = None) -> Box:
+           right: float | None = None, key: str = "", max_w: float = 620) -> Box:
     """Status badge; its shape carries the status as much as its colour. `label` is
     the English key (it picks the shape); the badge shows it in the image's language.
-    `right`: in a translated image, align the badge's right edge there."""
-    shown = doc.t(label)
+    `right`: in a translated image, align the badge's right edge there. `key`: the
+    label to show when it differs from the shape's (see `_shown`); `max_w`: the
+    widest a translated badge may be."""
+    shown = doc.t(key if key and doc.locale != "en" else label)
     if len(shown) > 16:
         size *= 0.74                       # a long status ("SUSPECTED EXPLOITATION") keeps the badge's width
     pad = size * 0.6
     gw = size * 1.05                       # room for the glyph
     w = T.measure(T.supported(shown, "ui_bold"), size, "ui_bold", tracking=size * 0.04) + 2 * pad + gw
+    if doc.locale != "en" and w > max_w:
+        # a translated status longer than the space the English layout gives it
+        size *= max_w / w
+        pad, gw = size * 0.6, size * 1.05
+        w = T.measure(T.supported(shown, "ui_bold"), size, "ui_bold", tracking=size * 0.04) + 2 * pad + gw
     if right is not None and doc.locale != "en":
         x = right - w
     h = size * 1.8
@@ -401,7 +423,7 @@ def _ident_line(doc: Doc, a: _Adv, x: float, y: float, ink: str, muted: str, col
         n = ("~" if a.flaws_approx else "") + a.flaws
         w = doc.text(n, x - 4, y + big * 0.3, big, col, "display", tracking=-big * 0.02)
         # the count belongs to the update that fixes them, not to the status
-        doc.text(doc.t("flaws fixed" if a.patched else "flaws"), x + w + 18, y + big * 0.3, big * 0.36, ink, "ui")
+        doc.text(doc.n("flaws fixed" if a.patched else "flaws", n), x + w + 18, y + big * 0.3, big * 0.36, ink, "ui")
 
 
 # ---------------------------------------------------------------- A: stage (dark)
@@ -433,7 +455,8 @@ def _stage(doc: Doc, a: _Adv, rng: random.Random) -> None:
     doc.text(_name(doc, a), 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     if a.others:
         doc.text(T.fit("+ " + ", ".join(a.others), 30, 760, "ui"), 80, base + 60, 30, p.muted, "ui")
-    b = _badge(doc, 80, y + 26, st_label, st_col, 58 if wide else 50, "#0A0F1A")
+    b = _badge(doc, 80, y + 26, st_label, st_col, 58 if wide else 50, "#0A0F1A", key=_shown(st_label, a),
+               max_w=880 if wide or tall else 620)
     if not wide:
         if a.sev:
             pill(doc, 80, b.b + 22, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18,
@@ -480,7 +503,7 @@ def _bulletin(doc: Doc, a: _Adv, rng: random.Random) -> None:
         if a.others:
             doc.text(T.fit(" / ".join(a.others), 28, sw - 120, "ui"), sx + 56, y + 50, 28, muted, "ui")
             y += 44
-        b = _badge(doc, sx + 56, y + 44, st_label, col, 54, "#FFFFFF")
+        b = _badge(doc, sx + 56, y + 44, st_label, col, 54, "#FFFFFF", key=_shown(st_label, a), max_w=sw - 112)
         y = b.b + 40
         if a.sev:
             pill(doc, sx + 56, b.b + 20, doc.t(a.sev), fg=ink, bg="#0000", size=28, font="ui_bold", pad=16, stroke=ink)
@@ -556,14 +579,14 @@ def _ledger(doc: Doc, a: _Adv, rng: random.Random) -> None:
     if a.others:
         doc.text(T.fit("+ " + ", ".join(a.others), 30, 700, "ui"), 80, base + 56, 30, p.muted, "ui")
         y += 48
-    b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A")
+    b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A", key=_shown(st_label, a), max_w=740)
     if a.sev:
         pill(doc, 80, b.b + 22, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
     figure = ("~" if a.flaws_approx else "") + a.flaws
     big = 190
     fy = 720
     w = doc.text(figure, 74, fy, big, st_col, "display", tracking=-big * 0.03)
-    doc.text(doc.t("flaws fixed" if a.patched else "flaws"), 74 + w + 22, fy, 58, "#FFFFFF", "ui")
+    doc.text(doc.n("flaws fixed" if a.patched else "flaws", figure), 74 + w + 22, fy, 58, "#FFFFFF", "ui")
     if a.cves:
         cw = doc.text(a.cves[0], 80, fy + 92, 40, "#FFFFFF", "mono_bold")
         if len(a.cves) > 1:
@@ -610,7 +633,7 @@ def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
     if a.others:
         doc.text(T.fit("+ " + ", ".join(a.others), 30, 760, "ui"), 80, base + 56, 30, p.muted, "ui")
         y += 48
-    b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A")
+    b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A", key=_shown(st_label, a), max_w=740)
     yy = b.b + 40
     if a.sev:
         pill(doc, 80, yy, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
@@ -621,7 +644,8 @@ def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
     doc.shadow(cx0, cy0, cw, ch, 14, 1.0)
     doc.rect(cx0, cy0, cw, ch, "#F4F7F5", 14)
     doc.rect(cx0, cy0, cw, 12, st_col, 6)
-    doc.text(doc.t("FIXED IN"), cx0 + 36, cy0 + 72, 30, "#3A4A42", "ui_bold", tracking=6)
+    doc.text(fixed_in(a.versions[0] if a.versions else "", doc.locale), cx0 + 36, cy0 + 72, 30, "#3A4A42", "ui_bold",
+             tracking=6)
     for i, v in enumerate(a.versions):
         vy = cy0 + 110 + i * 96
         doc.rect(cx0 + 30, vy, cw - 60, 76, "#E1EBE5", 10)
@@ -680,11 +704,12 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
                 f"Ілюстрація: каталог CISA KEV із позначкою «{_ua('EXPLOITED', brief)}», у ньому {ids}"
                 + (f" і рядок «{_ua(f'+{more} more', brief)}»." if more else "."))
     what_en = f"a security advisory for {a.name}" if a.name != "Advisory" else "a security advisory"
-    what_ua = f"бюлетень безпеки для {a.name}" if a.name != "Advisory" else "бюлетень безпеки"
+    what_ua = f"попередження про безпеку для {a.name}" if a.name != "Advisory" else "попередження про безпеку"
     sev_en = f" and '{a.sev}'" if a.sev else ""
     sev_ua = f" і «{_ua(a.sev, brief)}»" if a.sev else ""
     en = f"Illustration: {what_en}, marked '{status}'{sev_en}"
-    ua = f"Ілюстрація: {what_ua} з позначкою «{_ua(status, brief)}»{sev_ua}"
+    shown = _shown(status, a) if brief.locale != "en" else status
+    ua = f"Ілюстрація: {what_ua} з позначкою «{_ua(shown, brief)}»{sev_ua}"
     comp = composition(a)
     if comp == "ledger":
         n = ("~" if a.flaws_approx else "") + a.flaws

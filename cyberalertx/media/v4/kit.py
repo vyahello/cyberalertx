@@ -89,6 +89,12 @@ class Doc:
         from .labels import tr
         return tr(label, self.locale)
 
+    def n(self, noun: str, value: str) -> str:
+        """A unit noun after the figure `value` ("flaws", "accounts"), in the
+        form that number takes in this image's language (English unchanged)."""
+        from .labels import count
+        return count(noun, value, self.locale)
+
     def add(self, s: str) -> None:
         if s:
             self.parts.append(s)

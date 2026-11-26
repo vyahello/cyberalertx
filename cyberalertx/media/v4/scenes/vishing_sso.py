@@ -37,8 +37,8 @@ def _group(brief: EditorialBrief) -> str:
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     group = _group(brief)
     en = "Illustration: a voice-phishing phone call aimed at a single sign-on (SSO) login linked to several work apps"
-    ua = ("Ілюстрація: телефонний дзвінок-вішинг, спрямований на обліковий запис єдиного входу (SSO), "
-          "до якого під'єднано кілька робочих застосунків")
+    ua = ("Ілюстрація: голосовий фішинг — телефонний дзвінок, спрямований на обліковий запис у системі єдиного "
+          "входу (SSO), до якого під'єднано кілька робочих застосунків")
     if group:
         en += f"; the caption names the group '{group}'"
         ua += f"; у підписі — назва угруповання «{group}»"

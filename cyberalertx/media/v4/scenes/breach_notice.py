@@ -286,7 +286,13 @@ _DENIED = re.compile(r"\bden(?:y|ies|ied)\b|not (?:been )?breached|спрост�
 _ALLEGED = re.compile(r"\balleged|\bclaims?\b|\bclaimed\b|нібито|заяв\w* хакер")
 
 
-def _disputed(doc: Doc, sender: str, denied: bool) -> None:
+def _claim(text: str) -> str:
+    """The claim stamp's key: the same English word ("ALLEGED"); in Ukrainian
+    the claim names what is claimed, a leak when the sources say leak."""
+    return "ALLEGED LEAK" if re.search(r"\bleak\w*|витік|злит", text[:200]) else "ALLEGED"
+
+
+def _disputed(doc: Doc, sender: str, denied: bool, claim: str = "ALLEGED") -> None:
     """A breach that is only claimed (or denied): the envelope stays sealed, a
     question mark stands in for the data, and the claim's state is stamped on
     it. Nothing leaves the envelope and no count or data type is shown."""
@@ -307,7 +313,7 @@ def _disputed(doc: Doc, sender: str, denied: bool) -> None:
         size = min(size, size * (ew * 0.7) / max(tw, 1))
         doc.text(sender, ex + ew / 2, ey + eh * 0.86, size, p.ink, "display", anchor="middle")
     # the claim's state, as a rubber stamp across the corner
-    label = doc.t("BREACH DENIED" if denied else "ALLEGED")
+    label = doc.t("BREACH DENIED" if denied else claim)
     size = 44.0
     w = T.measure(T.supported(label, "ui_bold"), size, "ui_bold", tracking=size * 0.12) + size * 1.2
     cx, cy = ex + ew - w / 2 - 20, ey + 90
@@ -419,7 +425,7 @@ def breach_notice(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, 1600, 900, doc.rad([(0, "#FFFFFF", 0.6), (1, "#FFFFFF", 0)], 0.5, 0.2, 0.6))
     pl = _localized(_plan(brief), brief.locale)
     if pl.mode in ("denied", "alleged"):
-        _disputed(doc, pl.sender, pl.mode == "denied")
+        _disputed(doc, pl.sender, pl.mode == "denied", _claim(brief.text or "") if brief.locale != "en" else "ALLEGED")
         doc.focus = Box(240, 140, 1120, 630)
     elif pl.mode == "cloud":
         _cloud(doc, pl.kind, pl.sender, pl.noun, rng, pl.opened)
@@ -435,13 +441,18 @@ def _localized(pl: _Plan, locale: str) -> _Plan:
     if locale == "en":
         return pl
     from dataclasses import replace
-    from ..labels import UA, figure, tr
+    from ..labels import FORMS, UA, count, figure, tr
     noun = pl.noun
+    shown = figure(pl.figure, locale) if pl.figure else ""
     if noun:
-        # A noun the sources chose ("credit unions") has no entry: say "organisations".
-        noun = tr(noun, locale) if noun in UA else tr("organizations", locale)
+        if noun not in UA:
+            # the sources' own noun, maybe with a qualifier ("Irish credit unions"): its base noun,
+            # else "organisations" (a qualifier is not drawn in Ukrainian)
+            noun = next((k for k in sorted(FORMS, key=len, reverse=True) if noun.lower().endswith(k)),
+                        "organizations")
+        noun = count(noun, shown, locale) if shown and noun in FORMS else tr(noun, locale)
     stamp = (tr(pl.stamp[0], locale), pl.stamp[1]) if pl.stamp else None
-    return replace(pl, noun=noun, stamp=stamp, figure=figure(pl.figure, locale) if pl.figure else "")
+    return replace(pl, noun=noun, stamp=stamp, figure=shown)
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
@@ -453,8 +464,8 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
         return en, ua
     from ..labels import tr
     loc = brief.locale
-    return en, _alt(_localized(pl, loc), denied_ua=tr("BREACH DENIED", loc), alleged_ua=tr("ALLEGED", loc),
-                    cloud_ua=tr("cloud provider", loc))[1]
+    return en, _alt(_localized(pl, loc), denied_ua=tr("BREACH DENIED", loc),
+                    alleged_ua=tr(_claim(brief.text or ""), loc), cloud_ua=tr("cloud provider", loc))[1]
 
 
 def _alt(pl: _Plan, *, denied_ua: str, alleged_ua: str, cloud_ua: str) -> tuple[str, str]:

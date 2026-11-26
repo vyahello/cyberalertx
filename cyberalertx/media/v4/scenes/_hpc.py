@@ -98,7 +98,8 @@ def token_field(doc: Doc, x: float, y: float, cols: int, tokens: int, pitch_x: f
 def legend(doc: Doc, x: float, y: float, unit: int, color: str, ink: str, size: float = 26) -> None:
     """'<token> = 100 accounts' with `y` as the baseline."""
     person(doc, x + 12, y - size * 0.95, size * 1.05, color)
-    doc.text(f"= {unit:,} account" + ("s" if unit != 1 else ""), x + 34, y, size, ink, "ui")
+    noun = (doc.n("accounts", f"{unit:,}") if doc.locale != "en" else "account" + ("s" if unit != 1 else ""))
+    doc.text(f"= {unit:,} {noun}", x + 34, y, size, ink, "ui")
 
 
 def power_glyph(doc: Doc, cx: float, cy: float, r: float, color: str, sw: float) -> None:
@@ -127,12 +128,12 @@ def type_column(doc: Doc, brief: EditorialBrief, what: str, col: float) -> None:
     doc.rect(col - 6, 0, 6, H, p.danger)          # the only red edge in the frame
     x0, inner = 64.0, col - 120
     if what == "accounts":
-        label = account_label(brief) or "accounts"
+        label = account_label(brief) or doc.t("accounts")
         sz = fit_size(label, inner, 168)
         y = 92 + sz * 0.7
         doc.text(label, x0 - 6, y, sz, "#FFFFFF", "display")
-        if label != "accounts":
-            doc.text("accounts", x0, y + 70, 48, "#C9D3E3", "ui")
+        if label != doc.t("accounts"):
+            doc.text(doc.n("accounts", label), x0, y + 70, 48, "#C9D3E3", "ui")
         tokens, unit = token_scale(account_count(brief))
         if tokens:
             cols = 8 if tokens > 24 else 6
@@ -147,7 +148,7 @@ def type_column(doc: Doc, brief: EditorialBrief, what: str, col: float) -> None:
 def state_type(doc: Doc, what: str, x: float, y: float, width: float, size: float) -> None:
     """'offline' (power glyph) or 'breach' (warning glyph) as large type."""
     p = doc.pal
-    word = "OFFLINE" if what == "offline" else "BREACH"
+    word = doc.t("OFFLINE" if what == "offline" else "BREACH")
     if what == "offline":
         power_glyph(doc, x + 58, y + 64, 50, p.danger, 13)
     else:
@@ -156,4 +157,4 @@ def state_type(doc: Doc, what: str, x: float, y: float, width: float, size: floa
     base = y + 150 + sz * 0.7
     doc.text(word, x - 4, base, sz, "#FFFFFF", "display", tracking=2)
     if what == "offline":
-        doc.text("after a security breach", x, base + 62, 36, "#A9B6CC", "ui")
+        doc.text(doc.t("after a security breach"), x, base + 62, 36, "#A9B6CC", "ui")

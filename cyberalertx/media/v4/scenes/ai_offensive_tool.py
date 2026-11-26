@@ -25,6 +25,7 @@ from typing import Callable
 from .. import type as T
 from ..brief import EditorialBrief, mentions
 from ..kit import H, W, Box, Doc, f, icon
+from ..labels import tr
 from . import scene
 
 _BG0, _BG1 = "#0C0A16", "#1A1430"
@@ -132,11 +133,19 @@ def _reticle(doc: Doc, cx: float, cy: float, r: float, col: str, label: str) -> 
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         doc.line((cx + dx * (r - 34), cy + dy * (r - 34)), (cx + dx * (r + 64), cy + dy * (r + 64)), col, 7)
     # name plate on the ring
-    w = T.measure(label, 88, "display", 5) + 60
+    w = T.measure(T.supported(label, "display"), 88, "display", 5) + 60
     doc.rect(cx - w / 2 + 6, cy - r - 52 + 12, w, 112, "#000", 10, opacity=0.4, extra=f' filter="{doc.blur(10)}"')
     doc.rect(cx - w / 2, cy - r - 52, w, 112, col, 10)
     doc.text(label, cx, cy - r + 4 + T.cap_height(88, "display") / 2, 88, "#120E22", "display", anchor="middle",
              tracking=5)
+
+
+def _kicker_text(info: dict[str, str], locale: str) -> str:
+    """'FBI WARNING' / 'CLOUD BREACH' / 'AI PENTEST TOOL'; in Ukrainian the
+    agency follows the word ('ПОПЕРЕДЖЕННЯ FBI')."""
+    if info["warner"]:
+        return (info["warner"] + " WARNING") if locale == "en" else f"{tr('WARNING', locale)} {info['warner']}"
+    return tr("CLOUD BREACH" if info["target"] == "cloud" else "AI PENTEST TOOL", locale)
 
 
 def _practice(doc: Doc, cx: float, cy: float, r: float) -> None:
@@ -144,14 +153,12 @@ def _practice(doc: Doc, cx: float, cy: float, r: float) -> None:
     with doc.g(opacity=0.35):
         for k, c in enumerate(("#EEEAFB", "#1B1530", "#EEEAFB", "#1B1530", "#EEEAFB")):
             doc.circle(cx, cy, r * (1 - k * 0.19), c, stroke="#8E86A8", sw=1.5)
-    doc.text("PENTEST", cx, cy + r + 50, 26, "#8E86A8", "ui_bold", anchor="middle", tracking=5)
+    doc.text(doc.t("PENTEST"), cx, cy + r + 50, 26, "#8E86A8", "ui_bold", anchor="middle", tracking=5)
 
 
 def _kicker(doc: Doc, info: dict[str, str], x: float, y: float, red: str) -> None:
     doc.rect(x, y - 40, 56, 7, red)
-    s = (info["warner"] + " WARNING") if info["warner"] else ("CLOUD BREACH" if info["target"] == "cloud"
-                                                             else "AI PENTEST TOOL")
-    doc.text(s, x, y, 28, "#C9C1E6", "ui_bold", tracking=4)
+    doc.text(_kicker_text(info, doc.locale), x, y, 28, "#C9C1E6", "ui_bold", tracking=4)
 
 
 def _comp_reticle(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
@@ -164,13 +171,13 @@ def _comp_reticle(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.path("M330 560Q520 420 760 470", stroke=p.accent, sw=3, dash="14 12", opacity=0.6)
     tc = (1070.0, 500.0)
     _target(doc, info, tc[0], tc[1], 1.0, red)
-    _reticle(doc, tc[0], tc[1], 250, red, info["tool"])
+    _reticle(doc, tc[0], tc[1], 250, red, doc.t(info["tool"]) if info["tool"] == "AI TOOL" else info["tool"])
     _kicker(doc, info, 80, 110, red)
-    doc.text("AI pentest tool", 80, 170, 40, "#EEEAFB", "ui_bold")
+    doc.text(doc.t("AI pentest tool"), 80, 170, 40, "#EEEAFB", "ui_bold")
     lines = (("linked to the", "cloud breach") if info["target"] == "cloud"
              else ("used to break into", "corporate networks"))
-    doc.text(lines[0], 80, 222, 40, "#8E86A8", "ui")
-    doc.text(lines[1], 80, 274, 40, "#8E86A8", "ui")
+    doc.text(doc.t(lines[0]), 80, 222, 40, "#8E86A8", "ui")
+    doc.text(doc.t(lines[1]), 80, 274, 40, "#8E86A8", "ui")
     doc.focus = Box(560, 150, 1040, 585)
     _ = rng
 
@@ -206,9 +213,10 @@ def _comp_uturn(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.poly([tip, (tip[0] - hd * math.cos(ang - 0.5), tip[1] - hd * math.sin(ang - 0.5)),
               (tip[0] - hd * math.cos(ang + 0.5), tip[1] - hd * math.sin(ang + 0.5))], red)
     _target(doc, info, tc[0], tc[1], 0.72, red)
-    doc.text(info["tool"], 80, 190, 150, "#EEEAFB", "display", tracking=6)
+    doc.text(doc.t(info["tool"]) if info["tool"] == "AI TOOL" else info["tool"], 80, 190, 150, "#EEEAFB", "display",
+             tracking=6)
     _kicker(doc, info, 84, 290, red)
-    doc.text("AI pentest tool", 84, 340, 36, "#8E86A8", "ui")
+    doc.text(doc.t("AI pentest tool"), 84, 340, 36, "#8E86A8", "ui")
     doc.focus = Box(50, 40, 1500, 844)
     _ = rng
 

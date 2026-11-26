@@ -22,6 +22,7 @@ from typing import Callable
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, background, f, vignette
+from ..labels import KEEP, UA, count, figure, tr
 from . import scene
 from ._editorial import fit_size, headline_main, product_groups
 
@@ -91,6 +92,43 @@ _DEMONYM_OF = {"Ukraine": "Ukrainian", "Germany": "German", "France": "French", 
                "Poland": "Polish", "Spain": "Spanish", "Italy": "Italian", "Brazil": "Brazilian", "India": "Indian",
                "Canada": "Canadian", "Australia": "Australian", "Romania": "Romanian", "Moldova": "Moldovan",
                "Georgia": "Georgian", "Japan": "Japanese", "Britain": "British"}
+#: Ukrainian: "<authority> of <country>" ("Поліція Німеччини").
+_BODY_UA = {"authorities": "Влада", "police": "Поліція", "law enforcement": "Правоохоронці",
+            "prosecutors": "Прокуратура"}
+_OF_COUNTRY_UA = {"Ukraine": "України", "Germany": "Німеччини", "France": "Франції", "Netherlands": "Нідерландів",
+                  "Poland": "Польщі", "Spain": "Іспанії", "Italy": "Італії", "Brazil": "Бразилії", "India": "Індії",
+                  "Canada": "Канади", "Australia": "Австралії", "Romania": "Румунії", "Moldova": "Молдови",
+                  "Georgia": "Грузії", "Japan": "Японії", "Britain": "Великої Британії"}
+
+
+def _authority(name: str, locale: str) -> str:
+    """An acting authority as the `locale` image names it. Agency names and
+    abbreviations stay as the sources give them (FBI, Europol); the bodies of
+    a country and the country itself are put in Ukrainian."""
+    if locale == "en":
+        return name
+    m = re.fullmatch(r"(\w+) (authorities|police|law enforcement|prosecutors)", name)
+    country = next((c for c, adj in _DEMONYM_OF.items() if m and adj == m.group(1)), "")
+    if m and country in _OF_COUNTRY_UA:
+        return f"{_BODY_UA[m.group(2)]} {_OF_COUNTRY_UA[country]}"
+    return tr(name, locale) if name in UA or name in KEEP else name
+
+
+def _money(fig: str, locale: str) -> str:
+    """'OVER $40.5M' as the `locale` image writes it ('ПОНАД $40,5 млн')."""
+    if locale == "en":
+        return fig
+    m = re.fullmatch(r"(?:(OVER|NEARLY) )?(.+)", fig)
+    assert m
+    return " ".join(x for x in (tr(m.group(1), locale) if m.group(1) else "", figure(m.group(2), locale)) if x)
+
+
+def _count_tag(fig: str, what: str, locale: str) -> tuple[str, str]:
+    """A seized count and its noun ("6.4M", "stolen logins") in `locale`."""
+    if locale == "en":
+        return fig, what
+    shown = figure(fig, locale)
+    return shown, count(what, shown, locale)
 
 
 _GROUPS: tuple[tuple[str, str], ...] = (
@@ -200,8 +238,10 @@ def _unit(doc: Doc, x: float, y: float, w: float, h: float, kind: str, i: int) -
 
 
 def _tape(doc: Doc, x0: float, y0: float, x1: float, y1: float, hgt: float = 74, word: str = "SEIZED",
-          phase: float = 0.0) -> None:
-    """Barrier tape from (x0, y0) to (x1, y1) with the word repeated."""
+          phase: float = 0.0, en_word: str = "") -> None:
+    """Barrier tape from (x0, y0) to (x1, y1) with the word repeated. A
+    translated word (`en_word` the English one) is set to the English word's
+    width, so the tape repeats it as often and at the same places."""
     ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
     ln = math.hypot(x1 - x0, y1 - y0)
     with doc.g(transform=f"translate({f(x0)} {f(y0)}) rotate({ang:.2f})"):
@@ -210,10 +250,14 @@ def _tape(doc: Doc, x0: float, y0: float, x1: float, y1: float, hgt: float = 74,
         doc.rect(0, -hgt / 2 + 6, ln, 7, _TAPE_INK)
         doc.rect(0, hgt / 2 - 13, ln, 7, _TAPE_INK)
         size = hgt * 0.46
-        unit = T.measure(word, size, "ui_bold", tracking=size * 0.18) + size * 2.2
+        unit = T.measure(T.supported(en_word or word, "ui_bold"), size, "ui_bold", tracking=size * 0.18) + size * 2.2
+        ws = size
+        if en_word and en_word != word:
+            w = T.measure(T.supported(word, "ui_bold"), size, "ui_bold", tracking=size * 0.18)
+            ws = size * min(1.0, (unit - size * 2.2) / max(w, 1))
         cx = -phase * unit
         while cx < ln:
-            doc.text(word, cx, T.cap_height(size, "ui_bold") / 2, size, _TAPE_INK, "ui_bold", tracking=size * 0.18)
+            doc.text(word, cx, T.cap_height(ws, "ui_bold") / 2, ws, _TAPE_INK, "ui_bold", tracking=ws * 0.18)
             doc.rect(cx + unit - size * 1.45, -size * 0.18, size * 0.7, size * 0.36, _TAPE_INK, 2)
             cx += unit
         # creases
@@ -264,14 +308,14 @@ def _comp_rack(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, 1600, 900, doc.rad([(0, "#8FA3B8", 0.42), (0.6, "#56677A", 0.12), (1, "#000", 0)], 0.36, 0.38,
                                       0.55))
     names = _seized_names(brief)
-    fig, what = _headline_count(brief)
+    fig, what = _count_tag(*_headline_count(brief), doc.locale)
     rx, rw = 270, 580
     handles = _rack(doc, rx, -30, rw, 880, rng)
     # floor shadow line
     doc.rect(rx - 40, 846, rw + 80, 20, "#000", 10, opacity=0.5, extra=f' filter="{doc.blur(12)}"')
-    word = _action(brief)                 # SEIZED or TAKEN DOWN: the headline's own action
-    _tape(doc, -40, 250, 1640, 470, word=word, phase=0.15)
-    _tape(doc, -40, 690, 1100, 520, hgt=60, word=word, phase=0.55)
+    word = doc.t(_action(brief))          # SEIZED or TAKEN DOWN: the headline's own action
+    _tape(doc, -40, 250, 1640, 470, word=word, phase=0.15, en_word=_action(brief))
+    _tape(doc, -40, 690, 1100, 520, hgt=60, word=word, phase=0.55, en_word=_action(brief))
     # evidence tags down the right rail
     tags: list[list[tuple[str, float, str]]] = []
     for nm in names:
@@ -279,7 +323,7 @@ def _comp_rack(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     if fig:
         tags.append([(fig, 104, "display"), (what, 34, "ui")])
     if not tags:
-        tags.append([("servers", 64, "ui_bold")])
+        tags.append([(doc.t("servers"), 64, "ui_bold")])
     n = len(tags)
     top, gap = 70, 34
     hs: list[float] = [190 if len(t) > 1 else 104 for t in tags]
@@ -327,7 +371,7 @@ def _comp_bag(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     # the bench seen from above, lit by one overhead lamp
     doc.rect(0, 0, 1600, 900, doc.rad([(0, "#5A6573", 0.55), (1, "#0E1115", 0)], 0.45, 0.42, 0.62))
     names = _seized_names(brief)
-    fig, what = _headline_count(brief)
+    fig, what = _count_tag(*_headline_count(brief), doc.locale)
     with doc.g(transform=f"rotate({rng.uniform(-6.0, -4.0):.2f} 760 450)"):
         bag = Box(130, 150, 1300, 640)
         doc.rect(bag.x + 20, bag.y + 50, bag.w, bag.h, "#000", 24, opacity=0.55, extra=f' filter="{doc.blur(26)}"')
@@ -341,8 +385,8 @@ def _comp_bag(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         doc.rect(lb.x, lb.y, lb.w, lb.h, "#F4F1EA", 6)
         doc.rect(lb.x, lb.y, lb.w, 76, "#C7362B", 6)
         doc.rect(lb.x, lb.y + 60, lb.w, 16, "#C7362B")
-        doc.text("SEIZED", lb.x + 32, lb.y + 56, 52, "#FFFFFF", "ui_bold", tracking=9)
-        rows = names or ["servers and domains"]
+        doc.text(doc.t("SEIZED"), lb.x + 32, lb.y + 56, 52, "#FFFFFF", "ui_bold", tracking=9)
+        rows = names or [doc.t("servers and domains")]
         ry = lb.y + 76
         rh = (lb.h - 76) / max(1, len(rows))
         for k, n in enumerate(rows):
@@ -434,18 +478,20 @@ def _money_tag(brief: EditorialBrief) -> tuple[str, str]:
     return fig, ("reported losses" if lost else "reported")
 
 
-def _exposed_tags(brief: EditorialBrief) -> list[list[tuple[str, float, str]]]:
+def _exposed_tags(brief: EditorialBrief, locale: str = "en") -> list[list[tuple[str, float, str]]]:
     """The evidence tags `_comp_exposed` draws (at most three), in order."""
     tags: list[list[tuple[str, float, str]]] = []
-    actors = _authorities(brief)
+    actors = [_authority(a, locale) for a in _authorities(brief)]
     if actors:
         line = " + ".join(actors)
         tags.append([(line, fit_size(line, 58, 430, "ui_bold"), "ui_bold")])
     fig, cap = _money_tag(brief)
     if fig:
+        fig, cap = _money(fig, locale), tr(cap, locale)
         tags.append([(fig, fit_size(fig, 96, 440), "display"), (cap, 30, "ui")])     # text runs x+86..x+526
     if _ai_calls(brief):
-        tags.append([("AI calling platform", 44, "ui_bold")])
+        line = tr("AI calling platform", locale)
+        tags.append([(line, 44 if locale == "en" else fit_size(line, 44, 430, "ui_bold"), "ui_bold")])
     return tags[:3]
 
 
@@ -459,14 +505,14 @@ def _comp_exposed(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
                                       0.55))
     px, py, pw, ph = 330, 110, 380, 730
     if not _contact(brief):
-        _case_file(doc, 250, 150, 560, 640, _arrested(brief))
+        _case_file(doc, 250, 150, 560, 640, doc.t(_arrested(brief)))
         px, pw = 250, 560
     else:
         _phone(doc, brief, px, py, pw, ph)
-    word = _action(brief)
-    _tape(doc, -40, 300, 1640, 520, word=word, phase=0.2)
-    _tape(doc, -40, 770, 1000, 610, hgt=60, word=word, phase=0.6)
-    tags = _exposed_tags(brief)
+    word = doc.t(_action(brief))
+    _tape(doc, -40, 300, 1640, 520, word=word, phase=0.2, en_word=_action(brief))
+    _tape(doc, -40, 770, 1000, 610, hgt=60, word=word, phase=0.6, en_word=_action(brief))
+    tags = _exposed_tags(brief, doc.locale)
     y = 110.0
     for i, t in enumerate(tags[:3]):
         h_ = 190.0 if len(t) > 1 else 110.0
@@ -496,12 +542,13 @@ def _phone(doc: Doc, brief: EditorialBrief, px: float, py: float, pw: float, ph:
     doc.rect(px + pw / 2 - 52, py + 34, 104, 20, "#0A0D12", 10)
     cx = px + pw / 2
     support = _support(brief)
-    doc.text("incoming call", cx, py + 140, 24, "#9FB0C4", "ui", anchor="middle")
+    doc.text(doc.t("incoming call"), cx, py + 140, 24, "#9FB0C4", "ui", anchor="middle")
     doc.circle(cx, py + 260, 76, "#2E4057")
     doc.circle(cx, py + 238, 28, "#9FB0C4")
     doc.path(f"M{f(cx - 48)} {f(py + 308)}Q{f(cx)} {f(py + 252)} {f(cx + 48)} {f(py + 308)}", fill="#9FB0C4")
     if support:
-        doc.text("IT SUPPORT", cx, py + 410, 46, "#FFFFFF", "display", anchor="middle")
+        label = doc.t("IT SUPPORT")
+        doc.text(label, cx, py + 410, fit_size(label, 46, pw - 60, "display"), "#FFFFFF", "display", anchor="middle")
     doc.circle(cx - 90, py + ph - 120, 44, "#D64545")
     doc.circle(cx + 90, py + ph - 120, 44, "#3BA55C")
 
@@ -525,39 +572,47 @@ def police_takedown(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     """Describes the composition exactly as drawn: the seized rack with its
     tags, or the arrested group (case file, or the phone when calls are the
-    stated channel) with the acting authorities and the reported figure."""
+    stated channel) with the acting authorities and the reported figure. The
+    UA image's Ukrainian alt quotes its Ukrainian words (the English image's
+    Ukrainian alt quotes the English words it shows)."""
+    loc = brief.locale
     word = _action(brief).lower()
+    word_ua = tr(_action(brief), loc).lower()
     if _seizure(brief):
         tags = list(_seized_names(brief))
+        tags_ua = list(tags)
         fig, what = _headline_count(brief)
         if fig:
             tags.append(f"'{fig} {what}'")
+            fu, wu = _count_tag(fig, what, loc)
+            tags_ua.append(f"'{fig} {what}'" if loc == "en" else f"«{fu} {wu}»")
         return (f"Illustration: a dark server rack under police tape marked '{word}', with evidence tags: "
                 f"{'; '.join(tags)}.",
-                f"Ілюстрація: темна серверна стійка під поліцейською стрічкою з написом «{word}», бирки: "
-                f"{'; '.join(tags)}.")
+                f"Ілюстрація: темна серверна стійка під поліцейською стрічкою з написом «{word_ua}», бирки: "
+                f"{'; '.join(tags_ua)}.")
     parts_en: list[str] = []
     parts_ua: list[str] = []
     actors = _authorities(brief)
     if actors:
         parts_en.append(" and ".join(actors))
-        parts_ua.append(" і ".join(actors))
+        parts_ua.append(" і ".join(_authority(a, loc) for a in actors))
     fig, cap = _money_tag(brief)
     if fig:
         parts_en.append(f"'{fig} {cap}'")
-        parts_ua.append(f"«{fig} {cap}»")
+        parts_ua.append(f"«{_money(fig, loc)} {tr(cap, loc)}»")
     if _ai_calls(brief):
         parts_en.append("'AI calling platform'")
-        parts_ua.append("«AI calling platform»")
+        parts_ua.append(f"«{tr('AI calling platform', loc)}»")
     if _contact(brief):
         call_en = "an incoming call from 'IT support'" if _support(brief) else "an incoming call"
-        call_ua = "вхідним дзвінком «IT support»" if _support(brief) else "вхідним дзвінком"
+        support_ua = "IT support" if loc == "en" else tr("IT SUPPORT", loc).lower().replace("іт", "ІТ")
+        call_ua = f"вхідним дзвінком «{support_ua}»" if _support(brief) else "вхідним дзвінком"
         en = f"Illustration: a phone showing {call_en}, under police tape marked '{word}'"
-        ua = f"Ілюстрація: телефон із {call_ua} під поліцейською стрічкою з написом «{word}»"
+        ua = f"Ілюстрація: телефон із {call_ua} під поліцейською стрічкою з написом «{word_ua}»"
     else:
         group = _arrested(brief)
         en = f"Illustration: a case file labelled '{group}' under police tape marked '{word}'"
-        ua = f"Ілюстрація: тека справи з написом «{group}» під поліцейською стрічкою з написом «{word}»"
+        ua = f"Ілюстрація: тека справи з написом «{tr(group, loc)}» під поліцейською стрічкою з написом «{word_ua}»"
     if parts_en:
         en += ", with evidence tags: " + "; ".join(parts_en)
         ua += ", бирки з написами: " + "; ".join(parts_ua)

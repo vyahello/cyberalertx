@@ -51,11 +51,15 @@ story -> one brief (facts, scene, palette, seed) -> one composition
   (`~37.6M+` -> `~37,6 млн+`), the number stays the source's.
 - Localized scenes (`LOCALIZED_SCENES`): `vuln_advisory`, `dossier`,
   `breach_notice`, `malware_campaign`, `vishing_sso`, `credential_phish`,
-  `ransomware_impact`, `third_party_script`, `governance`. Longer Ukrainian
-  strings fit by the scenes' existing fit rules, plus: status badges are
-  measured on the shown word (and right-aligned where the English layout
-  assumed a width), and a malware tag that would leave the frame moves to the
-  row above. Other scenes have no UA image yet.
+  `ransomware_impact`, `third_party_script`, `governance`, and (final pass)
+  `mfa_policy`, `police_takedown`, `ai_offensive_tool`, `cloud_breach`,
+  `court_case`, `credential_exposure`, `end_of_support`, `weekly_recap`,
+  `hpc_hall`: every scene a live story uses. Longer Ukrainian strings fit by
+  the scenes' existing fit rules, plus: status badges are measured on the
+  shown word, right-aligned where the English layout assumed a width, and
+  shrunk to the space the layout gives them; a malware tag that would leave
+  the frame moves to the row above; a stamp or a barrier-tape word is set to
+  the English word's width (the tape repeats it as often, at the same places).
 - Files are content-addressed: a scene that draws no renderer words renders
   identical bytes for both editions and the two records share one file.
 
@@ -68,9 +72,35 @@ by `test_the_english_svg_is_byte_identical`).
 | English label | Ukrainian |
 |---|---|
 | ADVISORY / Advisory | ПОПЕРЕДЖЕННЯ / Попередження |
+| SECURITY ADVISORY | ПОПЕРЕДЖЕННЯ ПРО БЕЗПЕКУ |
 | VOICE PHISHING | ГОЛОСОВИЙ ФІШИНГ |
 | SINGLE SIGN-ON | СИСТЕМА ЄДИНОГО ВХОДУ |
 | SSO | SSO (the acronym is never translated or transliterated) |
+| COMPROMISE CONFIRMED | КОМПРОМЕТАЦІЮ ПІДТВЕРДЖЕНО |
+| UNDER INVESTIGATION | ТРИВАЄ РОЗСЛІДУВАННЯ |
+| PATCHING URGED | РЕКОМЕНДУЮТЬ ВСТАНОВИТИ ОНОВЛЕННЯ |
+| credit unions (after a number) | кредитних спілок (кредитна спілка / кредитні спілки) |
+| malware channel "fake site" | підроблений сайт |
+
+Context decides some words (never one blanket replacement):
+
+- PROOF OF CONCEPT: ДЕМОНСТРАЦІЯ КОНЦЕПЦІЇ for a researcher's demonstration;
+  Є PoC-ЕКСПЛОЙТ only when the sources name exploit code ("PoC exploits", "the
+  exploits ... are proofs of concept"). The English badge is the same.
+- ALLEGED (a breach only claimed): ЗАЯВА ПРО ЗЛАМ, or ЗАЯВА ПРО ВИТІК when the
+  sources speak of a leak: a claim attributed to someone, not a verdict.
+- FIXED IN: ВИПРАВЛЕНО В, or ВИПРАВЛЕНО У before a version read with в/ф
+  ("v2.4", "8.1") (`labels.fixed_in`).
+- ZERO-DAY: ВРАЗЛИВІСТЬ НУЛЬОВОГО ДНЯ (cover kicker); the compact weekly flag
+  keeps 0-DAY.
+- Affected or notified people keep who they are: повідомлені клієнти,
+  постраждалі працівники, повідомлених водіїв ... in the number's form.
+- Numbers: a noun after a figure takes the form the number decides
+  (`labels.plural`, `labels.count`, `Doc.n`): 1, 21, 101 -> вразливість;
+  2-4, 22-24 -> вразливості; 0, 5-20, 11-14, 25-30 -> вразливостей; after
+  млн/тис./млрд always the genitive plural (2 млн записів); a fraction takes
+  the genitive singular (2,5 вразливості). After "до" the genitive: до 21 року,
+  до 2 років.
 
 Further terminology changes need editorial approval; proposals are listed in
 the review that went with the release candidate, not applied.
@@ -122,6 +152,9 @@ draws for the story (same inputs hash), so both match. Then set
 `CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1` (read by the API on start). Rollback:
 set it back to 0 (every edition shows the shared image again; the twins stay).
 
-Scenes not yet localized (no UA image while the switch is on): add their
-labels to `labels.UA`, route their words through `doc.t`, add the scene to
-`LOCALIZED_SCENES`, then run `localize` again.
+Coverage on the 26 Nov data: every live story with a V4.1 image gets a UA
+record (112), and the 20 V2/V3 images (text-free) stay shared; no live story
+waits for a scene. A scene added later starts without a UA image: add its
+labels to `labels.UA` (nouns after a number to `labels.FORMS`), route its words
+through `doc.t` / `doc.n`, add it to `LOCALIZED_SCENES`, then run `localize`
+again.

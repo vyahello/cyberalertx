@@ -293,8 +293,8 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "callers try to obtain SSO credentials", "a phone call and an SSO sign-in linked to work apps",
        "voice phishing -> SSO credentials -> apps linked to that sign-in (as its permissions allow)",
        "Illustration: a voice-phishing phone call aimed at a single sign-on login linked to several work apps.",
-       "Ілюстрація: телефонний дзвінок-вішинг, спрямований на вхід через єдиний вхід, до якого під'єднано "
-       "кілька робочих застосунків.",
+       "Ілюстрація: голосовий фішинг — телефонний дзвінок, спрямований на обліковий запис у системі єдиного входу "
+       "(SSO), до якого під'єднано кілька робочих застосунків.",
        requires=r"(?:single sign-on(?:\s*\(SSO\))?|\bSSO\b)\s+(?:credentials?|logins?|accounts?)|"
                 r"облікових? дан\w* SSO|SSO-облік",
        head_requires=r"vishing|voice[- ]phishing|вішинг|голосов\w* фішинг"),
@@ -368,7 +368,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "the affected product", "flaws are disclosed and patched", "a product advisory",
        "vulnerabilities as published (status from the evidence)",
        "Illustration: a security advisory for the affected product, listing its identifiers and patch status.",
-       "Ілюстрація: бюлетень безпеки для вразливого продукту з ідентифікаторами та статусом виправлення."),
+       "Ілюстрація: попередження про безпеку для вразливого продукту з ідентифікаторами та статусом виправлення."),
     _s("governance", [(r"не лише питання IT|board|CISO|strategy|стратег|compliance|regulation|NIS2|GDPR|"
                        r"budget|бюджет|у 20\d\d році|що потрібно знати", 4)], "paper",
        "how an organisation governs cyber risk", "leaders plan security beyond the IT department",
