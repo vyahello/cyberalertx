@@ -144,7 +144,9 @@ def _kicker_text(info: dict[str, str], locale: str) -> str:
     """'FBI WARNING' / 'CLOUD BREACH' / 'AI PENTEST TOOL'; in Ukrainian the
     agency follows the word ('ПОПЕРЕДЖЕННЯ FBI')."""
     if info["warner"]:
-        return (info["warner"] + " WARNING") if locale == "en" else f"{tr('WARNING', locale)} {info['warner']}"
+        if locale == "en":
+            return info["warner"] + " WARNING"
+        return f"{tr('WARNING', locale)} {tr(info['warner'], locale)}"
     return tr("CLOUD BREACH" if info["target"] == "cloud" else "AI PENTEST TOOL", locale)
 
 

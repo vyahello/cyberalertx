@@ -27,7 +27,7 @@ from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, f
 from ..labels import count as count_noun
-from ..labels import figure, tr
+from ..labels import arrest_key, figure, tr
 from . import scene
 from ._camera import V3, Camera, path_of
 
@@ -69,6 +69,11 @@ def _verdict(text: str) -> tuple[str, str]:
     if re.search(r"arrest|арешт|затрима", t):
         return "ARRESTED", "danger"
     return "IN COURT", "accent"
+
+
+def _verdict_key(word: str, brief: EditorialBrief, locale: str) -> str:
+    """ARRESTED reads ЗАТРИМАНО (custody) unless the sources describe a formal arrest."""
+    return arrest_key(brief.text or "") if word == "ARRESTED" and locale != "en" else word
 
 
 def _tone(doc: Doc, tone: str) -> str:
@@ -179,7 +184,7 @@ def _crypto_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.25, 0.15))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     money = figure(_fact(brief, "money"), doc.locale)
 
@@ -233,7 +238,7 @@ def _crypto_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     """Scales of justice: the blocks of the case in one pan; the decision below."""
     _paper(doc, (0.5, 0.1))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     money = figure(_fact(brief, "money"), doc.locale)
     brass = doc.lin([(0, _BRASS[3], 1), (0.4, _BRASS[1], 1), (0.7, _BRASS[2], 1), (1, _BRASS[0], 1)], 0, 0, 1, 0)
@@ -298,11 +303,11 @@ def _leak_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.7, 0.1))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     raw = str(brief.facts.get("videos") or "0").replace(",", "")
     n = int(raw) if raw.isdigit() else 0
-    count = _fact(brief, "videos")
+    count = figure(_fact(brief, "videos"), doc.locale)
     cols = 10
     rows = max(1, min(9, math.ceil(n / cols))) if n else 9
     tw, th, g = 62.0, 38.0, 8.0
@@ -355,9 +360,9 @@ def _leak_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, W, H, doc.lin([(0, "#1D2433", 1), (1, "#0F141E", 1)], 0, 0, 0.3, 1))
     doc.rect(0, 0, W, H, doc.rad([(0, "#FFFFFF", 0.10), (1, "#FFFFFF", 0)], 0.3, 0.35, 0.6))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = p.danger if tone == "danger" else _tone(doc, tone)
-    count = _fact(brief, "videos")
+    count = figure(_fact(brief, "videos"), doc.locale)
     # reel
     rx, ry, rr = 420.0, 420.0, 300.0
     doc.circle(rx + 18, ry + 30, rr, "#000", opacity=0.35)
@@ -417,7 +422,7 @@ def _years_a(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.2, 0.2))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     years = int(str(brief.facts.get("years") or "0"))
     x0, base, hgt = 90.0, 790.0, 300.0
@@ -456,7 +461,7 @@ def _years_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     _paper(doc, (0.5, 0.2))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     years = str(brief.facts.get("years") or "")
     m = re.search(r"extradited from ([a-z]+) to (?:the )?(us|u\.s\.|united states)", brief.text or "")
@@ -503,7 +508,7 @@ def _years_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
 def _gavel_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _paper(doc, (0.6, 0.2))
     word, tone = _verdict(brief.text or "")
-    word = doc.t(word)
+    word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     _gavel(doc, 960, 560, 1.6, -18)
     _kicker(doc, 90, 170, "IN COURT", col)
@@ -553,7 +558,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
             return (f"Illustration: {y} tally strokes for the {y}-year prison sentence handed down, marked "
                     f"'{_verdict(brief.text or '')[0]}'.",
                     f"Ілюстрація: {y} рисок-позначок — призначене покарання: {y} {count_noun('years', y, 'ua')} "
-                    f"ув'язнення, позначка «{tr(_verdict(brief.text or '')[0], loc)}».")
+                    f"ув'язнення, позначка «{tr(_verdict_key(_verdict(brief.text or '')[0], brief, loc), loc)}».")
         return (f"Illustration: {y} tally strokes for the maximum sentence of {y} years the defendant faces.",
                 f"Ілюстрація: {y} рисок-позначок — обвинуваченому загрожує до {y} "
                 f"{count_noun('years after up to', y, 'ua')} ув'язнення.")

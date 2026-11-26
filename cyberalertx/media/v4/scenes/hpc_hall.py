@@ -27,6 +27,7 @@ from .. import library
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, f
+from ..labels import figure
 from . import SCENES, scene
 from ._hpc import (account_count, account_label, fit_size, legend, mode, state_type, token_field, token_scale,
                    type_column)
@@ -78,7 +79,7 @@ def _bleed(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, W, H, doc.lin([(0, "#040912", 0.92), (0.34, "#040912", 0.55), (0.55, "#040912", 0.0)]))
     doc.rect(0, 0, W, H, doc.lin([(0, "#040912", 0.55), (0.45, "#040912", 0.0)], 0, 0, 1, 0))
     if m == "accounts":
-        label = account_label(brief) or doc.t("accounts")
+        label = figure(account_label(brief), doc.locale) or doc.t("accounts")
         sz = fit_size(label, 760, 190)
         doc.text(label, 56, 50 + sz * 0.7, sz, "#FFFFFF", "display")
         if label != doc.t("accounts"):

@@ -167,7 +167,7 @@ UA: dict[str, str] = {
     "controller": "контролер", "controllers": "контролери",
     # weekly_recap tiles and flags
     "Server": "Сервер", "Browser": "Браузер", "Fridge": "Холодильник", "Robots": "Роботи", "Websites": "Сайти",
-    "Update": "Оновлення", "Password": "Пароль",
+    "Update": "Оновлення", "Password": "Пароль", "OS": "ОС",
     "EXPLOITED FLAG": "ЕКСПЛУАТУЄТЬСЯ", "TAKEOVER": "ЗАХОПЛЕННЯ", "HACKED": "ЗЛАМАНО", "TROJANIZED": "ЗАРАЖЕНО",
     "BLANK": "ПОРОЖНІЙ", "DEFAULT": "ЗА ЗАМОВЧУВАННЯМ", "OPEN": "ВІДКРИТО", "FLAW": "ВРАЗЛИВІСТЬ",
     # hpc_hall (and the drawn hall it falls back to)
@@ -196,7 +196,8 @@ UA: dict[str, str] = {
     # police_takedown: the action on the tape, the group, the authorities, the tags
     "SEIZED": "ВИЛУЧЕНО",
     "TAKEN DOWN": "ЛІКВІДОВАНО",
-    "ARRESTED": "ЗАТРИМАНО",
+    "ARRESTED": "ЗАТРИМАНО",                              # police took suspects into custody
+    "ARRESTED FORMAL": "ЗААРЕШТОВАНО",                    # only a formal (court-ordered) arrest: see arrest_key()
     "CHARGED": "ОБВИНУВАЧЕНО",
     "EXPOSED": "ВИКРИТО",
     "RANSOMWARE GANG": "УГРУПОВАННЯ ВИМАГАЧІВ",
@@ -208,6 +209,7 @@ UA: dict[str, str] = {
     "SUSPECTS": "ПІДОЗРЮВАНІ",
     "National Police": "Нацполіція", "Cyber Police": "Кіберполіція", "SBU": "СБУ", "Prosecutors": "Прокуратура",
     "Police": "Поліція",
+    "FBI": "ФБР", "Europol": "Європол", "Interpol": "Інтерпол",
     "Ukrainian authorities": "Українська влада", "Ukrainian police": "Українська поліція",
     "Ukrainian law enforcement": "Українські правоохоронці", "Ukrainian prosecutors": "Українська прокуратура",
     "Ukraine": "Україна", "US": "США", "USA": "США", "UK": "Велика Британія", "Britain": "Велика Британія",
@@ -310,13 +312,85 @@ for _who, (_one, _few, _many, _gs) in {
 for _k, _v in FORMS.items():
     UA.setdefault(_k, _v[2])          # the form a bare label (no number) takes
 
+#: Grammatical gender of the counted organisation nouns (f, m, n; "p" plural-only),
+#: for a qualifier the sources put before them ("40 Irish credit unions").
+GENDER: dict[str, str] = {
+    "organizations": "f", "organisations": "f", "credit unions": "f", "banks": "m", "hospitals": "f",
+    "companies": "f", "firms": "f", "businesses": "f", "schools": "f", "universities": "m", "councils": "f",
+    "municipalities": "f", "agencies": "n", "retailers": "m", "insurers": "m", "clinics": "f", "pharmacies": "f",
+    "school districts": "m",
+}
+#: Qualifiers the sources put before a counted noun, as Ukrainian adjective stems
+#: (hard declension: ірландськ-ий/-а/-е/-і/-их/-ого/-ої). A qualifier not listed
+#: raises MissingLabel: it is never dropped and never drawn in English.
+QUALIFIERS: dict[str, str] = {
+    "irish": "ірландськ", "british": "британськ", "english": "англійськ", "scottish": "шотландськ",
+    "welsh": "валлійськ", "us": "американськ", "u.s.": "американськ", "american": "американськ",
+    "canadian": "канадськ", "australian": "австралійськ", "ukrainian": "українськ", "german": "німецьк",
+    "french": "французьк", "dutch": "нідерландськ", "polish": "польськ", "spanish": "іспанськ",
+    "italian": "італійськ", "swiss": "швейцарськ", "swedish": "шведськ", "danish": "данськ",
+    "norwegian": "норвезьк", "finnish": "фінськ", "belgian": "бельгійськ", "austrian": "австрійськ",
+    "czech": "чеськ", "romanian": "румунськ", "moldovan": "молдовськ", "japanese": "японськ",
+    "korean": "корейськ", "indian": "індійськ", "brazilian": "бразильськ", "mexican": "мексиканськ",
+    "israeli": "ізраїльськ", "european": "європейськ", "regional": "регіональн", "local": "місцев",
+    "rural": "сільськ", "public": "державн", "private": "приватн", "federal": "федеральн",
+    "municipal": "муніципальн", "national": "національн", "small": "невелик", "major": "велик",
+    "large": "велик",
+}
+#: Hard-declension adjective endings by the number's form and the noun's gender.
+_ADJ_END: dict[str, dict[str, str]] = {
+    "one": {"m": "ий", "f": "а", "n": "е", "p": "і"}, "few": dict.fromkeys("mfnp", "і"),
+    "many": dict.fromkeys("mfnp", "их"), "frac": {"m": "ого", "f": "ої", "n": "ого", "p": "их"}}
+
+
+def qualified(qualifier: str, noun: str, value: str, locale: str) -> str:
+    """A counted noun with the qualifier the sources give it, in the form the
+    number takes: "40 Irish credit unions" -> "ірландських кредитних спілок",
+    "1 Irish credit union" -> "ірландська кредитна спілка". English unchanged.
+    A qualifier this table does not know raises (never dropped)."""
+    if locale != "ua":
+        return f"{qualifier} {noun}".strip()
+    base = count(noun, value, locale)
+    if not qualifier.strip():
+        return base
+    form = ("one", "few", "many", "frac")[plural(value)]
+    gender = GENDER.get(noun, "f")
+    words = []
+    for w in qualifier.split():
+        stem = QUALIFIERS.get(w.lower())
+        if stem is None:
+            raise MissingLabel(f"qualifier {w!r}")
+        words.append(stem + _ADJ_END[form][gender])
+    return " ".join(words + [base])
+
+
+#: Agencies the sources name, drawn by their Ukrainian names on a UA image wherever
+#: a story name is shown (FBI -> ФБР). Companies, products and groups never are.
+AGENCIES = frozenset({"FBI", "Europol", "Interpol"})
+
+
+def name(s: str, locale: str) -> str:
+    """A story name as the `locale` image draws it: unchanged, except an agency."""
+    return tr(s, locale) if s in AGENCIES else s
+
+
+#: A formal arrest (a court's custody order, remand), as opposed to police
+#: detaining suspects: "arrested" alone in a report is ЗАТРИМАНО.
+_FORMAL_ARREST = re.compile(r"заарештува\w*|взят\w* під варт|під варту|запобіжн\w* зах\w*|remanded|"
+                            r"formally arrested|court[- ]ordered (?:arrest|detention)|ordered (?:\w+ ){0,3}"
+                            r"(?:arrest|detention|held in custody)", re.I)
+
+
+def arrest_key(text: str) -> str:
+    """The dictionary key for an "ARRESTED" the sources state: ЗААРЕШТОВАНО only
+    for a formal arrest they describe, else ЗАТРИМАНО (taken into custody)."""
+    return "ARRESTED FORMAL" if _FORMAL_ARREST.search(text or "") else "ARRESTED"
+
 #: Technical terms and abbreviations a label table may contain that keep their
 #: established form in Ukrainian (never translated). "SSO" is drawn as "SSO";
 #: only the spelled-out label "SINGLE SIGN-ON" becomes "СИСТЕМА ЄДИНОГО ВХОДУ".
 KEEP = frozenset({"SSO", "CISA KEV", "KEV", "CVE", "CVSS", "eBPF", "DDoS", "MFA", "VPN", "API", "SMS", "IT", "OT",
-                  "Q1", "Q2", "Q3", "Q4", "VM", "2FA", "OS", "RMM", "SSH", "0-DAY", "admin:admin",
-                  # agencies as the sources name them (see the terminology review: ФБР, Європол)
-                  "FBI", "Europol", "Interpol", "US DOJ",
+                  "Q1", "Q2", "Q3", "Q4", "VM", "2FA", "RMM", "SSH", "0-DAY", "admin:admin", "US DOJ",
                   "ICS", "RCE", "HTTP", "HTTPS", "DNS", "TLS", "SQL", "USB", "AWS", "GPU", "CPU"})
 
 _MORE = re.compile(r"^\+(\d+) more$")
@@ -390,15 +464,32 @@ _UNIT = {"M": " млн", "K": " тис.", "B": " млрд"}
 
 
 def figure(value: str, locale: str) -> str:
-    """A figure the renderer formatted with an English unit letter ('~37.6M+',
-    '$2.5M', '40K'), as the `locale` image writes it ('~37,6 млн+', '$2,5 млн').
-    The number itself is the source's; anything else is returned unchanged."""
+    """A figure as the renderer formats it ('~37.6M+', '$2.5M', '40,000', '4,000+'),
+    as the `locale` image writes it ('~37,6 млн+', '$2,5 млн', '40 000', '4 000+',
+    grouped with non-breaking spaces). The number itself is the source's; CVE ids,
+    versions and anything that is not a figure are returned unchanged."""
     if locale != "ua":
         return value
-    m = re.fullmatch(r"(~?)([$€£]?)([\d.,]+)([MKB])(\+?)", value)
+    num = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"    # a figure, never a version ("1.31.9") or an id
+    m = re.fullmatch(r"(~?)([$€£]?)" + num + r"([MKB])(\+?)", value)
+    if m:
+        return f"{m.group(1)}{m.group(2)}{_digits(m.group(3))}{_UNIT[m.group(4)]}{m.group(5)}"
+    m = re.fullmatch(r"(~?)([$€£]?)" + num + r"(\+?)", value)
     if not m:
         return value
-    return f"{m.group(1)}{m.group(2)}{m.group(3).replace('.', ',')}{_UNIT[m.group(4)]}{m.group(5)}"
+    return f"{m.group(1)}{m.group(2)}{_digits(m.group(3))}{m.group(4)}"
+
+
+NBSP = "\u00a0"
+
+
+def _digits(n: str) -> str:
+    """A figure's digits as Ukrainian writes them; the value is unchanged. The
+    renderer formats figures with "," between thousands and "." before decimals:
+    "40,000" -> "40 000" (non-breaking space), "37.6" -> "37,6"."""
+    whole, _, frac = n.partition(".")
+    whole = whole.replace(",", NBSP)
+    return whole + ("," + frac if frac else "")
 
 
 def more(n: int, locale: str) -> str:
@@ -429,5 +520,6 @@ def english_words(labels: Iterable[str], allowed: Iterable[str]) -> list[str]:
     return out
 
 
-__all__ = ["FORMS", "KEEP", "LOCALIZED_SCENES", "MissingLabel", "UA", "count", "english_words", "figure", "fixed_in",
-           "is_localized", "more", "plural", "tr"]
+__all__ = ["AGENCIES", "FORMS", "GENDER", "KEEP", "LOCALIZED_SCENES", "MissingLabel", "NBSP", "QUALIFIERS", "UA",
+           "arrest_key", "count", "english_words", "figure", "fixed_in", "is_localized", "more", "name", "plural",
+           "qualified", "tr"]

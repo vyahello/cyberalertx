@@ -19,6 +19,7 @@ import re
 from ..brief import EditorialBrief
 from ..kit import H, Doc, f, icon
 from .. import type as T
+from ..labels import figure
 
 _OFFLINE = re.compile(r"offline|offlline|shut down|вимкн|відключ")
 _ACCOUNTS = re.compile(r"accounts|обліков")
@@ -99,7 +100,7 @@ def legend(doc: Doc, x: float, y: float, unit: int, color: str, ink: str, size: 
     """'<token> = 100 accounts' with `y` as the baseline."""
     person(doc, x + 12, y - size * 0.95, size * 1.05, color)
     noun = (doc.n("accounts", f"{unit:,}") if doc.locale != "en" else "account" + ("s" if unit != 1 else ""))
-    doc.text(f"= {unit:,} {noun}", x + 34, y, size, ink, "ui")
+    doc.text(f"= {figure(f'{unit:,}', doc.locale)} {noun}", x + 34, y, size, ink, "ui")
 
 
 def power_glyph(doc: Doc, cx: float, cy: float, r: float, color: str, sw: float) -> None:
@@ -128,7 +129,7 @@ def type_column(doc: Doc, brief: EditorialBrief, what: str, col: float) -> None:
     doc.rect(col - 6, 0, 6, H, p.danger)          # the only red edge in the frame
     x0, inner = 64.0, col - 120
     if what == "accounts":
-        label = account_label(brief) or doc.t("accounts")
+        label = figure(account_label(brief), doc.locale) or doc.t("accounts")
         sz = fit_size(label, inner, 168)
         y = 92 + sz * 0.7
         doc.text(label, x0 - 6, y, sz, "#FFFFFF", "display")

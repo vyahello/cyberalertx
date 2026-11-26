@@ -81,6 +81,9 @@ by `test_the_english_svg_is_byte_identical`).
 | PATCHING URGED | РЕКОМЕНДУЮТЬ ВСТАНОВИТИ ОНОВЛЕННЯ |
 | credit unions (after a number) | кредитних спілок (кредитна спілка / кредитні спілки) |
 | malware channel "fake site" | підроблений сайт |
+| FBI / Europol / Interpol (UA image only, wherever drawn) | ФБР / Європол / Інтерпол |
+| OS (weekly recap tile) | ОС |
+| firewalls (end of support) | Брандмауери (the line starts with it: "Брандмауери Gen 6") |
 
 Context decides some words (never one blanket replacement):
 
@@ -95,6 +98,16 @@ Context decides some words (never one blanket replacement):
   keeps 0-DAY.
 - Affected or notified people keep who they are: повідомлені клієнти,
   постраждалі працівники, повідомлених водіїв ... in the number's form.
+- ARRESTED: ЗАТРИМАНО (police took suspects into custody); ЗААРЕШТОВАНО only
+  when the sources describe a formal arrest (remand, a court's custody order,
+  "заарештував", "запобіжний захід") (`labels.arrest_key`).
+- Source qualifiers are never dropped: "40 Irish credit unions" -> "40
+  ірландських кредитних спілок", the adjective agreeing with the noun and the
+  number (`labels.qualified`). A qualifier not in `labels.QUALIFIERS` raises
+  (the UA image is not made) rather than being omitted or drawn in English.
+- Figures keep their value and take Ukrainian digit grouping: 40,000 -> 40 000
+  (non-breaking space), 37.6M -> 37,6 млн. CVE ids and versions are not figures
+  and stay as they are.
 - Numbers: a noun after a figure takes the form the number decides
   (`labels.plural`, `labels.count`, `Doc.n`): 1, 21, 101 -> вразливість;
   2-4, 22-24 -> вразливості; 0, 5-20, 11-14, 25-30 -> вразливостей; after

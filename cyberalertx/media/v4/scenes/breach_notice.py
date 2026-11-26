@@ -441,16 +441,19 @@ def _localized(pl: _Plan, locale: str) -> _Plan:
     if locale == "en":
         return pl
     from dataclasses import replace
-    from ..labels import FORMS, UA, count, figure, tr
+    from ..labels import FORMS, UA, MissingLabel, count, figure, qualified, tr
     noun = pl.noun
     shown = figure(pl.figure, locale) if pl.figure else ""
     if noun:
         if noun not in UA:
-            # the sources' own noun, maybe with a qualifier ("Irish credit unions"): its base noun,
-            # else "organisations" (a qualifier is not drawn in Ukrainian)
-            noun = next((k for k in sorted(FORMS, key=len, reverse=True) if noun.lower().endswith(k)),
-                        "organizations")
-        noun = count(noun, shown, locale) if shown and noun in FORMS else tr(noun, locale)
+            # the sources' own noun with its qualifier ("Irish credit unions"): the qualifier is kept
+            # and agrees with the noun and the number ("40 ірландських кредитних спілок")
+            base = next((k for k in sorted(FORMS, key=len, reverse=True) if noun.lower().endswith(k)), "")
+            if not base:
+                raise MissingLabel(noun)
+            noun = qualified(noun[:len(noun) - len(base)].strip(), base, shown or pl.figure, locale)
+        else:
+            noun = count(noun, shown, locale) if shown and noun in FORMS else tr(noun, locale)
     stamp = (tr(pl.stamp[0], locale), pl.stamp[1]) if pl.stamp else None
     return replace(pl, noun=noun, stamp=stamp, figure=shown)
 

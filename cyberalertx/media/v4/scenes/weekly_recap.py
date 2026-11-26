@@ -31,7 +31,7 @@ _TILES: tuple[tuple[str, str, str], ...] = (
 )
 _FALLBACK = ("server", "browser", "os", "password")
 #: Tile labels that are the renderer's own words (a product name the text gives stays as it is).
-_GENERIC = frozenset({"Server", "Browser", "Fridge", "Robots", "Websites", "Update", "Password"})
+_GENERIC = frozenset({"Server", "Browser", "Fridge", "Robots", "Websites", "Update", "Password", "OS"})
 
 
 def _words(doc: Doc, label: str, flag: str) -> tuple[str, str]:

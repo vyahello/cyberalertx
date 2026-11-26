@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, Palette, background, f, icon, pill, vignette
-from ..labels import fixed_in
+from ..labels import figure, fixed_in
 from . import scene
 from ._editorial import fit_size, grid, primary_product
 from ._objects import ASPECT, DRAW, handset, server
@@ -420,7 +420,7 @@ def _ident_line(doc: Doc, a: _Adv, x: float, y: float, ink: str, muted: str, col
         if len(a.cves) > 1:
             doc.text(doc.t(f"+{len(a.cves) - 1} more"), x + w + 22, y, big * 0.3, muted, "mono")
     elif a.flaws:
-        n = ("~" if a.flaws_approx else "") + a.flaws
+        n = figure(("~" if a.flaws_approx else "") + a.flaws, doc.locale)
         w = doc.text(n, x - 4, y + big * 0.3, big, col, "display", tracking=-big * 0.02)
         # the count belongs to the update that fixes them, not to the status
         doc.text(doc.n("flaws fixed" if a.patched else "flaws", n), x + w + 18, y + big * 0.3, big * 0.36, ink, "ui")
@@ -582,11 +582,11 @@ def _ledger(doc: Doc, a: _Adv, rng: random.Random) -> None:
     b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A", key=_shown(st_label, a), max_w=740)
     if a.sev:
         pill(doc, 80, b.b + 22, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
-    figure = ("~" if a.flaws_approx else "") + a.flaws
+    shown = figure(("~" if a.flaws_approx else "") + a.flaws, doc.locale)
     big = 190
     fy = 720
-    w = doc.text(figure, 74, fy, big, st_col, "display", tracking=-big * 0.03)
-    doc.text(doc.n("flaws fixed" if a.patched else "flaws", figure), 74 + w + 22, fy, 58, "#FFFFFF", "ui")
+    w = doc.text(shown, 74, fy, big, st_col, "display", tracking=-big * 0.03)
+    doc.text(doc.n("flaws fixed" if a.patched else "flaws", shown), 74 + w + 22, fy, 58, "#FFFFFF", "ui")
     if a.cves:
         cw = doc.text(a.cves[0], 80, fy + 92, 40, "#FFFFFF", "mono_bold")
         if len(a.cves) > 1:
@@ -715,7 +715,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
         n = ("~" if a.flaws_approx else "") + a.flaws
         markers = 2 <= _count(a) <= 40
         en += f", with the figure '{n}' flaws" + (", one marker per flaw" if markers else "")
-        ua += f", кількість вразливостей: «{n}»" + (", по позначці на кожну" if markers else "")
+        ua += f", кількість вразливостей: «{figure(n, brief.locale)}»" + (", по позначці на кожну" if markers else "")
     elif comp == "release":
         vs_en = " and ".join(f"'{v}'" for v in a.versions)
         vs_ua = " і ".join(f"«{v}»" for v in a.versions)

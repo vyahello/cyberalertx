@@ -22,7 +22,7 @@ from typing import Callable
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, background, f, vignette
-from ..labels import KEEP, UA, count, figure, tr
+from ..labels import KEEP, UA, arrest_key, count, figure, tr
 from . import scene
 from ._editorial import fit_size, headline_main, product_groups
 
@@ -313,7 +313,7 @@ def _comp_rack(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     handles = _rack(doc, rx, -30, rw, 880, rng)
     # floor shadow line
     doc.rect(rx - 40, 846, rw + 80, 20, "#000", 10, opacity=0.5, extra=f' filter="{doc.blur(12)}"')
-    word = doc.t(_action(brief))          # SEIZED or TAKEN DOWN: the headline's own action
+    word = _shown_action(brief, doc.locale)          # SEIZED or TAKEN DOWN: the headline's own action
     _tape(doc, -40, 250, 1640, 470, word=word, phase=0.15, en_word=_action(brief))
     _tape(doc, -40, 690, 1100, 520, hgt=60, word=word, phase=0.55, en_word=_action(brief))
     # evidence tags down the right rail
@@ -426,6 +426,15 @@ def _head(brief: EditorialBrief) -> str:
     return (brief.headline or headline_main(brief.text)).lower()
 
 
+def _shown_action(brief: EditorialBrief, locale: str) -> str:
+    """The action as the `locale` image shows it: an arrest reads ЗАТРИМАНО
+    (custody) unless the sources describe a formal arrest (ЗААРЕШТОВАНО)."""
+    word = _action(brief)
+    if word == "ARRESTED" and locale != "en":
+        word = arrest_key(brief.text or "")
+    return tr(word, locale)
+
+
 def _action(brief: EditorialBrief) -> str:
     for pat, word in _ACTIONS:
         if re.search(pat, _head(brief)):
@@ -509,7 +518,7 @@ def _comp_exposed(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         px, pw = 250, 560
     else:
         _phone(doc, brief, px, py, pw, ph)
-    word = doc.t(_action(brief))
+    word = _shown_action(brief, doc.locale)
     _tape(doc, -40, 300, 1640, 520, word=word, phase=0.2, en_word=_action(brief))
     _tape(doc, -40, 770, 1000, 610, hgt=60, word=word, phase=0.6, en_word=_action(brief))
     tags = _exposed_tags(brief, doc.locale)
@@ -577,7 +586,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     Ukrainian alt quotes the English words it shows)."""
     loc = brief.locale
     word = _action(brief).lower()
-    word_ua = tr(_action(brief), loc).lower()
+    word_ua = _shown_action(brief, loc).lower()
     if _seizure(brief):
         tags = list(_seized_names(brief))
         tags_ua = list(tags)

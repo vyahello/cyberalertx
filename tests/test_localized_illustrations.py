@@ -135,7 +135,12 @@ def test_both_editions_come_from_the_same_brief(name: str) -> None:
     def tags(d: Any) -> list[str]:
         return [m.group(1) for p in d.parts for m in [re.match(r"</?(\w+)", p)] if m]
     de, du = render_doc(en), render_doc(ua)
-    assert tags(de) == tags(du) and de.focus == du.focus and len(de.labels) == len(du.labels)
+    assert tags(de) == tags(du) and len(de.labels) == len(du.labels)
+    # the crop focus follows the drawn text, so a translated name may move it by a few pixels
+    ef, uf = de.focus, du.focus
+    assert (ef is None) == (uf is None)
+    if ef is not None and uf is not None:
+        assert (uf.x, uf.y, uf.w, uf.h) == pytest.approx((ef.x, ef.y, ef.w, ef.h), abs=12)
 
 
 def test_the_english_image_keeps_its_inputs_hash() -> None:
@@ -194,14 +199,14 @@ def test_names_ids_and_numbers_are_never_translated(name: str) -> None:
             r"\w+ (?:authorities|police|law enforcement|prosecutors)", x) for x in lab.split(" + "))
     for lab in names:
         if bodies(lab):
-            assert all(k in " + ".join(ua) for k in re.findall(r"FBI|Europol|Interpol|US DOJ", lab))
+            assert all(L.tr(k, "ua") in " + ".join(ua) for k in re.findall(r"FBI|Europol|Interpol|US DOJ", lab))
             continue
         assert lab in ua, f"{lab!r} (a name) changed in the UA image"
     def cves(xs: list[str]) -> list[str]:
         return sorted(c for x in xs for c in re.findall(r"CVE-\d{4}-\d{4,7}", x))
 
     def nums(xs: list[str]) -> list[str]:
-        return sorted(re.sub(r"[.,]", "", n) for x in xs for n in re.findall(r"\d+(?:[.,]\d+)*", x))
+        return sorted(re.sub(r"[.,\u00a0]", "", n) for x in xs for n in re.findall(r"\d+(?:[.,\u00a0]\d+)*", x))
     assert cves(en) == cves(ua) and nums(en) == nums(ua)
 
 
@@ -410,15 +415,15 @@ def test_the_nine_remaining_scenes_are_localized() -> None:
 
 
 @pytest.mark.parametrize("name,ua", [
-    ("police_case", ["УГРУПОВАННЯ ВИМАГАЧІВ", "ЗАТРИМАНО", "Влада України + FBI", "ПОНАД $40,5 млн", "викупу"]),
+    ("police_case", ["УГРУПОВАННЯ ВИМАГАЧІВ", "ЗАТРИМАНО", "Влада України + ФБР", "ПОНАД $40,5 млн", "викупу"]),
     ("police_seize", ["ВИЛУЧЕНО", "LummaStealer", "6,4 млн", "викрадених логінів"]),
     ("court_years", ["ТЕРМІН УВ'ЯЗНЕННЯ", "6 років", "ЗАСУДЖЕНО"]),
     ("court_upto", ["ЗАГРОЖУЄ ДО", "21 року", "ЕКСТРАДОВАНО"]),
     ("court_gavel", ["У СУДІ", "ОБВИНУВАЧЕНО"]),
-    ("eos", ["ПІДТРИМКУ ПРИПИНЕНО", "SonicWall", "брандмауери Gen 6", "без оновлень безпеки", "списати й замінити"]),
+    ("eos", ["ПІДТРИМКУ ПРИПИНЕНО", "SonicWall", "Брандмауери Gen 6", "без оновлень безпеки", "списати й замінити"]),
     ("creds", ["МАЙЖЕ 2 МЛРД", "ЛОГІНІВ І ПАРОЛІВ", "СЕРЕД НИХ", "БЛИЗЬКО 400 ТИС.", "ДОКУМЕНТІВ", "ВІДКРИТИЙ ДОСТУП",
                "БЕЗ ПАРОЛЯ", "БЕЗ ШИФРУВАННЯ"]),
-    ("ai_tool", ["ПЕНТЕСТ", "ARTEX", "ПОПЕРЕДЖЕННЯ FBI", "ШІ-інструмент для пентестів", "використовують для зламу",
+    ("ai_tool", ["ПЕНТЕСТ", "ARTEX", "ПОПЕРЕДЖЕННЯ ФБР", "ШІ-інструмент для пентестів", "використовують для зламу",
                  "корпоративних мереж"]),
     ("recap", ["Chrome", "0-DAY", "Сайти", "ЗЛАМАНО", "Пароль", "ЗА ЗАМОВЧУВАННЯМ", "Роботи", "ЗА ЗАМОВЧУВАННЯМ"]),
     ("hpc", ["ВИМКНЕНО", "після порушення безпеки"]),
@@ -437,6 +442,86 @@ def test_a_scene_without_renderer_words_draws_one_file_for_both_editions() -> No
     assert render_v4(b) == render_v4(b.for_locale("ua"))               # content-addressed: one shared file
 
 
+# ---------------------------------------------------------------- final corrections (26 Nov 2026)
+
+def test_agencies_os_and_firewalls_read_ukrainian_only_in_ukrainian() -> None:
+    assert [L.tr(x, "ua") for x in ("FBI", "Europol", "Interpol", "OS", "firewalls")] == [
+        "ФБР", "Європол", "Інтерпол", "ОС", "брандмауери"]
+    assert [L.tr(x, "en") for x in ("FBI", "Europol", "Interpol", "OS")] == ["FBI", "Europol", "Interpol", "OS"]
+    assert L.tr("SSO", "ua") == "SSO"
+    assert "FBI WARNING" in labels(build("ai_tool")) and "ПОПЕРЕДЖЕННЯ ФБР" in labels(build("ai_tool").for_locale("ua"))
+    assert "Нацполіція + ФБР" in labels(build("police_call").for_locale("ua"))
+    assert "National Police + FBI" in labels(build("police_call"))
+    eos = labels(build("eos").for_locale("ua"))
+    assert "Брандмауери Gen 6" in eos and "Gen 6 firewalls" in labels(build("eos"))
+
+
+def test_the_irish_qualifier_is_restored() -> None:
+    b = build("breach_supplier")
+    assert labels(b)[:2] == ["40", "Irish credit unions"]
+    ua = labels(b.for_locale("ua"))
+    assert ua[:2] == ["40", "ірландських кредитних спілок"]
+    assert "«40 ірландських кредитних спілок»" in B.alt_text(b.for_locale("ua"))["ua"]
+
+
+@pytest.mark.parametrize("value,want", [("1", "ірландська кредитна спілка"), ("3", "ірландські кредитні спілки"),
+                                        ("40", "ірландських кредитних спілок"),
+                                        ("21", "ірландська кредитна спілка")])
+def test_a_qualifier_agrees_with_the_noun_and_the_number(value: str, want: str) -> None:
+    assert L.qualified("Irish", "credit unions", value, "ua") == want
+    assert L.qualified("Irish", "credit unions", value, "en") == "Irish credit unions"
+    assert L.qualified("regional", "banks", "2", "ua") == "регіональні банки"
+    assert L.qualified("US", "hospitals", "12", "ua") == "американських лікарень"
+    assert L.qualified("local", "councils", "1", "ua") == "місцева рада"
+
+
+def test_an_unknown_qualifier_is_never_dropped() -> None:
+    with pytest.raises(L.MissingLabel):
+        L.qualified("Zubrowkan", "credit unions", "40", "ua")
+
+
+@pytest.mark.parametrize("text,key", [
+    ("police arrested five suspects in kyiv", "ARRESTED"),
+    ("the fbi arrested the gang members", "ARRESTED"),
+    ("the court remanded the suspect in custody", "ARRESTED FORMAL"),
+    ("суд заарештував підозрюваного", "ARRESTED FORMAL"),
+    ("суд обрав запобіжний захід у вигляді тримання під вартою", "ARRESTED FORMAL"),
+])
+def test_an_arrest_is_custody_unless_the_sources_say_formal_arrest(text: str, key: str) -> None:
+    assert L.arrest_key(text) == key
+    assert L.tr(key, "ua") == ("ЗААРЕШТОВАНО" if key == "ARRESTED FORMAL" else "ЗАТРИМАНО")
+
+
+def test_the_police_tape_says_custody_for_a_police_arrest() -> None:
+    ua = labels(build("police_case").for_locale("ua"))
+    assert "ЗАТРИМАНО" in ua and "ЗААРЕШТОВАНО" not in ua
+    b = B.build(story("Police arrest ransomware gang members; court remands them in custody",
+                      "Police arrested five members of a ransomware gang. The court remanded them in custody.",
+                      key="s:remand", category="ransomware"))
+    assert b.scene == "police_takedown"
+    ua = labels(b.for_locale("ua"))
+    assert "ЗААРЕШТОВАНО" in ua and "ЗАТРИМАНО" not in ua and "ARRESTED" in labels(b)
+    assert "«заарештовано»" in B.alt_text(b.for_locale("ua"))["ua"]
+
+
+@pytest.mark.parametrize("value,want", [
+    ("40,000", "40\u00a0000"), ("~150,000", "~150\u00a0000"), ("4,000+", "4\u00a0000+"),
+    ("1,234,567", "1\u00a0234\u00a0567"),
+    ("265,000", "265\u00a0000"), ("37.6M", "37,6 млн"), ("$40.5M", "$40,5 млн"), ("2.5", "2,5"), ("178+", "178+"),
+    ("40", "40"), ("CVE-2026-55556", "CVE-2026-55556"), ("v2.4.71", "v2.4.71"), ("1.31.9", "1.31.9"),
+])
+def test_ukrainian_figures_group_digits_and_keep_the_value(value: str, want: str) -> None:
+    assert L.figure(value, "ua") == want
+    assert L.figure(value, "en") == value
+    assert re.sub(r"\D", "", L.figure(value, "ua")) == re.sub(r"\D", "", value)      # same digits, same value
+
+
+def test_a_non_breaking_space_is_drawn_as_a_space() -> None:
+    for font in ("ui", "ui_bold", "display", "mono", "mono_bold"):
+        assert T.supported("40\u00a0000", font) == "40\u00a0000"
+        assert T.measure("40\u00a0000", 40, font) == T.measure("40 000", 40, font)
+
+
 # ---------------------------------------------------------------- the dictionary
 
 def test_a_missing_label_fails_loudly() -> None:
@@ -448,7 +533,8 @@ def test_a_missing_label_fails_loudly() -> None:
 
 def test_figures_keep_their_number_and_change_only_the_unit() -> None:
     assert L.figure("~37.6M+", "ua") == "~37,6 млн+" and L.figure("$2.5M", "ua") == "$2,5 млн"
-    assert L.figure("40,000", "ua") == "40,000" and L.figure("$2.5M", "en") == "$2.5M"
+    assert L.figure("40,000", "ua") == "40\u00a0000" and L.figure("$2.5M", "en") == "$2.5M"
+    assert L.figure("40,000", "en") == "40,000"
 
 
 def test_every_ukrainian_label_can_be_drawn_in_every_font() -> None:

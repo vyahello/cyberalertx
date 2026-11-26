@@ -50,7 +50,8 @@ def _sub(model: str, device: str, locale: str) -> str:
     Ukrainian the device type leads ("брандмауери Gen 6")."""
     if locale == "en":
         return " ".join(x for x in (model, device) if x)
-    return " ".join(x for x in (tr(device, locale) if device else "", model) if x)
+    line = " ".join(x for x in (tr(device, locale) if device else "", model) if x)
+    return line[:1].upper() + line[1:]            # the line starts with the device type: "Брандмауери Gen 6"
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:

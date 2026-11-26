@@ -32,6 +32,8 @@ def _fonts() -> dict[str, dict[str, Any]]:
         for ch, (adv, d) in f["glyphs"].items():
             cmds = [(c, [float(v) for v in _NUM.findall(args)]) for c, args in _CMD.findall(d)]
             glyphs[ch] = (adv, cmds)
+        if " " in glyphs:
+            glyphs.setdefault("\u00a0", glyphs[" "])   # a non-breaking space (UA digit groups) sets as a space
         fonts[key] = {**f, "glyphs": glyphs}
     return fonts
 
