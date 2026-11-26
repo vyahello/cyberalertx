@@ -3,17 +3,20 @@
 Both Threads posts of breaking story s:08fc7964163383 ("CISA Adds 10 Known
 Exploited Vulnerabilities to Catalog") were refused at 06:16 EET. The fixture
 is the evidence and the draft exactly as production held them (the rebuilt
-evidence digest matches the stored one). Two of the three causes (wording):
+evidence digest matches the stored one). Three separate causes:
 
 1. 'CVEs' in EN: the plural of a word in the generic technical vocabulary
    (`_TECH` has "CVE") was read as a name the UA post lacked.
 2. 'Catalog' in EN: the writer declared the pair 'KEV Catalog' / 'каталог KEV',
    but the UA text inflects it ("до каталогу KEV") and the pair was matched only
    in its nominative form.
-(A third refusal, '6' in the image alt text, has its own cause and fix.)
+3. '6' in the image alt text: the KEV catalogue image's overflow row
+   "'+6 more'" is the source's total (10) minus the 4 IDs drawn, a number the
+   source implies but never writes.
 
 The negative tests below keep every real check: an unsupported name, a changed
-number, a UA post that drops a name, a pair used in the wrong form are still refused.
+number, a UA post that drops a name, a pair used in the wrong form, a wrong
+overflow count, and any other number in the alt text are still refused.
 """
 from __future__ import annotations
 
@@ -51,10 +54,10 @@ def test_the_evidence_is_the_one_production_checked() -> None:
     assert evidence().digest() == "b3bd5d0e35621281"
 
 
-def test_the_rejected_posts_pass_the_wording_gates() -> None:
+def test_the_rejected_en_and_ua_posts_now_pass_every_gate() -> None:
     review = E.check(draft(), evidence())
-    assert review.problems["equivalence"] == [] and review.scores["en_ua_equivalence"] == 5
-    assert review.problems["accuracy"] == [] and review.problems["integrity"] == []
+    assert review.flat() == [] and review.publishable
+    assert review.scores["en_ua_equivalence"] == 5 and review.scores["image_relevance"] == 5
 
 
 # ---------------------------------------------------------------- 1. "CVEs": vocabulary in the plural
@@ -126,3 +129,38 @@ def test_different_cve_ids_in_en_and_ua_are_still_refused() -> None:
         d["en"]["why"] += " CVE-2026-133275 is one of them."
         d["ua"]["why"] += " CVE-2026-133303 — одна з них."
     assert "equivalence: CVE ids differ between EN and UA" in problems(draft(edit))
+
+
+# ---------------------------------------------------------------- 3. the image's "+N more" row
+
+ALT = FIXTURE["evidence"]["image_alt"]
+
+
+def test_the_overflow_row_that_adds_up_to_the_source_total_passes() -> None:
+    assert "'+6 more'" in ALT["en"] and "«+6 more»" in ALT["ua"]
+    assert E.image_problems(evidence()) == []
+
+
+@pytest.mark.parametrize("wrong", ["+7 more", "+16 more"])
+def test_an_overflow_count_that_does_not_add_up_is_still_refused(wrong: str) -> None:
+    alt = {"en": ALT["en"].replace("+6 more", wrong), "ua": ALT["ua"].replace("+6 more", wrong)}
+    n = wrong.split()[0][1:]
+    assert E.image_problems(evidence(image_alt=alt)) == [f"en image alt text states '{n}', which the source does not",
+                                                         f"ua image alt text states '{n}', which the source does not"]
+
+
+def test_dropping_a_listed_id_breaks_the_sum() -> None:
+    alt = {"en": ALT["en"].replace("CVE-2026-103406, ", ""), "ua": ALT["ua"].replace("CVE-2026-103406 ", "")}
+    assert len(E.image_problems(evidence(image_alt=alt))) >= 1
+
+
+def test_any_other_number_in_the_alt_text_is_still_checked() -> None:
+    alt = {"en": ALT["en"].replace("Illustration: the", "Illustration: 6 servers and the")}
+    assert E.image_problems(evidence(image_alt=alt)) == ["en image alt text states '6', which the source does not"]
+
+
+def test_the_alt_label_exemption_is_unchanged() -> None:
+    """The earlier fix: the renderer's own quoted labels are not names; a quoted name still is."""
+    assert "'EXPLOITED'" in ALT["en"] and E.image_problems(evidence()) == []
+    alt = {"en": ALT["en"].replace("'EXPLOITED'", "'EXPLOITED' by Lazarus")}
+    assert E.image_problems(evidence(image_alt=alt)) == ["en image alt text names 'Lazarus', which the source does not"]

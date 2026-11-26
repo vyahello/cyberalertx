@@ -425,6 +425,24 @@ _LABEL_WORDS = {"SECURITY", "ADVISORY", "EXPLOITED", "PATCH", "PATCHED", "PATCHI
                 "FLAWS", "FLAW", "AFFECTED", "LEAKED", "STOLEN", "RECORDS", "USERS", "ACCOUNTS"}
 
 
+#: A catalogue image's overflow row, as its alt text quotes it: "a row reading '+6 more'" /
+#: "рядок «+6 more»" (media/v4/scenes/vuln_advisory.py: the source's total minus the rows drawn).
+_OVERFLOW = re.compile(r"['«]\+(\d+) more['»]")
+
+
+def _without_overflow(alt: str, allowed: set[str], source_cves: int) -> str:
+    """The alt text without a verified "+N more" row. The row's N is not a
+    number the source states but one it implies: the IDs the image lists plus N
+    must equal a total the source gives (its own count, "Adds 10 Known Exploited
+    Vulnerabilities", or the CVE ids it names). Any other N is kept, and checked."""
+    listed = len(_cves(alt))
+
+    def strip(m: re.Match[str]) -> str:
+        total = int(m.group(1)) + listed
+        return "''" if listed and (str(total) in allowed or total == source_cves) else m.group(0)
+    return _OVERFLOW.sub(strip, alt)
+
+
 def image_problems(ev: Evidence) -> list[str]:
     """The canonical image travels with the post: its alt text (which describes
     what is drawn) must not state a number or a name that neither the source
@@ -433,7 +451,7 @@ def image_problems(ev: Evidence) -> list[str]:
     allowed, ref_l = _numbers(ref) | _numbers(ev.published_label()), _norm_text(ref)
     out: list[str] = []
     for loc, alt in sorted(ev.image_alt.items()):
-        for n in sorted(_numbers(alt) - allowed):
+        for n in sorted(_numbers(_without_overflow(alt, allowed, len(_cves(ev.corpus)))) - allowed):
             out.append(f"{loc} image alt text states '{n}', which the source does not")
         if loc != "en":
             continue                      # names are checked on the EN alt (UA keeps Latin names identical)
