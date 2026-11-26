@@ -59,6 +59,22 @@ story -> one brief (facts, scene, palette, seed) -> one composition
 - Files are content-addressed: a scene that draws no renderer words renders
   identical bytes for both editions and the two records share one file.
 
+## Terminology
+
+The approved renderer terms (26 Nov 2026 review) are in `labels.UA`; changing one
+changes only the UA images that draw it (EN images are pinned byte-identical
+by `test_the_english_svg_is_byte_identical`).
+
+| English label | Ukrainian |
+|---|---|
+| ADVISORY / Advisory | ПОПЕРЕДЖЕННЯ / Попередження |
+| VOICE PHISHING | ГОЛОСОВИЙ ФІШИНГ |
+| SINGLE SIGN-ON | СИСТЕМА ЄДИНОГО ВХОДУ |
+| SSO | SSO (the acronym is never translated or transliterated) |
+
+Further terminology changes need editorial approval; proposals are listed in
+the review that went with the release candidate, not applied.
+
 ## Which image an edition shows
 
 `MediaStore.illustration_for_member(fingerprint, locale)`, behind

@@ -26,6 +26,7 @@ from cyberalertx.media.v4 import brief as B
 from cyberalertx.media.v4 import labels as L
 from cyberalertx.media.v4 import type as T
 from cyberalertx.media.v4.consistency import check_brief
+from cyberalertx.media.v4.render import render as render_v4
 from cyberalertx.media.v4.render import render_doc
 from tests.test_editorial_v4 import story
 
@@ -34,6 +35,9 @@ FIXTURES = [
     ("adv_exploited", "Drupal websites under attack through critical core flaw, CISA warns",
      "Attackers are actively exploiting CVE-2026-132165, a critical vulnerability in Drupal core, CISA warns. "
      "Patches are available.", "vulnerability", "vuln_advisory"),
+    ("adv_fallback", "Hackers exploit critical zero-day flaw, patch now",
+     "Attackers exploit CVE-2026-55556, a critical flaw. Users are urged to patch immediately.", "vulnerability",
+     "vuln_advisory"),
     ("adv_kev", "CISA Adds 10 Known Exploited Vulnerabilities to Catalog",
      "CISA has added 10 new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog, based on evidence of "
      "active exploitation. CVE-2026-133275 Mitel MiCollab. CVE-2023-25914 Danfoss AK-SM 800A. CVE-2026-103406 HPE "
@@ -96,6 +100,21 @@ def test_the_english_image_keeps_its_inputs_hash() -> None:
     legacy = {k: v for k, v in b.hashable().items()}
     assert "locale" not in legacy
     assert B.inputs_hash(b) == hashlib.sha256(json.dumps(legacy, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+# sha256[:16] of each fixture's English SVG as production (12e58d3, before per-edition
+# images) draws it: localization must leave every English image byte-identical.
+EN_SVG = {
+    "adv_exploited": "c2101ce835f77094", "adv_fallback": "260e65f8677b7331", "adv_kev": "888819a0a5c76a64",
+    "adv_patch": "fbe7ffce0bf7190c", "cover_report": "2abeeea1ccdac288", "breach": "f254db5d60ae6214",
+    "breach_supplier": "c3ad38b1436edcc6", "malware": "009d7c35e02b7b6b", "vishing": "7b7d726c75f4fe91",
+    "phish": "f7b89b51c948cbce",
+}
+
+
+@pytest.mark.parametrize("name", IDS)
+def test_the_english_svg_is_byte_identical(name: str) -> None:
+    assert hashlib.sha256(render_v4(build(name)).encode()).hexdigest()[:16] == EN_SVG[name]
 
 
 def test_the_drupal_image_reads_ukrainian() -> None:
@@ -168,6 +187,59 @@ def test_the_ukrainian_alt_text_describes_the_ukrainian_image(name: str) -> None
 def test_text_free_artwork_is_identical_in_both_editions() -> None:
     b = build("phish")
     assert render_doc(b).svg() == render_doc(b.for_locale("ua")).svg()
+
+
+# ---------------------------------------------------------------- approved terminology (26 Nov 2026)
+
+def test_the_three_approved_terms() -> None:
+    assert L.tr("ADVISORY", "ua") == "ПОПЕРЕДЖЕННЯ" and L.tr("Advisory", "ua") == "Попередження"
+    assert L.tr("VOICE PHISHING", "ua") == "ГОЛОСОВИЙ ФІШИНГ"
+    assert L.tr("SINGLE SIGN-ON", "ua") == "СИСТЕМА ЄДИНОГО ВХОДУ"
+    assert L.tr("SSO", "ua") == "SSO"                                   # the acronym is never translated
+
+
+def test_the_advisory_heading_reads_poperedzhennia_and_fits() -> None:
+    b = build("adv_fallback")
+    en, ua = labels(b), labels(b.for_locale("ua"))
+    assert en[0] == "Advisory" and ua[0] == "Попередження"
+    assert not any("Бюлетень" in x or "БЮЛЕТЕНЬ" == x for x in ua)
+    assert ua[1:] == ["ЕКСПЛУАТАЦІЮ ПІДТВЕРДЖЕНО", "КРИТИЧНИЙ", "CVE-2026-55556"]
+
+
+def test_voice_phishing_keeps_sso_and_the_group_name() -> None:
+    ua = labels(build("vishing").for_locale("ua"))
+    assert ua == ["ГОЛОСОВИЙ ФІШИНГ", "Inception", "SSO", "СИСТЕМА ЄДИНОГО ВХОДУ"]
+    assert "ТЕЛЕФОННИЙ ФІШИНГ" not in ua and "ЄДИНИЙ ВХІД" not in ua
+    assert ua.count("SSO") == 1                                         # the compact card keeps the acronym
+
+
+@pytest.mark.parametrize("name", IDS)
+def test_translated_text_never_overlaps_other_text(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Longer Ukrainian labels keep to their space: no two text runs of the UA image
+    overlap unless the same two runs overlap in the English image too."""
+    def runs_of(b: B.EditorialBrief) -> list[tuple[float, float, float, float]]:
+        out: list[tuple[float, float, float, float]] = []
+        real = T.text_path
+
+        def spy(s: str, x: float, y: float, size: float, **kw: Any) -> tuple[str, float]:
+            svg, w = real(s, x, y, size, **kw)
+            if svg:
+                a = kw.get("anchor", "start")
+                x0 = x - w if a == "end" else x - w / 2 if a == "middle" else x
+                out.append((x0, x0 + w, y - size * 0.72, y + size * 0.2))
+            return svg, w
+        monkeypatch.setattr(T, "text_path", spy)
+        render_doc(b)
+        monkeypatch.setattr(T, "text_path", real)
+        return out
+
+    def overlaps(rs: list[tuple[float, float, float, float]]) -> set[tuple[int, int]]:
+        return {(i, j) for i, a in enumerate(rs) for j, c in enumerate(rs) if i < j
+                and a[0] < c[1] - 2 and c[0] < a[1] - 2 and a[2] < c[3] - 2 and c[2] < a[3] - 2}
+    b = build(name)
+    en, ua = runs_of(b), runs_of(b.for_locale("ua"))
+    assert en and len(ua) == len(en)                                    # same composition, same text runs
+    assert overlaps(ua) <= overlaps(en)
 
 
 # ---------------------------------------------------------------- the dictionary

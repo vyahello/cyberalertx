@@ -416,7 +416,7 @@ def _stage(doc: Doc, a: _Adv, rng: random.Random) -> None:
     tall = a.kind in _TALL
     wide = a.kind in _WIDE
     grid(doc, 80, 0.10)
-    size = fit_size(a.name, 150, 900 if tall else 1440)
+    size = fit_size(_name(doc, a), 150, 900 if tall else 1440)
     base = 86 + T.cap_height(size, "display")
     y = base + 30
     if a.others:
@@ -473,7 +473,7 @@ def _bulletin(doc: Doc, a: _Adv, rng: random.Random) -> None:
         doc.rect(sx, sy, sw, 22, col)
         doc.text(doc.t("SECURITY ADVISORY"), sx + 56, sy + 92, 24, ink, "ui_bold", tracking=5)
         doc.line((sx + 56, sy + 116), (sx + sw - 56, sy + 116), ink, 3)
-        size = fit_size(a.name, 136, sw - 112)
+        size = fit_size(_name(doc, a), 136, sw - 112)
         cap = T.cap_height(size, "display")
         doc.text(_name(doc, a), sx + 52, sy + 150 + cap, size, ink, "display", tracking=-size * 0.015)
         y = sy + 150 + cap
@@ -549,7 +549,7 @@ def _ledger(doc: Doc, a: _Adv, rng: random.Random) -> None:
     st_label, st_col = _status(a, p)
     doc.rect(0, 0, 1600, 900, doc.lin([(0, "#151D2E", 1), (1, "#06080E", 1)], 0, 0, 0.35, 1))
     grid(doc, 80, 0.10)
-    size = fit_size(a.name, 140, 820)
+    size = fit_size(_name(doc, a), 140, 820)
     base = 86 + T.cap_height(size, "display")
     doc.text(_name(doc, a), 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     y = base + 30
@@ -603,7 +603,7 @@ def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
     st_label, st_col = _status(a, p)
     doc.rect(0, 0, 1600, 900, doc.lin([(0, "#152420", 1), (1, "#070D0B", 1)], 0, 0, 0.35, 1))
     grid(doc, 80, 0.08)
-    size = fit_size(a.name, 140, 900)
+    size = fit_size(_name(doc, a), 140, 900)
     base = 86 + T.cap_height(size, "display")
     doc.text(_name(doc, a), 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     y = base + 30

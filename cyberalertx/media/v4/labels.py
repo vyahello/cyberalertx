@@ -27,8 +27,8 @@ LOCALIZED_SCENES = frozenset({"vuln_advisory", "dossier", "breach_notice", "malw
 UA: dict[str, str] = {
     # vulnerability advisories and status badges (same words as the UA site's evidence states)
     "SECURITY ADVISORY": "БЮЛЕТЕНЬ БЕЗПЕКИ",
-    "ADVISORY": "БЮЛЕТЕНЬ",
-    "Advisory": "Бюлетень",
+    "ADVISORY": "ПОПЕРЕДЖЕННЯ",
+    "Advisory": "Попередження",
     "EXPLOITED": "ЕКСПЛУАТАЦІЮ ПІДТВЕРДЖЕНО",
     "SUSPECTED EXPLOITATION": "ЙМОВІРНА ЕКСПЛУАТАЦІЯ",
     "PROOF OF CONCEPT": "Є ДОКАЗ КОНЦЕПЦІЇ",
@@ -142,12 +142,13 @@ UA: dict[str, str] = {
     # compromised sites
     "sites": "сайтів",
     # phishing
-    "VOICE PHISHING": "ТЕЛЕФОННИЙ ФІШИНГ",
-    "SINGLE SIGN-ON": "ЄДИНИЙ ВХІД",
+    "VOICE PHISHING": "ГОЛОСОВИЙ ФІШИНГ",
+    "SINGLE SIGN-ON": "СИСТЕМА ЄДИНОГО ВХОДУ",
 }
 
 #: Technical terms and abbreviations a label table may contain that keep their
-#: established form in Ukrainian (never translated).
+#: established form in Ukrainian (never translated). "SSO" is drawn as "SSO";
+#: only the spelled-out label "SINGLE SIGN-ON" becomes "СИСТЕМА ЄДИНОГО ВХОДУ".
 KEEP = frozenset({"SSO", "CISA KEV", "KEV", "CVE", "CVSS", "eBPF", "DDoS", "MFA", "VPN", "API", "SMS", "IT", "OT",
                   "Q1", "Q2", "Q3", "Q4", "VM",
                   "ICS", "RCE", "HTTP", "HTTPS", "DNS", "TLS", "SQL", "USB", "AWS", "GPU", "CPU"})
