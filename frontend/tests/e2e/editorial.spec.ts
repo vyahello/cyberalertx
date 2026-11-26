@@ -7,6 +7,33 @@ import { expect, test, type Page } from "@playwright/test";
 
 const AI_AUTHORSHIP = /AI editorial|editorial pipeline|written by .{0,20}\bAI\b|на основі ШІ|редакційна система/i;
 
+/**
+ * The page's own words: everything the publication writes about itself
+ * (site header and footer, the article's meta line, attribution), without the
+ * story's text. A story may itself be about AI ("інструменти атаки на основі
+ * ШІ", 26 Nov): that is reporting, not a claim of AI authorship, and checking
+ * the whole body made this test depend on which story was first on the
+ * homepage (O51).
+ */
+async function publicationText(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const root = document.body.cloneNode(true) as HTMLElement;
+    const story = [
+      "main article h1", // the story's headline
+      "main article header p", // its standfirst
+      "main article section:not(:has(#sec-sources))", // what happened, why, what to do, facts, ...
+      "main article figure", // the illustration and its credit
+      "main article aside", // at-a-glance facts from the story
+      "section:has(#sec-sources) li", // other outlets' headlines
+      "li:has(a[href*='/threat/'])", // story rows (homepage, topic lists, related)
+      "article:has(a[href*='/threat/'])", // story cards
+      "a[href*='/threat/']", // any other story link text
+    ];
+    for (const sel of story) root.querySelectorAll(sel).forEach((el) => el.remove());
+    return root.textContent ?? "";
+  });
+}
+
 async function firstArticleHref(page: Page, lang: "en" | "ua"): Promise<string> {
   await page.goto(`/${lang}`);
   const href = await page.locator(`a[href^="/${lang}/threat/"]`).first().getAttribute("href");
@@ -21,13 +48,19 @@ for (const lang of ["en", "ua"] as const) {
       await expect(page.locator("h1").first()).toHaveText(
         lang === "en" ? "Cyber threat briefing" : "Огляд кіберзагроз",
       );
-      await expect(page.locator("body")).not.toContainText(AI_AUTHORSHIP);
+      const own = await publicationText(page);
+      expect(own, "the homepage's own text is checked, not empty").toContain(
+        lang === "en" ? "Cyber threat briefing" : "Огляд кіберзагроз",
+      );
+      expect(own).not.toMatch(AI_AUTHORSHIP);
     });
 
     test("article: no AI authorship, no generic background, clear attribution", async ({ page }) => {
       await page.goto(await firstArticleHref(page, lang));
-      const body = page.locator("body");
-      await expect(body).not.toContainText(AI_AUTHORSHIP);
+      await expect(page.locator("#sec-sources")).toBeVisible(); // the article has rendered
+      const own = await publicationText(page);
+      expect(own, "the attribution line is part of the checked text").toContain(lang === "en" ? "Source:" : "Джерело:");
+      expect(own).not.toMatch(AI_AUTHORSHIP);
       await expect(page.getByRole("heading", { name: /Background: this kind of attack|Контекст: такі атаки загалом/ }))
         .toHaveCount(0);
       await expect(page.locator("#sec-sources")).toBeVisible();
