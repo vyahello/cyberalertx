@@ -64,7 +64,7 @@ def _key(doc: Doc, x: float, y: float, s: float, ang: float, holder: str, danger
     # the holder's tag hangs from the bow (not rotated: it hangs by gravity)
     if holder:
         tx, ty = x - s * 0.55, y + s * 0.25
-        tw, th = max(T.measure(holder, 48, "ui_bold") + 70, 300), 150
+        tw, th = max(T.measure(T.supported(holder, "ui_bold"), 48, "ui_bold") + 70, 300), 150
         bx, by = max(70.0, tx - tw * 0.4), ty + s * 1.25
         doc.path(f"M{f(tx)} {f(ty)}C{f(tx - 10)} {f(ty + 60)} {f(bx + 40)} {f(by - 40)} {f(bx + 34)} {f(by + 26)}",
                  stroke="#D9CBA8", sw=3)
@@ -73,7 +73,7 @@ def _key(doc: Doc, x: float, y: float, s: float, ang: float, holder: str, danger
             doc.path(f"M{f(bx + 30)} {f(by)}H{f(bx + tw)}V{f(by + th)}H{f(bx + 30)}L{f(bx)} {f(by + th - 30)}"
                      f"V{f(by + 30)}Z", fill="#F1E8D2")
             doc.circle(bx + 34, by + 26, 8, "#0B111C")
-            doc.text("ISSUED TO", bx + 60, by + 52, 22, "#6E6656", "ui_bold", tracking=3)
+            doc.text(doc.t("ISSUED TO"), bx + 60, by + 52, 22, "#6E6656", "ui_bold", tracking=3)
             doc.text(holder, bx + 58, by + 112, 48, "#14161B", "ui_bold")
             doc.rect(bx + 30, by + th - 14, tw - 30, 14, danger, opacity=0.9)
 
@@ -107,6 +107,7 @@ def dev_supply_chain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> Non
     background(doc, light=(0.62, 0.3))
     text = brief.text or ""
     holder, ext, market = _roles(brief)
+    ext = doc.t(ext) if ext == "Extension" else ext
     attack = brief.status in _ATTACK
     trojan = "trojaniz" in text or "троян" in text
 
@@ -118,7 +119,8 @@ def dev_supply_chain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> Non
     doc.rect(card.x, card.y, card.w, card.h, doc.lin([(0, "#1E2A42", 1), (1, "#111827", 1)], 0, 0, 0.4, 1), 28,
              stroke="#33425F", sw=2)
     if market:                           # only a marketplace the sources name
-        doc.text(market.upper() + " MARKETPLACE", card.x + 64, card.y + 78, 24, "#8C9AB5", "ui_bold", tracking=4)
+        doc.text(market.upper() + " MARKETPLACE" if doc.locale == "en" else f"{doc.t('MARKETPLACE')} {market.upper()}",
+                 card.x + 64, card.y + 78, 24, "#8C9AB5", "ui_bold", tracking=4)
     # extension icon: a generic terminal glyph, not a logo
     ix, iy, isz = card.x + 64, card.y + 118, 150
     doc.rect(ix, iy, isz, isz, doc.lin([(0, "#2C3B5C", 1), (1, "#1B263D", 1)], 0, 0, 1, 1), 32)
@@ -127,11 +129,12 @@ def dev_supply_chain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> Non
     size = fit_size(ext, 120, card.r - (ix + isz + 40) - 50)
     doc.text(ext, ix + isz + 40, iy + 60 + T.cap_height(size, "display") / 2, size, "#FFFFFF", "display",
              tracking=-size * 0.015)
-    doc.text("extension", ix + isz + 44, iy + 150, 30, "#8C9AB5", "ui")
+    doc.text(doc.t("extension"), ix + isz + 44, iy + 150, 30, "#8C9AB5", "ui")
     # the verdict the sources give, as one strong band
     vy = card.y + 330
     verdict = "TROJANIZED" if trojan else ("MALICIOUS VERSION" if attack else "REPORTED")
     doc.rect(card.x, vy, card.w, 116, p.danger if attack or trojan else p.warn)
+    verdict = doc.t(verdict)
     vs = fit_size(verdict, 84, card.w - 128)
     doc.text(verdict, card.x + 64, vy + 58 + T.cap_height(vs, "display") / 2, vs, "#0A0F1A", "display",
              tracking=vs * 0.02)
@@ -143,7 +146,7 @@ def dev_supply_chain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> Non
         doc.path(stripes, stroke=p.danger, sw=9, opacity=0.25, cap="butt")
     for i, w in enumerate((0.62, 0.44, 0.7)):
         doc.rect(card.x + 92, cy + 24 + i * 30, (card.w - 184) * w, 14, "#3A2232", 5)
-    doc.text("contents not described in the reports", card.x + 64, cy + 158, 22, "#C9A0A8", "mono")
+    doc.text(doc.t("contents not described in the reports"), card.x + 64, cy + 158, 22, "#C9A0A8", "mono")
 
     # ---- the stolen key, turned in the listing's publishing lock: only when the
     # sources say a key or token was stolen (never invented for a compromise)
@@ -167,7 +170,10 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     where_en = f" in the {market} marketplace" if market else ""
     where_ua = f" у маркетплейсі {market}" if market else ""
     en = f"Illustration: a listing for the {ext} extension{where_en}, marked '{word}', its contents not described"
-    ua = f"Ілюстрація: сторінка розширення {ext}{where_ua} з позначкою «{word}», вміст не описано"
+    from ..labels import tr
+    loc = brief.locale
+    ext_ua = tr(ext, loc) if ext == "Extension" else ext
+    ua = f"Ілюстрація: сторінка розширення {ext_ua}{where_ua} з позначкою «{tr(word, loc)}», вміст не описано"
     if _key_stated(text):
         en += ", and a stolen key" + (f" tagged {holder}" if holder else "") + " turned in its lock"
         ua += ", і викрадений ключ" + (f" з биркою {holder}" if holder else "") + " у його замку"

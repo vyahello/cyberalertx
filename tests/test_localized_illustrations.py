@@ -99,6 +99,9 @@ FIXTURES = [
     ("recap", "ThreatsDay: Chrome 0-day exploited, hacked sites, default password flaws + 12 More Stories",
      "This week: a Chrome zero-day exploited in the wild, hacked WordPress sites, robots with default passwords.",
      "other", "weekly_recap"),
+    ("dev_ext", "Stolen Anthropic API key used to publish trojanized Claude Code extension on OpenVSX marketplace",
+     "A trojanized Claude Code extension appeared on the OpenVSX marketplace. Anthropic's api key was stolen and used "
+     "to publish it, the key we had issued to Anthropic.", "malware", "dev_supply_chain"),
     ("hpc", "Japan takes Fugaku supercomputer offline after cyberattack",
      "RIKEN took the Fugaku supercomputer offline after a cyberattack on the machine hall systems.", "other",
      "hpc_hall"),
@@ -154,7 +157,7 @@ EN_SVG = {
     "police_call": "87164f932304e0a3", "police_seize": "7a6f797b2b780ade", "ai_tool": "eaf2ca8e66289743",
     "cloud": "a20c618e7ca14c96", "court_years": "d916bc1513aceb3b", "court_upto": "f8343edcbbf4ae33",
     "court_gavel": "a5718c864947f084", "creds": "2047e4cbc1e94227", "eos": "b1051d5a3787c68c",
-    "recap": "bd44fe3162101f11", "hpc": "bd0be244b4d8ad40",
+    "recap": "bd44fe3162101f11", "hpc": "bd0be244b4d8ad40", "dev_ext": "ae344c4af655852c",
 }
 
 
@@ -403,7 +406,7 @@ def test_a_claimed_breach_is_stamped_as_a_claim() -> None:
 
 def test_the_nine_remaining_scenes_are_localized() -> None:
     assert {"mfa_policy", "police_takedown", "ai_offensive_tool", "cloud_breach", "court_case", "credential_exposure",
-            "end_of_support", "weekly_recap", "hpc_hall"} <= L.LOCALIZED_SCENES
+            "end_of_support", "weekly_recap", "hpc_hall", "dev_supply_chain"} <= L.LOCALIZED_SCENES
 
 
 @pytest.mark.parametrize("name,ua", [
@@ -420,6 +423,8 @@ def test_the_nine_remaining_scenes_are_localized() -> None:
     ("recap", ["Chrome", "0-DAY", "Сайти", "ЗЛАМАНО", "Пароль", "ЗА ЗАМОВЧУВАННЯМ", "Роботи", "ЗА ЗАМОВЧУВАННЯМ"]),
     ("hpc", ["ВИМКНЕНО", "після порушення безпеки"]),
     ("mfa", ["Microsoft", "пароль + MFA"]),
+    ("dev_ext", ["МАРКЕТПЛЕЙС OPENVSX", "Claude Code", "розширення", "ЗАРАЖЕНО", "вміст у повідомленнях не описано",
+                 "ВИДАНО", "Anthropic"]),
     ("mfa_default", ["admin:admin", "Zyxel", "без другого фактора"]),
 ])
 def test_a_newly_localized_scene_reads_ukrainian(name: str, ua: list[str]) -> None:

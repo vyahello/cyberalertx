@@ -54,7 +54,7 @@ story -> one brief (facts, scene, palette, seed) -> one composition
   `ransomware_impact`, `third_party_script`, `governance`, and (final pass)
   `mfa_policy`, `police_takedown`, `ai_offensive_tool`, `cloud_breach`,
   `court_case`, `credential_exposure`, `end_of_support`, `weekly_recap`,
-  `hpc_hall`: every scene a live story uses. Longer Ukrainian strings fit by
+  `hpc_hall`, `dev_supply_chain`: every scene a live story uses. Longer Ukrainian strings fit by
   the scenes' existing fit rules, plus: status badges are measured on the
   shown word, right-aligned where the English layout assumed a width, and
   shrunk to the space the layout gives them; a malware tag that would leave
@@ -152,9 +152,9 @@ draws for the story (same inputs hash), so both match. Then set
 `CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1` (read by the API on start). Rollback:
 set it back to 0 (every edition shows the shared image again; the twins stay).
 
-Coverage on the 26 Nov data: every live story with a V4.1 image gets a UA
-record (112), and the 20 V2/V3 images (text-free) stay shared; no live story
-waits for a scene. A scene added later starts without a UA image: add its
+Coverage on the 26 Nov data (132 live stories with an image): every one with
+a V4.1 image gets a UA record (114), and the 18 V2/V3 images (text-free) stay
+shared; no live story waits for a scene. A scene added later starts without a UA image: add its
 labels to `labels.UA` (nouns after a number to `labels.FORMS`), route its words
 through `doc.t` / `doc.n`, add it to `LOCALIZED_SCENES`, then run `localize`
 again.

@@ -22,7 +22,8 @@ from typing import Iterable
 LOCALIZED_SCENES = frozenset({"vuln_advisory", "dossier", "breach_notice", "malware_campaign", "vishing_sso",
                               "credential_phish", "ransomware_impact", "third_party_script", "governance",
                               "mfa_policy", "police_takedown", "ai_offensive_tool", "cloud_breach", "court_case",
-                              "credential_exposure", "end_of_support", "weekly_recap", "hpc_hall"})
+                              "credential_exposure", "end_of_support", "weekly_recap", "hpc_hall",
+                              "dev_supply_chain"})
 
 #: English label -> Ukrainian. Uppercase labels stay uppercase (compact badges);
 #: sentence-case labels stay sentence case.
@@ -222,6 +223,14 @@ UA: dict[str, str] = {
     "incoming call": "вхідний дзвінок",
     "IT SUPPORT": "ІТ-ПІДТРИМКА",
     "servers and domains": "сервери й домени",
+    # dev_supply_chain
+    "ISSUED TO": "ВИДАНО",
+    "MARKETPLACE": "МАРКЕТПЛЕЙС",
+    "Extension": "Розширення",
+    "extension": "розширення",
+    "MALICIOUS VERSION": "ШКІДЛИВА ВЕРСІЯ",
+    "REPORTED": "Є ПОВІДОМЛЕННЯ",
+    "contents not described in the reports": "вміст у повідомленнях не описано",
     # court_case
     "ACQUITTED": "ВИПРАВДАНО",
     "CLEARED": "ЗНЯТО ОБВИНУВАЧЕННЯ",
