@@ -11,6 +11,7 @@ the degrade-and-log pattern used everywhere else.
 """
 from __future__ import annotations
 
+import json
 import logging
 import time
 from typing import Any
@@ -229,9 +230,41 @@ class TelegramPublisher:
             payload["reply_markup"] = reply_markup
         return self._post("sendPhoto", payload)
 
-    def _post(self, method: str, payload: dict[str, Any]) -> int:
+    def send_photo_file(
+        self,
+        chat_id: str,
+        data: bytes,
+        caption: str,
+        *,
+        filename: str = "photo.png",
+        content_type: str = "image/png",
+        parse_mode: str = "HTML",
+        disable_notification: bool = False,
+        reply_markup: dict[str, Any] | None = None,
+    ) -> int:
+        """POST sendPhoto with the image bytes (multipart upload, at most 10 MB).
+        Used when Telegram cannot fetch the public URL itself: the bytes are the
+        ones the preflight just verified. Same failure contract as `send_photo`."""
+        if not data:
+            raise TelegramError("sendPhoto upload needs image bytes", category="missing_media")
+        form: dict[str, Any] = {
+            "chat_id": chat_id,
+            "caption": caption,
+            "parse_mode": parse_mode,
+            "disable_notification": "true" if disable_notification else "false",
+        }
+        if reply_markup:
+            form["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+        return self._post("sendPhoto", form, files={"photo": (filename, data, content_type)})
+
+    def _send(self, method: str, payload: dict[str, Any], files: dict[str, Any] | None) -> httpx.Response:
+        if files is None:
+            return self._client.post(self._url(method), json=payload)
+        return self._client.post(self._url(method), data=payload, files=files)
+
+    def _post(self, method: str, payload: dict[str, Any], files: dict[str, Any] | None = None) -> int:
         try:
-            resp = self._client.post(self._url(method), json=payload)
+            resp = self._send(method, payload, files)
         except httpx.HTTPError as exc:
             raise _transport_error(method, exc) from exc
 
@@ -261,7 +294,7 @@ class TelegramPublisher:
                 )
                 time.sleep(retry_after)
                 try:
-                    resp = self._client.post(self._url(method), json=payload)
+                    resp = self._send(method, payload, files)
                 except httpx.HTTPError as exc:
                     raise _transport_error(method, exc, "retry after 429 ") from exc
                 try:

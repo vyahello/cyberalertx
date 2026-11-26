@@ -175,15 +175,27 @@ class WebsiteDestination:
 _UPDATE_PREFIX = {"en": "🔄 <b>Update</b>", "ua": "🔄 <b>Оновлення</b>"}
 
 
+def _log_photo(stage: str, prepared: Prepared, **fields: Any) -> None:
+    """One structured line per photo step (preflight, sent, refused): job,
+    story, locale, asset and the step's facts. Never a token or a query string."""
+    rec = {"stage": stage, "job_id": prepared.extra.get("job_id", ""), "story": prepared.extra.get("story_key", ""),
+           "locale": prepared.locale, "asset": prepared.extra.get("asset_id", ""), **fields}
+    logger.info("telegram photo %s", json.dumps(rec, ensure_ascii=False, sort_keys=True))
+
+
 class TelegramDestination:
     name = "telegram"
 
     def __init__(self, settings: TelegramSettings, *, ledger_path: Path,
-                 publisher_factory: Callable[[], Any] | None = None) -> None:
+                 publisher_factory: Callable[[], Any] | None = None,
+                 photo_fetch: Callable[[str], Any] | None = None) -> None:
         self.settings = settings
         self.ledger_path = Path(ledger_path)
         self._factory = publisher_factory
         self._publisher: Any = None
+        # The photo preflight's GET (publish/photo_check.py). None = no
+        # preflight (the publisher wires the real one when enabled).
+        self._photo_fetch = photo_fetch if settings.photo_preflight else None
 
     def enabled(self, locale: str) -> bool:
         return bool(self.settings.chat_id_for(locale))
@@ -251,8 +263,70 @@ class TelegramDestination:
             members=list(payload.get("_story_members") or [payload["id"]]),
             extra={"caption": caption, "buttons": buttons, "silent": not notify(payload),
                    "publication_type": job.publication_type,
-                   "photo_required": bool(self.settings.require_illustration)},
+                   "photo_required": bool(self.settings.require_illustration),
+                   "job_id": str(getattr(job, "job_id", "")), "story_key": str(getattr(job, "story_key", "")),
+                   "asset_id": illustration},
         )
+
+    def _preflight(self, prepared: Prepared) -> Any:
+        """The photo preflight for this send, logged; None when it is off."""
+        if self._photo_fetch is None:
+            return None
+        from .photo_check import check_photo
+        check = check_photo(prepared.media_url, self._photo_fetch)
+        _log_photo("preflight", prepared, **check.log_fields())
+        if check.kind == "permanent":
+            logger.error("OPERATOR ACTION NEEDED: telegram photo %s is unusable (%s) for %s",
+                         check.url_path, check.reason, prepared.extra.get("job_id", ""))
+        return check
+
+    def _send_photo(self, client: Any, prepared: Prepared, check: Any, silent: bool,
+                    photo_required: bool) -> tuple[int | None, str]:
+        """sendPhoto by URL; when Telegram cannot fetch a URL the preflight just
+        verified, upload those bytes in the same attempt (a refused photo posted
+        nothing, so this cannot duplicate). Returns (message id or None, media)."""
+        caption, buttons = prepared.extra["caption"], prepared.extra.get("buttons")
+        upload = check is not None and check.ok and bool(check.data) and self.settings.photo_upload_fallback
+
+        def by_upload() -> int:
+            return int(client.send_photo_file(prepared.target, check.data, caption,
+                                              filename=f"{prepared.extra.get('asset_id') or 'photo'}.{check.image_format}",
+                                              content_type=check.content_type.split(";")[0] or "image/png",
+                                              disable_notification=silent, reply_markup=buttons))
+        error: TelegramError | None = None
+        transport = "upload" if upload and check.upload_only else "url"
+        try:
+            if transport == "upload":
+                message_id = by_upload()
+            else:
+                message_id = client.send_photo(prepared.target, prepared.media_url, caption,
+                                               disable_notification=silent, reply_markup=buttons)
+            _log_photo("sent", prepared, transport=transport, message_id=message_id)
+            return message_id, prepared.media_url
+        except TelegramError as exc:
+            error = exc
+        _log_photo("refused", prepared, transport=transport, error_category=error.category,
+                   error=error.description[:160])
+        if error.category not in ("missing_media", "invalid_content"):
+            raise DeliveryError(str(error), category=error.category, retry_after=error.retry_after) from error
+        if error.category == "missing_media" and upload and transport == "url":
+            try:
+                message_id = by_upload()
+                _log_photo("sent", prepared, transport="upload", message_id=message_id)
+                return message_id, prepared.media_url
+            except TelegramError as exc:
+                _log_photo("refused", prepared, transport="upload", error_category=exc.category,
+                           error=exc.description[:160])
+                if exc.category not in ("missing_media", "invalid_content"):
+                    raise DeliveryError(str(exc), category=exc.category, retry_after=exc.retry_after) from exc
+                error = exc
+        if photo_required:
+            # Nothing was posted; retry later rather than post without the image.
+            raise DeliveryError(f"photo refused: {error}", category="temporary") from error
+        # Telegram refused the photo itself — nothing was posted, so the
+        # text post is a safe fallback (never after an unknown outcome).
+        logger.warning("sendPhoto refused (%s) — falling back to text", error)
+        return None, ""
 
     def _already_sent(self, prepared: Prepared) -> bool:
         ledger = PublishLedger(self.ledger_path)          # fresh read: another process may have sent it
@@ -266,23 +340,18 @@ class TelegramDestination:
         silent = bool(prepared.extra.get("silent"))
         message_id: int | None = None
         media_used = ""
+        photo_required = bool(prepared.extra.get("photo_required"))
         if prepared.media_url and prepared.extra.get("caption"):
-            on_sending()
-            try:
-                message_id = client.send_photo(prepared.target, prepared.media_url,
-                                               prepared.extra["caption"], disable_notification=silent,
-                                               reply_markup=prepared.extra.get("buttons"))
-                media_used = prepared.media_url
-            except TelegramError as exc:
-                cat = exc.category
-                if cat not in ("missing_media", "invalid_content"):
-                    raise DeliveryError(str(exc), category=cat, retry_after=exc.retry_after) from exc
-                if prepared.extra.get("photo_required"):
-                    # Nothing was posted; retry later rather than post without the image.
-                    raise DeliveryError(f"photo refused: {exc}", category="temporary") from exc
-                # Telegram refused the photo itself — nothing was posted, so the
-                # text post is a safe fallback (never after an unknown outcome).
-                logger.warning("sendPhoto refused (%s) — falling back to text", exc)
+            check = self._preflight(prepared)
+            if check is not None and not check.ok:
+                if photo_required:
+                    # Nothing was sent: wait (no attempt spent) and look again next run.
+                    raise DeliveryError(f"photo preflight {check.kind}: {check.reason}", category=WAITING,
+                                        retry_after=1200 if check.kind == "temporary" else 3600)
+                logger.warning("photo preflight failed (%s) — sending text", check.reason)
+            else:
+                on_sending()
+                message_id, media_used = self._send_photo(client, prepared, check, silent, photo_required)
         if message_id is None:
             on_sending()
             try:

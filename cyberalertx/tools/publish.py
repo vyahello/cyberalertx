@@ -40,7 +40,10 @@ def _destinations(settings: TelegramSettings) -> dict[str, Any]:
 
     out: dict[str, Any] = {"website": WebsiteDestination(settings.public_base_url)}
     if settings.channels:
-        out["telegram"] = TelegramDestination(settings, ledger_path=DEFAULT_LEDGER_PATH)
+        from ..publish.photo_check import http_fetcher
+        # The photo preflight: fetch each image through the public path before sendPhoto.
+        out["telegram"] = TelegramDestination(settings, ledger_path=DEFAULT_LEDGER_PATH,
+                                              photo_fetch=http_fetcher() if settings.photo_preflight else None)
     out.update(_threads_destinations(settings.public_base_url))
     return out
 

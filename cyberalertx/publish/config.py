@@ -65,6 +65,12 @@ class TelegramSettings:
     # until the media run has produced it; it is never posted image-less and
     # never with a publisher's picture. On by default.
     require_illustration: bool = True
+    # Fetch every photo URL ourselves before sendPhoto (publish/photo_check.py):
+    # a missing, broken or unreachable image waits without spending an attempt.
+    photo_preflight: bool = True
+    # When Telegram still cannot fetch a verified URL ("failed to get HTTP URL
+    # content"), upload the verified bytes in the same attempt.
+    photo_upload_fallback: bool = True
     # When scheduled publishing was (re)activated. Articles published before
     # it are never sent, even if their edition is finished later: no backlog,
     # no replay. None = no cutoff (e.g. a fresh install without the marker).
@@ -124,6 +130,10 @@ def build_telegram_settings() -> TelegramSettings:
         attach_images=(os.getenv("CYBERALERTX_TELEGRAM_ATTACH_IMAGES") or "").strip().lower()
         in ("1", "true", "yes", "on"),
         require_illustration=(os.getenv("CYBERALERTX_TELEGRAM_REQUIRE_ILLUSTRATION") or "1").strip().lower()
+        not in ("0", "false", "no", "off"),
+        photo_preflight=(os.getenv("CYBERALERTX_TELEGRAM_PHOTO_PREFLIGHT") or "1").strip().lower()
+        not in ("0", "false", "no", "off"),
+        photo_upload_fallback=(os.getenv("CYBERALERTX_TELEGRAM_PHOTO_UPLOAD_FALLBACK") or "1").strip().lower()
         not in ("0", "false", "no", "off"),
     )
 
