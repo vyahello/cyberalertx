@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 import time
@@ -437,6 +438,16 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
                    sent_id=args.sent or "", not_sent=args.not_sent, ledger_record=record)
 
 
+def setup_logging() -> None:
+    """Log this package's INFO lines to stderr (the unit's journal): the photo
+    preflight's diagnostics (O69) are INFO and were dropped without this.
+    Everything else stays at WARNING: httpx logs each request URL at INFO, and a
+    Bot API URL carries the bot token."""
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s [%(name)s] %(message)s", stream=sys.stderr)
+    logging.getLogger("cyberalertx").setLevel(logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cyberalertx.tools.publish", description=__doc__.splitlines()[0])
     ap.add_argument("--jobs", default=str(JOBS_PATH), help=argparse.SUPPRESS)
@@ -499,4 +510,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    setup_logging()
     raise SystemExit(main())
