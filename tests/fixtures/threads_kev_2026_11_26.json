@@ -1,0 +1,113 @@
+{
+ "story": "s:08fc7964163383",
+ "note": "Threads drafts rejected 26 Nov 2026 06:16 EET (both accounts); evidence and draft as stored in production",
+ "evidence": {
+  "article_id": "c0fdeca5bfd2c130",
+  "outlet": "CISA Alerts",
+  "headline": "CISA Adds 10 Known Exploited Vulnerabilities to Catalog",
+  "text": "CISA has added 10 new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog , based on evidence of active exploitation. CVE-2023-25914 Danfoss AK-SM 800A Series Path Traversal Vulnerability CVE-2023-25915 Danfoss AK-SM 800A Series Improper Input Validation Vulnerability CVE-2025-41450 Danfoss AK-SM 800A Series Improper Authentication Vulnerability CVE-2026-103406 Hewlett Packard Enterprise (HPE) Juniper Session Smart Conductor and Session Smart Router OS Command Injection Vulnerability CVE-2026-133275 Mitel MiCollab Unrestricted Upload of File with Dangerous Type Vulnerability CVE-2026-133303 Mitel MiCollab XML Injection Vulnerability CVE-2026-133311 Mitel MiCollab Weak Authentication Vulnerability CVE-2026-133323 Mitel MiCollab OS Command Injection Vulnerability CVE-2026-133324 Mitel MiCollab Not Failing Securely Vulnerability CVE-2026-133469 Vates Xen Orchestra Improper Validation of Specified Type of Input Vulnerability These types of vulnerabilities are a frequent attack vector for malicious cyber actors and pose significant risks to the federal enterprise. Binding Operational Directive (BOD) 26-04: Prioritizing Security Updates Based on Risk establishes vulnerability management requirements for Federal Civilian Executive Branch (FCEB) agencies. BOD 26-04 reinforces the importance of the KEV Catalog and requires federal agencies to prioritize rapid remediation of high-risk vulnerabilities, specifically those identified by Common Vulnerabilities and Exposures (CVEs) listed in CISA’s KEV Catalog on publicly exposed assets that grant total control of the asset post-exploitation, while deferring action for lower-risk vulnerabilities. BOD 26-04 further establishes basic expectations for when agencies must check whether threat actors compromised the system before the patch was applied. While BOD 26-04 applies only to FCEB agencies, CISA encourages all organizations to adopt risk-based vulnerability management and prioritize remediation of KEV Catalog vulnerabilities . CISA will continue to add vulnerabilities to the catalog that meet the specified criteria . Aware of an exploited vulnerability not currently listed in the KEV Catalog? Submit it for potential addition through CISA’s KEV Nomination Form . Potential KEV additions must have a CVE ID, evidence of exploitation, and clear mitigation guidance.",
+  "url": "https://www.cisa.gov/news-events/alerts/2026/11/25/cisa-adds-10-known-exploited-vulnerabilities-catalog",
+  "published_at": "2026-11-25T10:00:00+00:00",
+  "edition_titles": [
+   "Mitel, Juniper, Danfoss and Xen Orchestra flaws are under active attack",
+   "CISA підтвердила атаки на Mitel MiCollab, Juniper і ще два продукти"
+  ],
+  "image_alt": {
+   "en": "Illustration: the CISA KEV catalogue marked 'EXPLOITED', listing CVE-2023-25914, CVE-2023-25915, CVE-2025-41450, CVE-2026-103406, and a row reading '+6 more'.",
+   "ua": "Ілюстрація: каталог CISA KEV із позначкою «EXPLOITED», у ньому CVE-2023-25914, CVE-2023-25915, CVE-2025-41450, CVE-2026-103406 і рядок «+6 more»."
+  },
+  "signals": {
+   "exploitation": "confirmed",
+   "compromise": ""
+  }
+ },
+ "draft": {
+  "status": "exploited_in_the_wild",
+  "en": {
+   "hook": "Mitel MiCollab file upload, XML injection and command injection flaws are now in CISA KEV.",
+   "what": "CISA added 10 CVEs to its KEV Catalog on evidence of active exploitation, covering Mitel MiCollab, Danfoss AK-SM 800A, HPE Juniper and Vates Xen Orchestra.",
+   "why": "Patching does not rule out earlier compromise; BOD 26-04 sets when federal agencies must check.",
+   "advice": ""
+  },
+  "ua": {
+   "hook": "Небезпечне завантаження файлів, XML- і командні ін'єкції в Mitel MiCollab тепер у CISA KEV.",
+   "what": "CISA додала 10 CVE до каталогу KEV за доказами активної експлуатації: Mitel MiCollab, Danfoss AK-SM 800A, HPE Juniper і Vates Xen Orchestra.",
+   "why": "Патч не виключає попереднього зламу; BOD 26-04 визначає, коли федеральні відомства мають це перевірити.",
+   "advice": ""
+  },
+  "facts": [
+   {
+    "claim_en": "CISA added 10 vulnerabilities to its KEV Catalog based on evidence of active exploitation.",
+    "claim_ua": "CISA додала 10 вразливостей до каталогу KEV за доказами активної експлуатації.",
+    "quote": "CISA has added 10 new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog , based on evidence of active exploitation."
+   },
+   {
+    "claim_en": "Mitel MiCollab entries include unrestricted file upload, XML injection and OS command injection flaws.",
+    "claim_ua": "Серед записів щодо Mitel MiCollab є небезпечне завантаження файлів, XML-ін'єкція та ін'єкція команд ОС.",
+    "quote": "CVE-2026-133275 Mitel MiCollab Unrestricted Upload of File with Dangerous Type Vulnerability CVE-2026-133303 Mitel MiCollab XML Injection Vulnerability CVE-2026-133311 Mitel MiCollab Weak Authentication Vulnerability CVE-2026-133323 Mitel MiCollab OS Command Injection Vulnerability"
+   },
+   {
+    "claim_en": "Danfoss AK-SM 800A Series flaws are among the additions.",
+    "claim_ua": "Серед доданих є вразливості Danfoss AK-SM 800A Series.",
+    "quote": "CVE-2023-25914 Danfoss AK-SM 800A Series Path Traversal Vulnerability"
+   },
+   {
+    "claim_en": "An HPE Juniper Session Smart flaw is among the additions.",
+    "claim_ua": "Серед доданих є вразливість HPE Juniper Session Smart.",
+    "quote": "CVE-2026-103406 Hewlett Packard Enterprise (HPE) Juniper Session Smart Conductor and Session Smart Router OS Command Injection Vulnerability"
+   },
+   {
+    "claim_en": "A Vates Xen Orchestra flaw is among the additions.",
+    "claim_ua": "Серед доданих є вразливість Vates Xen Orchestra.",
+    "quote": "CVE-2026-133469 Vates Xen Orchestra Improper Validation of Specified Type of Input Vulnerability"
+   },
+   {
+    "claim_en": "BOD 26-04 sets expectations for when federal agencies must check for compromise before the patch was applied.",
+    "claim_ua": "BOD 26-04 визначає, коли федеральні відомства мають перевіряти, чи не було зламу до встановлення патча.",
+    "quote": "BOD 26-04 further establishes basic expectations for when agencies must check whether threat actors compromised the system before the patch was applied."
+   },
+   {
+    "claim_en": "BOD 26-04 applies to Federal Civilian Executive Branch agencies.",
+    "claim_ua": "BOD 26-04 стосується федеральних цивільних органів виконавчої влади.",
+    "quote": "While BOD 26-04 applies only to FCEB agencies"
+   }
+  ],
+  "names": [
+   {
+    "en": "CISA",
+    "ua": "CISA"
+   },
+   {
+    "en": "KEV Catalog",
+    "ua": "каталог KEV"
+   },
+   {
+    "en": "Mitel MiCollab",
+    "ua": "Mitel MiCollab"
+   },
+   {
+    "en": "Danfoss AK-SM 800A",
+    "ua": "Danfoss AK-SM 800A"
+   },
+   {
+    "en": "HPE Juniper",
+    "ua": "HPE Juniper"
+   },
+   {
+    "en": "Vates Xen Orchestra",
+    "ua": "Vates Xen Orchestra"
+   },
+   {
+    "en": "BOD 26-04",
+    "ua": "BOD 26-04"
+   }
+  ],
+  "audience": "",
+  "advice_quote": "",
+  "discussion_prompt": {
+   "en": "When a KEV entry is added after a flaw has been exposed for some time, what evidence should responders look at to decide whether a system was compromised before it was patched?",
+   "ua": "Якщо вразливість потрапляє до KEV після тривалого періоду відкритості, які ознаки варто перевірити, щоб з'ясувати, чи не зламали систему до встановлення патча?"
+  },
+  "omitted": "Individual CVE ids (CVE-2023-25914, CVE-2023-25915, CVE-2025-41450, CVE-2026-103406, CVE-2026-133275, CVE-2026-133303, CVE-2026-133311, CVE-2026-133323, CVE-2026-133324, CVE-2026-133469); the specific flaw types for Danfoss (path traversal, improper input validation, improper authentication), Juniper (OS command injection in Session Smart Conductor and Session Smart Router), Xen Orchestra (improper input type validation) and the other MiCollab entries (weak authentication, not failing securely); BOD 26-04 prioritising publicly exposed assets that grant total control and deferring lower-risk fixes; BOD 26-04 applying only to FCEB agencies; CISA urging all organizations to prioritise KEV remediation; the KEV Nomination Form and its criteria."
+ }
+}

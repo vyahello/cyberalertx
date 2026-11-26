@@ -347,10 +347,37 @@ def _latin_names(text: str) -> set[str]:
         for i, m in enumerate(_LATIN.finditer(sent)):
             w = m.group(0).rstrip(".")
             if (i == 0 and m.start() == 0 and not w.isupper() and not re.search(r"\d|[a-z][A-Z]", w)) \
-                    or w in _PLAIN_EN or w in _TECH or re.sub(r"-[a-z]+$", "", w) in _TECH or len(w) < 2:
+                    or w in _PLAIN_EN or w in _TECH or re.sub(r"-[a-z]+$", "", w) in _TECH or len(w) < 2 \
+                    or (w.endswith("s") and w[:-1] in _TECH):          # "CVEs", "PoCs": vocabulary, plural
                 continue
             out.add(w)
     return out
+
+
+_UA_ENDING = "аеєиіїоуюяьй"
+
+
+def _ua_form_in(form: str, text: str) -> bool:
+    """Whether the UA text contains `form` (a name the writer declared in `names`),
+    allowing Ukrainian case endings on its Cyrillic words: the pair 'KEV Catalog' /
+    'каталог KEV' is in "до каталогу KEV". Latin words (KEV, CISA) must match exactly,
+    the words in order; a Cyrillic word keeps its stem and may take up to 3 letters."""
+    f, t = _norm_text(form), _norm_text(text)
+    if not f:
+        return False
+    if f in t:
+        return True
+    parts = []
+    for w in f.split():
+        if re.fullmatch(r"[а-яіїєґ'’-]{4,}", w):
+            stem = w
+            for _ in range(2):                      # "каталогу", "каталогом": at most two ending letters off
+                if stem[-1] in _UA_ENDING and len(stem) > 3:
+                    stem = stem[:-1]
+            parts.append(re.escape(stem) + r"[а-яіїєґ'’]{0,3}")
+        else:
+            parts.append(re.escape(w))
+    return re.search(r"(?<![\w'’-])" + r"\s+".join(parts) + r"(?![\w'’-])", t) is not None
 
 
 def _stems(text: str) -> set[str]:
@@ -520,9 +547,10 @@ def check(draft: DraftResponse, ev: Evidence, *, url: str = SAMPLE_URL) -> Revie
         p["equivalence"].append("CVE ids differ between EN and UA")
     pairs = [(n.en, n.ua) for n in draft.names]
     for name in _latin_names(texts["en"]):
-        ua_forms = [u for e, u in pairs if _norm_text(name) in _norm_text(e)] + [name]
-        ua_forms += [_UA_FORMS[name]] if name in _UA_FORMS else []
-        if not any(_norm_text(u) in _norm_text(texts["ua"]) for u in ua_forms):
+        declared = [u for e, u in pairs if _norm_text(name) in _norm_text(e)]
+        ua_forms = [name] + ([_UA_FORMS[name]] if name in _UA_FORMS else [])
+        if not any(_norm_text(u) in _norm_text(texts["ua"]) for u in ua_forms) \
+                and not any(_ua_form_in(u, texts["ua"]) for u in declared):
             p["equivalence"].append(f"'{name}' is in EN but not in UA (if UA writes it in Ukrainian, add the "
                                     f"pair to `names`)")
     for name in _latin_names(texts["ua"]):
