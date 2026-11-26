@@ -19,6 +19,7 @@ async function publicationText(page: Page): Promise<string> {
   return page.evaluate(() => {
     const root = document.body.cloneNode(true) as HTMLElement;
     const story = [
+      "script, style, noscript, template", // not shown: JSON-LD and the page's data carry the story text too
       "main article h1", // the story's headline
       "main article header p", // its standfirst
       "main article section:not(:has(#sec-sources))", // what happened, why, what to do, facts, ...
