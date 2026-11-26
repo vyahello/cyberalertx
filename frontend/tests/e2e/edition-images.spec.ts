@@ -7,9 +7,10 @@ import { expect, test, type Page } from "@playwright/test";
  * edition (`media.illustrations[lang]`); `null` there means the neutral
  * fallback, never another edition's picture.
  *
- * Needs API_URL (the API the site reads) to compare with; skipped without it.
+ * Needs E2E_API_URL (the API the site reads) to compare with; skipped without it.
+ * Not API_URL: api-strict.spec.ts points that at its own mock server while it runs.
  */
-const API = process.env.API_URL ?? "";
+const API = process.env.E2E_API_URL ?? "";
 
 async function articleHrefs(page: Page, lang: "en" | "ua", n: number): Promise<string[]> {
   await page.goto(`/${lang}`);
@@ -21,7 +22,7 @@ async function articleHrefs(page: Page, lang: "en" | "ua", n: number): Promise<s
 
 for (const lang of ["en", "ua"] as const) {
   test(`articles show this edition's illustration (${lang})`, async ({ page, request }) => {
-    test.skip(!API, "API_URL is not set");
+    test.skip(!API, "E2E_API_URL is not set");
     test.setTimeout(120_000); // ten article pages, rendered cold on a fresh server
     let checked = 0;
     for (const href of await articleHrefs(page, lang, 10)) {
