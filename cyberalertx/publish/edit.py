@@ -218,7 +218,9 @@ def live_post(channel: str, message_id: int, fetch: Callable[[str], str]) -> tup
     name, page, i = channel[1:], "", -1
     # The page shows a window of about 20 posts that does not always include the one
     # asked for; `before=<id+1>` ends the window at it.
-    for url in (f"https://t.me/s/{name}/{message_id}", f"https://t.me/s/{name}?before={message_id + 1}"):
+    # t.me sometimes answers with a bare contact page: one more try before giving up.
+    for url in (f"https://t.me/s/{name}/{message_id}", f"https://t.me/s/{name}?before={message_id + 1}",
+                f"https://t.me/s/{name}/{message_id}"):
         page = fetch(url)
         i = page.find(f'data-post="{name}/{message_id}"')
         if i >= 0:
@@ -232,6 +234,9 @@ def live_post(channel: str, message_id: int, fetch: Callable[[str], str]) -> tup
     if not m:
         return None
     text = re.sub(r"<br\s*/?>", "\n", m.group(1))
+    # The page's own decoration, not part of the caption: emoji images, hashtag search links.
+    text = re.sub(r'<i class="emoji"[^>]*>\s*(?:<b>)?(.*?)(?:</b>)?\s*</i>', r"\1", text, flags=re.S)
+    text = re.sub(r'<a href="\?q=%23[^"]*"[^>]*>(#[^<]*)</a>', r"\1", text)
     text = re.sub(r'<a href="([^"]+)"[^>]*>', r'<a href="\1">', text)
     text = re.sub(r"<(?!/?(?:a|b|i|code)\b)[^>]+>", "", text)
     buttons = [{"text": html.unescape(re.sub(r"<[^>]+>", "", t)).strip(), "url": html.unescape(u)}

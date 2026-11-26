@@ -264,8 +264,8 @@ def test_apply_refuses_an_ineligible_plan_without_any_call(tmp_path: Path) -> No
 # ---------------------------------------------------------------- posts sent before captions were recorded
 
 LIVE_PAGE = """<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="fake_en/500">
-<div class="tgme_widget_message_text js-message_text" dir="auto">🧩 <b>Old title</b><br/><br/>See
-<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-120705" target="_blank">CVE-2026-120705</a>.</div>
+<div class="tgme_widget_message_text js-message_text" dir="auto"><i class="emoji" style="background-image:url('//telegram.org/img/emoji/40/F09FA7A9.png')"><b>🧩</b></i> <b>Old title</b><br/><br/>See
+<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-120705" target="_blank">CVE-2026-120705</a>.<br/><a href="?q=%23vulnerability">#vulnerability</a></div>
 <div class="tgme_widget_message_inline_keyboard"><a class="tgme_widget_message_inline_button url_button"
 href="https://cyberalertx.com/en/threat/abc" target="_blank"><div class="tgme_widget_message_inline_button_text">📖 Read the full analysis</div></a></div>
 </div></div><div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="fake_en/501">x</div></div>"""
@@ -276,6 +276,7 @@ def test_the_live_caption_can_be_read_from_the_public_channel_page() -> None:
     assert live is not None
     text, buttons = live
     assert E.links(text) == ["https://nvd.nist.gov/vuln/detail/CVE-2026-120705"] and "<b>Old title</b>" in text
+    assert text.startswith("🧩 <b>Old title</b>") and text.endswith("\n#vulnerability")   # page decoration removed
     assert E.button_urls(buttons) == ["📖 Read the full analysis -> https://cyberalertx.com/en/threat/abc"]
     assert E.live_post("-100123", 500, lambda url: LIVE_PAGE) is None          # a private chat id: not public
     assert E.live_post("@fake_en", 777, lambda url: LIVE_PAGE) is None
@@ -283,6 +284,9 @@ def test_the_live_caption_can_be_read_from_the_public_channel_page() -> None:
     urls: list[str] = []
     assert E.live_post("@fake_en", 500, lambda url: urls.append(url) or ("" if len(urls) == 1 else LIVE_PAGE))
     assert urls[1] == "https://t.me/s/fake_en?before=501"
+    tries: list[str] = []                                                      # a contact page twice, then the post
+    assert E.live_post("@fake_en", 500, lambda url: tries.append(url) or (LIVE_PAGE if len(tries) == 3 else "<title>Contact"))
+    assert E.live_post("@fake_en", 500, lambda url: "<title>Contact") is None
 
 
 def test_a_link_removed_by_the_edit_shows_in_the_diff() -> None:
