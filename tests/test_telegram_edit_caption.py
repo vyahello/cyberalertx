@@ -279,6 +279,10 @@ def test_the_live_caption_can_be_read_from_the_public_channel_page() -> None:
     assert E.button_urls(buttons) == ["📖 Read the full analysis -> https://cyberalertx.com/en/threat/abc"]
     assert E.live_post("-100123", 500, lambda url: LIVE_PAGE) is None          # a private chat id: not public
     assert E.live_post("@fake_en", 777, lambda url: LIVE_PAGE) is None
+    # the first page's window misses the post: the `before=` page has it
+    urls: list[str] = []
+    assert E.live_post("@fake_en", 500, lambda url: urls.append(url) or ("" if len(urls) == 1 else LIVE_PAGE))
+    assert urls[1] == "https://t.me/s/fake_en?before=501"
 
 
 def test_a_link_removed_by_the_edit_shows_in_the_diff() -> None:

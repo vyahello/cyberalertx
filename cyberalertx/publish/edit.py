@@ -215,8 +215,14 @@ def live_post(channel: str, message_id: int, fetch: Callable[[str], str]) -> tup
     the public channel page t.me/s/<channel>/<id>. None when not public or not found."""
     if not channel.startswith("@"):
         return None
-    page = fetch(f"https://t.me/s/{channel[1:]}/{message_id}")
-    i = page.find(f'data-post="{channel[1:]}/{message_id}"')
+    name, page, i = channel[1:], "", -1
+    # The page shows a window of about 20 posts that does not always include the one
+    # asked for; `before=<id+1>` ends the window at it.
+    for url in (f"https://t.me/s/{name}/{message_id}", f"https://t.me/s/{name}?before={message_id + 1}"):
+        page = fetch(url)
+        i = page.find(f'data-post="{name}/{message_id}"')
+        if i >= 0:
+            break
     if i < 0:
         return None
     block = page[i:]

@@ -368,7 +368,10 @@ def cmd_edit_caption(args: argparse.Namespace) -> int:
                        prepare=prepare)
     if args.fetch_live and plan.existing_caption is None and plan.chat and plan.message_id:
         import httpx
-        ua = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0"}
+        # t.me serves its preview only to a browser-like request (otherwise a bare contact page).
+        ua = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/140.0 Safari/537.36",
+              "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9"}
         live = E.live_post(plan.chat, plan.message_id,
                            lambda url: httpx.get(url, headers=ua, timeout=15.0, follow_redirects=True).text)
         if live is not None:
