@@ -103,6 +103,8 @@ class Delivery:
     media_url: str = ""
     content_hash: str = ""
     note: str = ""
+    #: Merged into the job's `external_state` (Telegram: the caption and buttons sent).
+    state: dict[str, Any] = field(default_factory=dict)
 
 
 class Destination(Protocol):
@@ -365,8 +367,12 @@ class TelegramDestination:
         PublishLedger(self.ledger_path).record(fingerprint=prepared.url.rsplit("/", 1)[-1],
                                                locale=prepared.locale, channel=prepared.target,
                                                message_id=message_id)
+        # What is live now, for a later edit-caption (publish/edit.py): the exact
+        # caption (or text) and inline keyboard this message was sent with.
+        sent = (prepared.extra.get("caption") or prepared.text) if media_used else prepared.text
         return Delivery(external_id=str(message_id), url=prepared.url, media_url=media_used,
-                        content_hash=prepared.content_hash)
+                        content_hash=prepared.content_hash,
+                        state={"caption": sent, "buttons": prepared.extra.get("buttons") or {}})
 
 
 __all__ = ["DeliveryError", "Delivery", "Destination", "INELIGIBLE", "OPERATOR", "before_activation", "Prepared", "RETRYABLE",

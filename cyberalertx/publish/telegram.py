@@ -257,6 +257,26 @@ class TelegramPublisher:
             form["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
         return self._post("sendPhoto", form, files={"photo": (filename, data, content_type)})
 
+    def edit_caption(
+        self,
+        chat_id: str,
+        message_id: int,
+        caption: str,
+        *,
+        parse_mode: str = "HTML",
+        reply_markup: dict[str, Any] | None = None,
+    ) -> int:
+        """POST editMessageCaption on an existing photo post. Returns its message_id.
+
+        `reply_markup` must be passed to keep the inline keyboard: an edit
+        without it removes the buttons. Same failure contract as `send_photo`;
+        "message is not modified" (a 400) means it already shows this caption."""
+        payload: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id, "caption": caption,
+                                   "parse_mode": parse_mode}
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        return self._post("editMessageCaption", payload)
+
     def _send(self, method: str, payload: dict[str, Any], files: dict[str, Any] | None) -> httpx.Response:
         if files is None:
             return self._client.post(self._url(method), json=payload)

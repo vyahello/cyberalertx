@@ -771,6 +771,8 @@ def run(
             j.status, j.claimed_by, j.lease_until, j.phase = "published", "", "", ""
             j.external_id, j.published_url, j.media_url = d.external_id, d.url, d.media_url
             j.content_hash = d.content_hash or j.content_hash
+            if getattr(d, "state", None):
+                j.external_state = {**j.external_state, **d.state}
             j.last_error = j.error_category = ""
             j.completed_at = _iso(t)
             j.note(t, "published", external_id=d.external_id, **({"note": d.note} if d.note else {}))

@@ -8,6 +8,7 @@
     python -m cyberalertx.tools.publish retry JOB_ID
     python -m cyberalertx.tools.publish reconcile JOB_ID (--sent MESSAGE_ID | --not-sent)
     python -m cyberalertx.tools.publish cancel JOB_ID
+    python -m cyberalertx.tools.publish edit-caption JOB_ID [--fetch-live] [--apply --reason "..."]
     python -m cyberalertx.tools.publish prune [--older-than-days 90]
 
 Only `run --send` and `cycle --send` can deliver anything externally.
@@ -342,6 +343,75 @@ def cmd_retry(args: argparse.Namespace) -> int:
     return _action(retry_job, JobStore(Path(args.jobs)), args.job, _now())
 
 
+def cmd_edit_caption(args: argparse.Namespace) -> int:
+    """Correct a published Telegram photo post in place (publish/edit.py).
+    Dry run unless --apply. Exit: 0 done/eligible, 2 refused, 1 rejected by Telegram, 3 uncertain."""
+    from ..publish import edit as E
+    from ..publish.service import DEFAULT_LEDGER_PATH
+
+    store = JobStore(Path(args.jobs))
+    job = store.get(args.job)
+    settings = build_telegram_settings()
+    tg = _destinations(settings).get("telegram")
+    prepare = None
+    if job is not None and tg is not None:
+        source = _source()
+        item = next((i for i in source.items() if i.fingerprint == job.fingerprint), None)
+        payload = source.payload(item, job.locale) if item is not None else None   # cached render only
+        if payload is not None:
+            payload = {**payload, "_story_members": sorted(set(job.members) | {job.fingerprint})}
+            prepare = lambda: tg.prepare(job, payload)                               # noqa: E731
+    elif job is not None:
+        print("no Telegram channel is configured", file=sys.stderr)
+    ledger = E.ledger_records(Path(args.ledger or DEFAULT_LEDGER_PATH), job.fingerprint, job.locale) if job else []
+    plan = E.plan_edit(job, ledger=ledger, configured_chat=settings.chat_id_for(job.locale) or "" if job else "",
+                       prepare=prepare)
+    if args.fetch_live and plan.existing_caption is None and plan.chat and plan.message_id:
+        import httpx
+        ua = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0"}
+        live = E.live_post(plan.chat, plan.message_id,
+                           lambda url: httpx.get(url, headers=ua, timeout=15.0, follow_redirects=True).text)
+        if live is not None:
+            plan.existing_caption, plan.existing_buttons = live
+            plan.existing_source = "live channel page (visible text and links; formatting approximate)"
+
+    print(f"job        {plan.job_id}")
+    print(f"target     {plan.chat or '?'} message {plan.message_id or '?'} ({plan.locale}, story {plan.story_key})")
+    print(f"eligible   {'yes' if plan.eligible else 'no'}")
+    for r in plan.refusals:
+        print(f"  refused: {r}")
+    for w in plan.warnings:
+        print(f"  note:    {w}")
+    print("\n--- live caption" + (f" ({plan.existing_source})" if plan.existing_source else ""))
+    print(plan.existing_caption if plan.existing_caption is not None else
+          "(not recorded: sent before captions were stored; add --fetch-live to read the public channel page)")
+    print("buttons:", *(E.button_urls(plan.existing_buttons) or ["(unknown)" if plan.existing_buttons is None else "(none)"]),
+          sep="\n  ")
+    print("\n--- proposed caption")
+    print(plan.proposed_caption or "(none)")
+    print("buttons:", *(E.button_urls(plan.proposed_buttons) or ["(none)"]), sep="\n  ")
+    if plan.existing_caption is not None:
+        diff = E.caption_diff(plan.existing_caption, plan.proposed_caption)
+        print("\n--- differences")
+        print("\n".join(diff) if diff else "(none: the live caption already matches)")
+        if plan.existing_buttons is not None and plan.existing_buttons != plan.proposed_buttons:
+            print("buttons differ:", E.button_urls(plan.existing_buttons), "->", E.button_urls(plan.proposed_buttons))
+    if not plan.eligible:
+        return 2
+    if not args.apply:
+        print("\n(dry run: nothing was sent or written; add --apply --reason \"...\" to edit the post)", file=sys.stderr)
+        return 0
+    if not args.reason.strip():
+        print("--apply needs --reason (recorded in the job history)", file=sys.stderr)
+        return 2
+    if not settings.bot_token:
+        print("refusing --apply: no bot token is configured", file=sys.stderr)
+        return 2
+    outcome, detail = E.apply_edit(plan, store, tg._client(), _now(), args.reason.strip())   # type: ignore[union-attr]
+    print(f"\n{outcome}: {detail}")
+    return {"edited": 0, "unchanged": 0, "rejected": 1, "unknown": 3}[outcome]
+
+
 def cmd_cancel(args: argparse.Namespace) -> int:
     from ..publish.orchestrator import cancel_job
     return _action(cancel_job, JobStore(Path(args.jobs)), args.job, _now(), args.reason)
@@ -399,6 +469,14 @@ def main(argv: list[str] | None = None) -> int:
     rt = sub.add_parser("retry", help="re-queue a failed or cancelled job")
     rt.add_argument("job")
     rt.set_defaults(fn=cmd_retry)
+    ec = sub.add_parser("edit-caption", help="correct a published Telegram photo post in place (dry run unless --apply)")
+    ec.add_argument("job")
+    ec.add_argument("--apply", action="store_true", help="send editMessageCaption and record it")
+    ec.add_argument("--reason", default="", help="why (required with --apply; kept in the job history)")
+    ec.add_argument("--fetch-live", action="store_true",
+                    help="read the live caption from the public channel page when none is recorded")
+    ec.add_argument("--ledger", default="", help="publication ledger (default: data/telegram_published.jsonl)")
+    ec.set_defaults(fn=cmd_edit_caption)
     c = sub.add_parser("cancel", help="cancel a job that has not been delivered")
     c.add_argument("job")
     c.add_argument("--reason", default="operator")
