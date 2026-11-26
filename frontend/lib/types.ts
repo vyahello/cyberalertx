@@ -255,16 +255,24 @@ export interface LocalizedThreatPost {
   /** Media Engine assets (cyberalertx/media). Present only when an editorial
    *  illustration exists and is validated; branded cards need no field. */
   media?: {
-    illustration?: {
-      asset_id: string;
-      width: number;
-      height: number;
-      alt: Partial<Record<Locale, string>>;
-      generated: true;
-      /** Credit line of a verified library photograph (media/v4/library). */
-      credit?: Partial<Record<Locale, string>>;
-    };
+    /** The English (or shared) illustration, for readers of a single image. */
+    illustration?: Illustration;
+    /** Each edition's own image: UA labels on the UA image; `null` = this
+     *  edition has none yet (never another edition's words). Read with
+     *  `editionIllustration` (lib/illustration.ts). */
+    illustrations?: Partial<Record<Locale, Illustration | null>>;
   };
+}
+
+/** A validated editorial illustration (cyberalertx/media). */
+export interface Illustration {
+  asset_id: string;
+  width: number;
+  height: number;
+  alt: Partial<Record<Locale, string>>;
+  generated: true;
+  /** Credit line of a verified library photograph (media/v4/library). */
+  credit?: Partial<Record<Locale, string>>;
 }
 
 /** One outlet's original article about a story we've collapsed. */

@@ -111,7 +111,9 @@ def test_promote_publishes_only_approved_candidates_and_keeps_old_urls(prod: Any
     before = C.illustrations(store)
     out = C.promote(session, ["s:new1"], items=[s.anchor for s in stories], store=store, now=NOW)
     after = C.illustrations(store)
-    assert {a for a in after if after[a] != before[a]} == {"illus:s:new1"}  # nothing else changed
+    # nothing else changed: the approved image and its UA twin
+    assert {a for a in set(after) | set(before) if after.get(a) != before.get(a)} <= {"illus:s:new1", "illus:s:new1:ua"}
+    assert after["illus:s:new1"] != before["illus:s:new1"]
     a = store.get("illus:s:new1")
     m = C._read(session / C.MANIFEST, {})["s:new1"]
     assert a is not None and a.generation_model == "cax-editorial-4" and a.storage_key.startswith(m["svg_sha256"])

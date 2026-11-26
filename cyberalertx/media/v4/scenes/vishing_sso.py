@@ -112,7 +112,7 @@ def vishing_sso(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     p = doc.pal
     background(doc, light=(0.45, 0.2))
     group = _group(brief)
-    kicker = "VOICE PHISHING"
+    kicker = doc.t("VOICE PHISHING")
     doc.text(kicker, 150, 150, 30, p.accent, "ui_bold", tracking=4)
     if group:
         size = fit_size(group, 64, 520, "display")
@@ -131,6 +131,6 @@ def vishing_sso(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         doc.path(f"M{f(cx + 430)} {f(cy + 210)}C{f(cx + 480)} {f(cy + 210)} {f(apps_x - 60)} {f(ay + 52)} "
                  f"{f(apps_x)} {f(ay + 52)}", stroke=p.line, sw=4, dash="4 10")
         _app(doc, apps_x, ay, k)
-    pill(doc, cx, cy + 470, "SINGLE SIGN-ON", fg=p.on_surface, bg=p.surface2, size=22, font="ui_bold", pad=14)
+    pill(doc, cx, cy + 470, doc.t("SINGLE SIGN-ON"), fg=p.on_surface, bg=p.surface2, size=22, font="ui_bold", pad=14)
     doc.focus = Box(110, 100, 1430, 805)
     _ = rng

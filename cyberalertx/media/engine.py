@@ -37,7 +37,7 @@ from .illustrations import (
     build_prompt,
     eligibility,
 )
-from .renderer import plan_for
+from .renderer import V4, plan_for
 from .renderer import active as plan_renderer
 from .renderer import render as render_plan
 
@@ -354,8 +354,21 @@ def run(
         asset.generation_model, asset.cost_usd = img.model, img.cost_usd
         asset.variants, asset.public_url = urls, urls["og"]
         asset.status, asset.last_error = "validated", ("; ".join(errors) if errors else "")
+        if img.model == plan.renderer and plan.renderer == V4:
+            asset.locale = "en"                              # its words are English (labels.py)
         store.put(asset)
         res.generated.append(story.key)
+        # A new or redrawn V4.1 image gets its UA twin in the same run (same facts
+        # and composition, Ukrainian words). Existing images are never touched
+        # here: that is the explicit `tools.media localize` step.
+        got = localize_variant(store, story, plan, asset) if asset.locale == "en" else "not V4"
+        if got.startswith("failed"):
+            res.failed.append({"story_key": story.key, "error": got, "attempt": 1, "renderer": V4,
+                               "articles": members, "kept_previous_image": True, "locale": "ua"})
+        if got in ("not V4", "not localized") or got.startswith("failed"):
+            # The UA twin of the previous drawing would no longer match: retire it
+            # (kept, not served); the UA edition falls back until it has a new one.
+            _retire_twin(store, story.key, f"the English image was redrawn ({img.model}, {got})", now)
         res.cost_usd += img.cost_usd
         _record_usage(store, {"at": now.isoformat(), "story_key": story.key, "method": img.method,
                               "model": img.model, "ok": True, "cost_usd": img.cost_usd,
@@ -394,11 +407,115 @@ def _release_stale_members(store: MediaStore, stories: Sequence[Any],
     return released
 
 
-def illustration_payload(store: MediaStore, fingerprint: str) -> dict[str, Any] | None:
-    """The `media.illustration` block the public API adds to a post — only for
-    a validated illustration of the story this article belongs to. The website
-    (hero, cards, article) and Telegram/Threads all read this one block."""
-    a = store.illustration_for_member(fingerprint)
+def _retire_twin(store: MediaStore, story_key: str, why: str, now: datetime) -> None:
+    twin = store.get(f"illus:{story_key}:ua")
+    if twin is not None and twin.status in ("validated", "published"):
+        twin.status, twin.last_error = "superseded", f"superseded {now.isoformat(timespec='seconds')}: {why}"[:500]
+        store.put(twin)
+
+
+def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAsset, *,
+                     dry_run: bool = False) -> str:
+    """Create or refresh the UA variant `illus:<story>:ua` of a V4.1 image: the
+    same brief drawn with the renderer's Ukrainian words (media/v4/labels.py).
+
+    Returns what happened: "created", "updated", "current", "dry run",
+    "not localized" (its scene has no Ukrainian words yet: the UA edition shows
+    no image until it has), "not V4" (V2/V3 artwork has no text and is shared),
+    or "failed: ...". Files are content-addressed: artwork without renderer
+    words renders identical bytes and shares the English file."""
+    if plan.renderer != V4 or en_asset.generation_model != V4:
+        return "not V4"
+    from .renderer import Plan
+    from .v4 import brief as v4
+    from .v4.labels import is_localized
+    if not is_localized(plan.brief.scene):
+        return "not localized"
+    ub = plan.brief.for_locale("ua")
+    h = v4.inputs_hash(ub)
+    aid = f"illus:{story.key}:ua"
+    cur = store.get(aid)
+    members = sorted(m.fingerprint for m in story.members)
+    if cur is not None and cur.content_hash == h and cur.status in ("validated", "published"):
+        if cur.members != members and not dry_run:
+            cur.members = members
+            store.put(cur)
+        return "current"
+    if dry_run:
+        return "dry run"
+    try:
+        data = render_plan(Plan(V4, ub, v4.alt_text(ub), h))
+        sha, mime, w, ht = store.save_bytes(data, declared_mime="image/svg+xml")
+    except Exception as exc:                       # never breaks the English image or the run
+        return f"failed: {type(exc).__name__}: {exc}"[:300]
+    key = f"{sha}.{ALLOWED_MIME[mime]}"
+    prev = [] if cur is None else [k for k in [cur.storage_key, *cur.previous_storage_keys] if k and k != key][:3]
+    urls = _illustration_urls(sha)
+    store.put(MediaAsset(
+        asset_id=aid, story_key=story.key, asset_type="editorial_illustration", locale="ua",
+        storage_key=key, previous_storage_keys=prev, public_url=urls["og"], variants=urls, mime_type=mime,
+        width=w, height=ht, file_size=len(data), alt_text=v4.alt_text(ub), source=plan.source,
+        license=plan.license, credit=dict(plan.credit), generation_method="svg", generation_model=V4,
+        prompt_version=en_asset.prompt_version, content_hash=h, members=members, status="validated",
+        attempts=1))
+    return "updated" if cur is not None else "created"
+
+
+def localize_existing(items: Sequence[Any], *, store: MediaStore | None = None, sheets: Any = None, posts: Any = None,
+                      now: datetime | None = None, apply: bool = False, limit: int = 0,
+                      only: frozenset[str] | None = None) -> dict[str, Any]:
+    """The migration step for images drawn before per-edition images: give each
+    live story's current V4.1 image its UA twin (`localize_variant`). Dry run
+    unless `apply`; at most `limit` new twins (0 = no limit); `only` = these
+    story keys. English records are never changed. A twin is made only when the
+    stored English image is what the current code draws for the story (same
+    inputs hash), so the two images match; others are reported, not touched."""
+    from ..intel.engine import run as intel_run
+    store = store or MediaStore()
+    now = now or datetime.now(timezone.utc)
+    intel = intel_run(list(items), now=now, sheets=sheets, posts=posts, write=False)
+    rows: list[dict[str, str]] = []
+    made = 0
+    for story in sorted(intel.stories, key=lambda st: st.anchor.published_at, reverse=True):
+        if only is not None and story.key not in only:
+            continue
+        en = store.get(f"illus:{story.key}")
+        if en is None or en.status not in ("validated", "published"):
+            continue
+        row = {"story": story.key, "asset": en.storage_key[:16], "renderer": en.generation_model}
+        if en.generation_model != V4:
+            rows.append({**row, "result": "shared (no text in the artwork)"})
+            continue
+        plan = plan_for(story)
+        if plan.renderer != V4 or plan.inputs_hash != en.content_hash:
+            rows.append({**row, "result": "not current (the English image is redrawn first)"})
+            continue
+        row["scene"] = plan.brief.scene
+        if limit and made >= limit and apply:
+            rows.append({**row, "result": "left for the next batch"})
+            continue
+        got = localize_variant(store, story, plan, en, dry_run=not apply)
+        if got in ("created", "updated", "dry run"):
+            made += 1
+            if got == "dry run":
+                got = "would create"
+        if apply and got in ("created", "updated") and en.locale != "en":
+            en.locale = "en"                      # the legacy record's words are English: say so
+            store.put(en)
+        ua = store.get(f"illus:{story.key}:ua")
+        rows.append({**row, "result": got, **({"ua_asset": ua.storage_key[:16]} if ua is not None and apply else {})})
+    by: dict[str, int] = {}
+    for r in rows:
+        by[r["result"]] = by.get(r["result"], 0) + 1
+    return {"applied": apply, "by_result": by, "stories": rows}
+
+
+def illustration_payload(store: MediaStore, fingerprint: str, locale: str = "en") -> dict[str, Any] | None:
+    """The illustration block the public API adds to a post for one edition —
+    only for a validated illustration of the story this article belongs to.
+    The website (hero, cards, article) and Telegram/Threads all read it, each
+    for the edition it serves (`media.illustrations[locale]`)."""
+    a = store.illustration_for_member(fingerprint, locale)
     if a is None:
         return None
     out: dict[str, Any] = {"asset_id": a.storage_key.split(".")[0][:16], "width": a.width, "height": a.height,
@@ -474,4 +591,4 @@ def backfill_plan(items: Sequence[NewsItem], *, store: MediaStore | None = None,
 
 
 __all__ = ["Budget", "ILLUSTRATION_SIZE", "ILLUSTRATION_VARIANTS", "MediaRunResult", "backfill_plan",
-           "illustration_payload", "run", "spent"]
+           "illustration_payload", "localize_existing", "localize_variant", "run", "spent"]

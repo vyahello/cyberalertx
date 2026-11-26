@@ -17,7 +17,7 @@ def rng_for(brief: EditorialBrief) -> random.Random:
 def render_doc(brief: EditorialBrief) -> Doc:
     """The finished document; `doc.labels` lists the text it shows."""
     scenes = load_all()
-    doc = Doc(PALETTES.get(brief.palette, PALETTES["midnight"]))
+    doc = Doc(PALETTES.get(brief.palette, PALETTES["midnight"]), locale=getattr(brief, "locale", "en"))
     fn = scenes.get(brief.scene) or scenes[FALLBACK.id]
     fn(doc, brief, rng_for(brief))
     doc.grain(0.06 if doc.pal.dark else 0.05)

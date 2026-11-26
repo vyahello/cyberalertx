@@ -535,11 +535,25 @@ def test_without_comfyui_every_story_gets_a_free_svg(monkeypatch: pytest.MonkeyP
     assert usage[0]["ok"] is True and usage[0]["method"] == "svg" and usage[0]["cost_usd"] == 0
 
 
-def test_one_canonical_asset_per_story_shared_by_both_languages(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_one_canonical_asset_per_story_and_edition(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """One English image per story; a V4.1 image whose scene sets words gets one UA
+    twin (labels.py), never a second unrelated drawing."""
+    from cyberalertx.media.v4.labels import is_localized
     s = critical_story()
     s.posts = {"en": tpost(), "ua": tpost()}
     res, store = _run(monkeypatch, tmp_path, None, stories=[s])
-    assert res.generated == ["s:crit"] and len([a for a in store.all() if a.asset_type == "editorial_illustration"]) == 1
+    ill = {a.asset_id: a for a in store.all() if a.asset_type == "editorial_illustration"}
+    en = ill["illus:s:crit"]
+    assert res.generated == ["s:crit"] and [k for k in ill if not k.endswith(":ua")] == ["illus:s:crit"]
+    if en.generation_model == "cax-editorial-4" and is_localized(_scene_of(s)):
+        assert set(ill) == {"illus:s:crit", "illus:s:crit:ua"} and ill["illus:s:crit:ua"].locale == "ua"
+    else:
+        assert set(ill) == {"illus:s:crit"}
+
+
+def _scene_of(story: Any) -> str:
+    from cyberalertx.media.v4 import brief as B
+    return B.build(story).scene
 
 
 def test_a_healthy_local_worker_is_used_and_recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

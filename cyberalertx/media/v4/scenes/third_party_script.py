@@ -18,6 +18,7 @@ import re
 from .. import type as T
 from ..brief import EditorialBrief, mentions
 from ..kit import Box, Doc, W, H, f
+from ..labels import figure
 from . import scene
 
 _ATTACK = ("exploited", "confirmed", "attacks_observed", "compromise")
@@ -131,8 +132,8 @@ def third_party_script(doc: Doc, brief: EditorialBrief, rng: random.Random) -> N
     count = str(brief.facts.get("sites") or "")
     if count:
         label = count + ("+" if brief.facts.get("sites_plus") else "")
-        doc.text(label, 70, 150, 120, "#FFFFFF", "display")
-        doc.text("sites", 74, 200, 40, "#C9D3E3", "ui")
+        doc.text(figure(label, doc.locale), 70, 150, 120, "#FFFFFF", "display")
+        doc.text(doc.t("sites"), 74, 200, 40, "#C9D3E3", "ui")
     visitors = tainted and re.search(r"visitors|відвідувач", brief.text or "") is not None
     if visitors:
         # the payload reaching the people who load the near pages

@@ -1,3 +1,4 @@
+import { editionIllustration } from "@/lib/illustration";
 import { Newspaper } from "lucide-react";
 import { TOPIC_ICON } from "@/components/marks/CategoryKicker";
 import { TOPIC_TEXT, topicOf } from "@/lib/presentation";
@@ -26,7 +27,7 @@ interface Props {
  */
 export function StoryVisual({ post, lang, variant, eager = false, className = "" }: Props) {
   const { width, height, aspect } = SIZE[variant];
-  const ill = post.media?.illustration;
+  const ill = editionIllustration(post, lang);
   const cls = `block h-auto w-full bg-ground-raised object-cover ${aspect} ${className}`;
   if (!ill) {
     // No validated illustration: a neutral mark of the story's kind, never a

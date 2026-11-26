@@ -21,6 +21,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from ..media.assets import edition_illustration
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -265,7 +266,7 @@ def story_post(payload: dict[str, Any], locale: str, base: str) -> dict[str, Any
 
     url = deep_link(base, locale, str(payload["id"]))
     post = render_post(payload, locale=locale, url=url)
-    ill = (payload.get("media") or {}).get("illustration") or {}
+    ill = edition_illustration(payload, locale)
     if not ill.get("asset_id"):
         raise ValueError("the story has no canonical illustration yet")
     return {"text": post.text, "length": threads_length(post.text), "url": url,
@@ -413,7 +414,7 @@ def cmd_editorial_review(args: argparse.Namespace, *, provider: Any = None) -> i
         for loc in ("en", "ua"):
             url = deep_link(base, loc, pid)
             text = E.compose(resp, loc, outlet=ev.outlet, url=url)
-            ill = (payloads[loc].get("media") or {}).get("illustration") or {}
+            ill = edition_illustration(payloads[loc], loc)
             try:
                 old = story_post(payloads[loc], loc, base)["text"]
             except ValueError:

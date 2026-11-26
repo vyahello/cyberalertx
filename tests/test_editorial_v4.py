@@ -193,11 +193,16 @@ def test_different_stories_of_one_scene_differ() -> None:
     assert a != b
 
 
-def test_image_text_is_paths_and_ascii_only() -> None:
+def test_image_text_is_paths_latin_and_cyrillic() -> None:
+    """Text is set as paths. Latin and Cyrillic (the UA edition's labels, labels.py)
+    are available in every font; any other script is dropped, never drawn as boxes."""
     svg, w = T.text_path("Fugaku — 4,000+", 0, 50, 20, font="display")
     assert svg.startswith("<path") and w > 0
-    assert T.supported("Хакери Fugaku", "ui") == " Fugaku"
-    assert T.text_path("Хакери", 0, 0, 20)[0] == ""
+    assert T.supported("Хакери Fugaku", "ui") == "Хакери Fugaku"
+    for font in ("display", "ui", "ui_bold", "mono", "mono_bold"):
+        assert T.supported("ЕКСПЛУАТАЦІЮ ПІДТВЕРДЖЕНО їжак «Ґ»", font) == "ЕКСПЛУАТАЦІЮ ПІДТВЕРДЖЕНО їжак «Ґ»"
+        assert T.text_path("БЮЛЕТЕНЬ", 0, 0, 20, font=font)[0].startswith("<path")
+    assert T.supported("漢字 Fugaku", "ui") == " Fugaku"
     assert T.fit("a very long identifier string", 16, 80, "mono").endswith("…")
 
 
@@ -246,14 +251,15 @@ def test_switching_renderers_never_replaces_images_by_itself(monkeypatch: pytest
     anchors = [s.anchor for s in stories]
     monkeypatch.setenv("CYBERALERTX_ILLUSTRATION_RENDERER", "svg-3")
     assert len(engine.run(anchors, store=store, now=NOW).generated) == 2
-    v3 = {a.asset_id: a.storage_key for a in store.all() if a.asset_type == "editorial_illustration"}
+    v3 = {a.asset_id: a.storage_key for a in store.all() if a.asset_type == "editorial_illustration"
+          and a.locale != "ua"}
 
     monkeypatch.delenv("CYBERALERTX_ILLUSTRATION_RENDERER", raising=False)    # the release default: V4.1
     assert engine.run(anchors, store=store, now=NOW).generated == []          # deploying never replaces images
     plan = engine.backfill_plan(anchors, store=store)
     assert plan["to_generate"] == 2 and plan["renderer"] == "cax-editorial-4"
     assert len(engine.run(anchors, store=store, now=NOW, upgrade_renderer=True).generated) == 2
-    v4 = {a.asset_id: a for a in store.all() if a.asset_type == "editorial_illustration"}
+    v4 = {a.asset_id: a for a in store.all() if a.asset_type == "editorial_illustration" and a.locale != "ua"}
     assert all(a.generation_model == "cax-editorial-4" and a.storage_key != v3[k] for k, a in v4.items())
     assert all(v3[k] in a.previous_storage_keys for k, a in v4.items())       # old URLs keep working
 
@@ -261,7 +267,10 @@ def test_switching_renderers_never_replaces_images_by_itself(monkeypatch: pytest
     monkeypatch.setenv("CYBERALERTX_ILLUSTRATION_RENDERER", "svg-3")
     assert engine.run(anchors, store=store, now=NOW).generated == []
     engine.run(anchors, store=store, now=NOW, upgrade_renderer=True)
-    assert {a.asset_id: a.storage_key for a in store.all() if a.asset_type == "editorial_illustration"} == v3
+    assert {a.asset_id: a.storage_key for a in store.all() if a.asset_type == "editorial_illustration"
+            and a.locale != "ua"} == v3
+    # the V4.1 UA twins no longer match the (V3) image: kept, but not served
+    assert all(a.status == "superseded" for a in store.all() if a.locale == "ua")
 
 
 def test_library_credit_reaches_the_public_payload(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

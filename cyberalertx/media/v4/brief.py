@@ -689,13 +689,23 @@ class EditorialBrief:
     #: article body may refine a scene but never chooses its subject (not hashed).
     headline: str = ""
     alternatives: tuple[tuple[str, float], ...] = ()
+    #: The edition whose words the image sets ("en" | "ua"; labels.py). The facts,
+    #: scene, composition and seed are the same for both.
+    locale: str = "en"
 
     def hashable(self) -> dict[str, Any]:
         d = asdict(self)
         for k in ("text", "headline", "evidence", "reason", "alternatives", "subject", "action", "target", "environment",
                   "mechanism", "impact", "supporting", "exclude"):
             d.pop(k, None)
+        if d.get("locale") == "en":
+            d.pop("locale")            # the English image keeps the inputs hash it always had
         return {**d, "renderer": RENDERER_VERSION}
+
+    def for_locale(self, locale: str) -> "EditorialBrief":
+        """The same brief, drawn for another edition."""
+        from dataclasses import replace
+        return replace(self, locale=locale)
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

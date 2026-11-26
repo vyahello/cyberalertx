@@ -80,6 +80,14 @@ class Doc:
     #: Every string set as type in the image, as drawn (after `T.supported`).
     #: `consistency.check` compares the alt text against it.
     labels: list[str] = field(default_factory=list)
+    #: The edition this image is drawn for: `t()` gives a renderer label in its words.
+    locale: str = "en"
+
+    def t(self, label: str) -> str:
+        """A renderer-owned label (heading, status, unit) in this image's language.
+        Never for story text (names, ids, figures): those are drawn as they are."""
+        from .labels import tr
+        return tr(label, self.locale)
 
     def add(self, s: str) -> None:
         if s:

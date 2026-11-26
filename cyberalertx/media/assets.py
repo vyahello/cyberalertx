@@ -41,7 +41,9 @@ from ..config import DATA_DIR
 MEDIA_DIR = DATA_DIR / "media"
 
 ASSET_TYPES = ("branded_card", "editorial_illustration")
-STATUSES = ("pending", "generating", "generated", "validated", "published", "failed", "skipped")
+#: "superseded": kept (file and URL) but no longer served, e.g. a UA twin whose
+#: English image was redrawn without one.
+STATUSES = ("pending", "generating", "generated", "validated", "published", "failed", "skipped", "superseded")
 
 #: Accepted source formats for illustrations, by magic bytes.
 #: Renderer generations, oldest to newest: an older generation never wins over a newer one.
@@ -61,6 +63,29 @@ class MediaValidationError(ValueError):
 
 def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def edition_illustration(payload: Any, locale: str) -> dict[str, Any]:
+    """The illustration block one edition shows, from an API post payload:
+    `media.illustrations[locale]` (per-edition images), else the single
+    `media.illustration` of an older payload. {} when that edition has none."""
+    media = (payload or {}).get("media") or {}
+    per = media.get("illustrations")
+    if isinstance(per, dict) and locale in per:
+        return dict(per.get(locale) or {})
+    return dict(media.get("illustration") or {})
+
+
+#: Renderers whose images set words (V4.1 labels). A record of one of these with
+#: locale "" was drawn in English before per-edition images existed.
+TEXT_RENDERERS = frozenset({"cax-editorial-4"})
+
+
+def localized_images_enabled() -> bool:
+    """Per-edition illustrations (CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1). Off (the
+    default) = every edition shows the one shared/English image, as before; turn
+    it on once the live stories have their UA variants (tools.media localize)."""
+    return (os.getenv("CYBERALERTX_MEDIA_LOCALIZED_IMAGES") or "0").strip().lower() in ("1", "true", "yes", "on")
 
 
 @dataclass
@@ -261,7 +286,8 @@ class MediaStore:
     def for_story(self, story_key: str) -> list[MediaAsset]:
         return [a for a in self.all() if a.story_key == story_key]
 
-    def illustration_for_member(self, fingerprint: str) -> MediaAsset | None:
+    def illustration_for_member(self, fingerprint: str, locale: str = "en", *,
+                                localized: bool | None = None) -> MediaAsset | None:
         """The validated illustration of the story this article belongs to.
 
         Identity first: only an illustration whose `members` list this exact
@@ -276,9 +302,20 @@ class MediaStore:
         website (hero, cards, article) and Telegram/Threads all read this one."""
         found = [a for a in self.all() if a.asset_type == "editorial_illustration"
                  and a.status in ("validated", "published") and fingerprint in a.members]
-        if not found:
-            return None
-        return max(found, key=lambda a: (_GENERATION.get(a.generation_model, 0), a.updated_at, a.asset_id))
+
+        def best(xs: list[MediaAsset]) -> MediaAsset | None:
+            return max(xs, key=lambda a: (_GENERATION.get(a.generation_model, 0), a.updated_at, a.asset_id)) \
+                if xs else None
+        if localized is None:
+            localized = localized_images_enabled()
+        if locale == "ua" and localized:
+            # The UA edition: its own variant (labels.py), else artwork that carries no
+            # text (V2/V3). Never an image with English renderer words on it: without
+            # a UA variant a V4.1 image is withheld and the page shows none.
+            return best([a for a in found if a.locale == "ua"]) or best(
+                [a for a in found if a.locale == "" and a.generation_model not in TEXT_RENDERERS])
+        # English, or localization not yet switched on: the shared/English image as before.
+        return best([a for a in found if a.locale != "ua"])
 
     # -- bytes ---------------------------------------------------------------
 
@@ -303,7 +340,9 @@ class MediaStore:
             return None
         key = ""
         for a in self.all():
-            if a.asset_type != "editorial_illustration" or a.status not in ("validated", "published"):
+            # A superseded image (e.g. a retired UA twin) is no longer chosen for a page,
+            # but its file keeps being served: a cached page that names it never breaks.
+            if a.asset_type != "editorial_illustration" or a.status not in ("validated", "published", "superseded"):
                 continue
             key = next((k for k in [a.storage_key, *a.previous_storage_keys] if k and k.startswith(asset_id)), "")
             if key:
@@ -318,5 +357,6 @@ class MediaStore:
         return data, mime
 
 
-__all__ = ["ALLOWED_MIME", "ASSET_TYPES", "MAX_BYTES", "MEDIA_DIR", "MIN_SIDE", "MediaAsset",
+__all__ = ["ALLOWED_MIME", "ASSET_TYPES", "MAX_BYTES", "MEDIA_DIR", "MIN_SIDE", "MediaAsset", "TEXT_RENDERERS",
+           "edition_illustration", "localized_images_enabled",
            "MediaStore", "MediaValidationError", "STATUSES", "sniff", "validate_image"]

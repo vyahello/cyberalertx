@@ -43,7 +43,7 @@ def _host(doc: Doc, b: Box, rng: random.Random) -> None:
         doc.rect(x, b.y + 96, gw, 10, "#B9A49C")
         for j in range(3):
             doc.rect(x + 16, b.y + 130 + j * 30, gw * (0.7 - 0.15 * j), 10, "#8F7A73", 5)
-        doc.text("VM", x + gw / 2, b.b - 50, 34, "#5A4440", "display", anchor="middle")
+        doc.text(doc.t("VM"), x + gw / 2, b.b - 50, 34, "#5A4440", "display", anchor="middle")
 
 
 def _dbs(doc: Doc, cx: float, top: float, rx: float, ry: float, n: int) -> None:

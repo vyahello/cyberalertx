@@ -51,7 +51,10 @@ def _num(s: str) -> str:
     return s.replace(",", ".")
 
 
-def check(alt: Mapping[str, str], labels: Iterable[str], subjects: Iterable[str] = ()) -> list[str]:
+def check(alt: Mapping[str, str], labels: Iterable[str], subjects: Iterable[str] = (),
+          *, localized: bool = False) -> list[str]:
+    """`localized`: the image itself is drawn in the alt's language (a UA image),
+    so a Cyrillic quote names a drawn label too and is compared."""
     drawn = [str(x) for x in labels if str(x).strip()]
     # Lines are compared one by one and as the sequence they are drawn in, so
     # a figure and its caption on two lines ("40" / "Irish credit unions")
@@ -67,7 +70,8 @@ def check(alt: Mapping[str, str], labels: Iterable[str], subjects: Iterable[str]
                 problems.append(f"{loc}: number '{n}' is not drawn")
         for q in _QUOTED.finditer(body):
             label = next(g for g in q.groups() if g is not None)
-            if label.isascii() and not re.search(r"(?<!\w)" + re.escape(_norm(label)) + r"(?!\w)", visible) \
+            if (label.isascii() or localized) and not re.search(r"(?<!\w)" + re.escape(_norm(label)) + r"(?!\w)",
+                                                               visible) \
                     and _norm(label) not in allowed:
                 problems.append(f"{loc}: quoted label '{label}' is not drawn")
         for m in _NAME.finditer(body):
@@ -92,6 +96,9 @@ def check_brief(brief: object, labels: Iterable[str]) -> list[str]:
     entry = library.get(brief.library_id) if brief.library_id else None
     if entry is not None:
         subjects += [entry.subject, entry.subject_ua]
+    if getattr(brief, "locale", "en") != "en":
+        # A UA image: its Ukrainian alt text against the Ukrainian labels it drew.
+        return check({brief.locale: alt_text(brief)[brief.locale]}, labels, subjects, localized=True)
     return check(alt_text(brief), labels, subjects)
 
 

@@ -106,7 +106,7 @@ def _badge(doc: Doc, w: float, h: float, rng: random.Random, front: bool, accent
     doc.rect(0, 0, w, h, _PAPER, 12, stroke="#CFC6B5", sw=1.2)
     doc.rect(w / 2 - 26, 16, 52, 10, "#D8D1C2", 5)                # slot
     doc.rect(0, 44, w, 40, accent, 0)
-    doc.text("EMPLOYEE", w / 2, 71, 18, "#FFFFFF", "ui_bold", anchor="middle", tracking=3)
+    doc.text(doc.t("EMPLOYEE"), w / 2, 71, 18, "#FFFFFF", "ui_bold", anchor="middle", tracking=3)
     _portrait(doc, w / 2 - 56, 104, 112, 132, "#E3DED3")
     _redact(doc, 24, 256, w - 48, 16)
     _redact(doc, 46, 284, w - 92, 11)
@@ -266,7 +266,7 @@ def _cloud(doc: Doc, kind: str, sender: str, noun: str, rng: random.Random, leak
     doc.path(d, fill="#000", opacity=0.3, extra=f' transform="translate(10 26)" filter="{doc.blur(20)}"')
     doc.path(d, fill=doc.lin([(0, "#3A4256", 1), (1, "#1B2030", 1)]))
     doc.path(_cloud_path(cx - 0.1 * s, cy - 0.06 * s, s * 0.6), fill="#FFFFFF", opacity=0.05)
-    doc.text("cloud provider", cx, cy + 0.16 * s, 56, "#F4EFE6", "ui_bold", anchor="middle")
+    doc.text(doc.t("cloud provider"), cx, cy + 0.16 * s, 56, "#F4EFE6", "ui_bold", anchor="middle")
     if leaking:
         # the tear in the base
         doc.path(f"M{f(cx - 150)} {f(base)}l34 -30l30 18l36 -34l32 26l40 -30l34 24l40 -20l24 46Z", fill=p.danger)
@@ -307,7 +307,7 @@ def _disputed(doc: Doc, sender: str, denied: bool) -> None:
         size = min(size, size * (ew * 0.7) / max(tw, 1))
         doc.text(sender, ex + ew / 2, ey + eh * 0.86, size, p.ink, "display", anchor="middle")
     # the claim's state, as a rubber stamp across the corner
-    label = "BREACH DENIED" if denied else "ALLEGED"
+    label = doc.t("BREACH DENIED" if denied else "ALLEGED")
     size = 44.0
     w = T.measure(T.supported(label, "ui_bold"), size, "ui_bold", tracking=size * 0.12) + size * 1.2
     cx, cy = ex + ew - w / 2 - 20, ey + 90
@@ -417,7 +417,7 @@ def _plan(brief: EditorialBrief) -> _Plan:
 def breach_notice(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, 1600, 900, doc.lin([(0, "#EEE8DC", 1), (1, "#D8CDB8", 1)], 0, 0, 0.3, 1))
     doc.rect(0, 0, 1600, 900, doc.rad([(0, "#FFFFFF", 0.6), (1, "#FFFFFF", 0)], 0.5, 0.2, 0.6))
-    pl = _plan(brief)
+    pl = _localized(_plan(brief), brief.locale)
     if pl.mode in ("denied", "alleged"):
         _disputed(doc, pl.sender, pl.mode == "denied")
         doc.focus = Box(240, 140, 1120, 630)
@@ -429,12 +429,37 @@ def breach_notice(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         doc.focus = Box(160, 110, 1280, 720)
 
 
+def _localized(pl: _Plan, locale: str) -> _Plan:
+    """The same plan with the renderer's own words in `locale`: the caption noun,
+    the supplier stamp's top line and the figure's unit. Names stay as they are."""
+    if locale == "en":
+        return pl
+    from dataclasses import replace
+    from ..labels import UA, figure, tr
+    noun = pl.noun
+    if noun:
+        # A noun the sources chose ("credit unions") has no entry: say "organisations".
+        noun = tr(noun, locale) if noun in UA else tr("organizations", locale)
+    stamp = (tr(pl.stamp[0], locale), pl.stamp[1]) if pl.stamp else None
+    return replace(pl, noun=noun, stamp=stamp, figure=figure(pl.figure, locale) if pl.figure else "")
+
+
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     """Describes exactly what `breach_notice` draws for this brief: the same
-    plan decides both."""
+    plan decides both. The UA image's Ukrainian alt quotes its Ukrainian words."""
     pl = _plan(brief)
+    en, ua = _alt(pl, denied_ua="витік заперечено", alleged_ua="нібито", cloud_ua="cloud provider")
+    if brief.locale == "en":
+        return en, ua
+    from ..labels import tr
+    loc = brief.locale
+    return en, _alt(_localized(pl, loc), denied_ua=tr("BREACH DENIED", loc), alleged_ua=tr("ALLEGED", loc),
+                    cloud_ua=tr("cloud provider", loc))[1]
+
+
+def _alt(pl: _Plan, *, denied_ua: str, alleged_ua: str, cloud_ua: str) -> tuple[str, str]:
     if pl.mode in ("denied", "alleged"):
-        st_en, st_ua = ("breach denied", "витік заперечено") if pl.mode == "denied" else ("alleged", "нібито")
+        st_en, st_ua = ("breach denied", denied_ua) if pl.mode == "denied" else ("alleged", alleged_ua)
         who_en = f" bearing the name {pl.sender}," if pl.sender else ""
         who_ua = f" з назвою {pl.sender}" if pl.sender else ""
         return (f"Illustration: a sealed envelope{who_en} with a question mark, stamped '{st_en}'.",
@@ -442,7 +467,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     k_en, k_ua = _KIND_EN[pl.kind], _KIND_UA[pl.kind]
     if pl.mode == "cloud":
         en = "Illustration: a dark cloud labelled 'cloud provider'"
-        ua = "Ілюстрація: темна хмара з написом «cloud provider»"
+        ua = f"Ілюстрація: темна хмара з написом «{cloud_ua}»"
         if pl.opened:
             en += f", {k_en} record cards falling from a tear in it"
             ua += f", з розриву в ній випадають картки записів {k_ua}"

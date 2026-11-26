@@ -19,6 +19,7 @@ import os
 from typing import Any, Mapping
 
 from .assets import MediaAsset
+from .assets import edition_illustration
 
 #: Mirrors CARD_VERSION in frontend/lib/media/spec.ts.
 CARD_VERSION = "card-1"
@@ -54,7 +55,7 @@ def card_inputs(post: Mapping[str, Any], locale: str) -> dict[str, Any] | None:
         "category": post.get("category") or "", "level": post.get("threat_level") or "",
         "published_at": post.get("published_at") or "",
         "exploited": bool((post.get("signals") or {}).get("active_exploitation")),
-        "art": ((post.get("media") or {}).get("illustration") or {}).get("asset_id", ""),
+        "art": edition_illustration(post, locale).get("asset_id", ""),
     }
 
 

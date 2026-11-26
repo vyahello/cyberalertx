@@ -47,6 +47,7 @@ from typing import Any, Callable, Literal, Mapping, Protocol
 from pydantic import BaseModel, Field
 
 from .format import TEXT_LIMIT, TOPIC_TAG, ThreadsPost, threads_length
+from ..media.assets import edition_illustration
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +142,10 @@ def evidence_from(payload: Mapping[str, Any], item: Any) -> Evidence:
     """Evidence for a publication payload: the anchor article as stored
     (`item`, a NewsItem with title/source/url/raw_content/published_at)."""
     tr = payload.get("translations") or {}
-    ill = ((payload.get("media") or {}).get("illustration") or {})
+    # Each edition's post carries its own image: the EN alt of the EN image, the UA alt of the UA one.
+    image_alt = {loc: str((edition_illustration(payload, loc).get("alt") or {}).get(loc) or "")
+                 for loc in ("en", "ua")}
+    image_alt = {k: v for k, v in image_alt.items() if v}
     ev = payload.get("evidence") or {}
     return Evidence(
         article_id=str(payload.get("id", "")),
@@ -151,7 +155,7 @@ def evidence_from(payload: Mapping[str, Any], item: Any) -> Evidence:
         url=str(getattr(item, "url", "") or payload.get("source_url") or ""),
         published_at=str(payload.get("published_at") or getattr(item, "published_at", "") or ""),
         edition_titles=tuple(str((tr.get(loc) or {}).get("title") or "") for loc in ("en", "ua")),
-        image_alt={k: str(v) for k, v in (ill.get("alt") or {}).items()},
+        image_alt=image_alt,
         signals={"exploitation": str(ev.get("exploitation", "")), "compromise": str(ev.get("compromise", ""))},
     )
 

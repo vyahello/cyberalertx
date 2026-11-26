@@ -7,6 +7,7 @@
  * filter reads. This keeps only what rows, filters and search use, for the
  * one locale being rendered.
  */
+import { editionIllustration } from "@/lib/illustration";
 import type { Locale, LocalizedThreatPost } from "./types";
 
 export function slimForFeed(
@@ -42,7 +43,7 @@ export function slimForFeed(
           ? { ...p.evidence, unknowns: [] }
           : undefined,
         // The row's thumbnail: the story's canonical illustration (id + alt only).
-        media: p.media?.illustration ? { illustration: p.media.illustration } : undefined,
+        media: editionIllustration(p, lang) ? { illustration: editionIllustration(p, lang) } : undefined,
         translations: {
           [lang]: {
             title: c.title,

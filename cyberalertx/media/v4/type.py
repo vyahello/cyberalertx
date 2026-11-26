@@ -6,9 +6,10 @@ ops/media/build_glyphs.py into glyphs.json. Setting text as paths keeps the
 images identical on every machine (no font lookup when the SVG is rasterized)
 and keeps the sanitizer's rule that an image carries no <text> element.
 
-Only the printable ASCII range and a few symbols are available: image text is
-language-neutral by design (code, domains, numbers, identifiers), because one
-illustration serves both the EN and the UA edition.
+Available: printable ASCII, a few symbols, and Cyrillic (Ukrainian; where a font
+has none, Fira Sans Condensed outlines at the font's cap height). Story text
+(names, ids, figures, code) is the same in both editions; the renderer's own
+words are set per edition (labels.py), so the UA image of a story reads Ukrainian.
 """
 from __future__ import annotations
 

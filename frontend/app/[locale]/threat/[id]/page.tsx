@@ -1,3 +1,4 @@
+import { editionIllustration } from "@/lib/illustration";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -78,7 +79,7 @@ export async function generateMetadata({
   // so a changed headline or a new illustration refreshes social caches).
   // Falls back to the static brand image if the edition has no text.
   const spec = cardSpec(post, locale);
-  const art = post.media?.illustration?.asset_id;
+  const art = editionIllustration(post, locale)?.asset_id;
   const ogImage = spec
     ? cardPath(locale, id, "og", "png", specHash(spec) + (art ? `-${art.slice(0, 8)}` : ""))
     : locale === "ua" ? "/brand/og-image-ua.png" : "/brand/og-image.png";

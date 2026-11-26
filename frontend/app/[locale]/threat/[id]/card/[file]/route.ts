@@ -6,6 +6,7 @@
  * and (later) Threads. 404 when the story has no text in this edition: a card
  * is never built from another language's headline.
  */
+import { editionIllustration } from "@/lib/illustration";
 import sharp from "sharp";
 import { fetchPost } from "@/lib/api";
 import { isVariant, renderCard, type CardVariant } from "@/lib/media/card";
@@ -37,7 +38,7 @@ export async function GET(
   if (!post || !spec) return new Response("Not found", { status: 404 });
 
   // Optional editorial illustration (validated, served by the media store).
-  const art = post.media?.illustration;
+  const art = editionIllustration(post, locale);
   if (art?.asset_id) {
     const dataUrl = await illustrationDataUrl(art.asset_id);
     if (dataUrl) spec.illustration = dataUrl;

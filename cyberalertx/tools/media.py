@@ -2,6 +2,7 @@
 
     python -m cyberalertx.tools.media run [--dry-run]     record cards, generate due illustrations
     python -m cyberalertx.tools.media status              counts, provider, failures
+    python -m cyberalertx.tools.media localize [--apply]  UA images for existing V4.1 illustrations
     python -m cyberalertx.tools.media regenerate STORY    clear a story's illustration so the next run redoes it
     python -m cyberalertx.tools.media brief STORY [--svg F] the V4 visual brief of a story (read-only)
     python -m cyberalertx.tools.media validate-cards URL  fetch every card variant from a running site and check it
@@ -106,6 +107,23 @@ def cmd_brief(args: argparse.Namespace) -> int:
         from ..media.v4.render import render
         with open(args.svg, "w", encoding="utf-8") as fh:
             fh.write(render(b))
+    return 0
+
+
+def cmd_localize(args: argparse.Namespace) -> int:
+    """UA twins for the live stories' existing V4.1 images (dry run unless --apply)."""
+    from ..media.assets import MediaStore
+    from ..media.engine import localize_existing
+
+    items = JsonNewsStore(DATA_DIR / "items.json").all()
+    sheets, posts = _stores()
+    only = frozenset(args.story) if args.story else None
+    store = MediaStore(Path(args.store)) if args.store else MediaStore()
+    out = localize_existing(items, store=store, sheets=sheets, posts=posts, apply=args.apply,
+                            limit=args.limit, only=only)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    if not args.apply:
+        print("(dry run: nothing was written; --apply to create the UA images)", file=sys.stderr)
     return 0
 
 
@@ -245,6 +263,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--force", action="store_true",
                    help="with --only-file: redraw the listed stories even when their inputs are unchanged")
     b.set_defaults(fn=cmd_backfill)
+    lz = sub.add_parser("localize", help="UA images for existing V4.1 illustrations (dry run unless --apply)")
+    lz.add_argument("--apply", action="store_true", help="create the UA images (files + records)")
+    lz.add_argument("--limit", type=int, default=0, help="at most N new UA images (default: all)")
+    lz.add_argument("--story", action="append", default=[], help="only this story key (repeatable)")
+    lz.add_argument("--store", default="", help="media store directory (default: production); e.g. a staging copy")
+    lz.set_defaults(fn=cmd_localize)
     sub.add_parser("status", help="asset counts and failures").set_defaults(fn=cmd_status)
     g = sub.add_parser("regenerate", help="redo a story's illustration on the next run")
     g.add_argument("story")

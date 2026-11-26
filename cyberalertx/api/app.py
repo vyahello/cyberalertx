@@ -298,10 +298,19 @@ class _PostService:
         try:
             from ..media.engine import illustration_payload
             store = _media_store()
-            block = illustration_payload(store, item.fingerprint) if store else None
+            blocks = {loc: illustration_payload(store, item.fingerprint, loc) if store else None
+                      for loc in ("en", "ua")}
         except Exception:  # media must never break a post render
             return {}
-        return {"media": {"illustration": block}} if block else {}
+        if not any(blocks.values()):
+            return {}
+        # `illustrations`: each edition's own image (UA labels on the UA image; none
+        # rather than English words on a Ukrainian page). `illustration`: the English
+        # one, for clients that read a single image.
+        out: dict[str, Any] = {"illustrations": blocks}
+        if blocks["en"]:
+            out["illustration"] = blocks["en"]
+        return {"media": out}
 
     def render(self, item: NewsItem) -> dict[str, Any]:
         """Merge a NewsItem's metadata with its localized ThreatPost(s).

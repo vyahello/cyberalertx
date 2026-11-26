@@ -38,6 +38,7 @@ from .accounts import AccountStore, TokenStorageError, _iso, _parse
 from .client import ThreadsClient, ThreadsError
 from .config import ThreadsSettings
 from .format import ThreadsContentError, render_post
+from ..media.assets import edition_illustration
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +160,7 @@ class ThreadsDestination:
                 post = render_post(payload, locale=job.locale, url=url)
             except ThreadsContentError as exc:
                 raise DeliveryError(str(exc), category="invalid_content") from exc
-        ill = (payload.get("media") or {}).get("illustration") or {}
+        ill = edition_illustration(payload, job.locale)
         if not ill.get("asset_id"):
             # Same rule as Telegram: the story's own image or nothing yet; never another picture.
             raise DeliveryError("waiting for the story's illustration", category=WAITING)

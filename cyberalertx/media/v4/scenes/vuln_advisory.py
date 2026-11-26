@@ -321,13 +321,25 @@ def _mark(doc: Doc, label: str, x: float, y: float, r: float, col: str, rng: ran
                  f"{f(y - r * 0.6)}", stroke="#FFFFFF", sw=5, opacity=0.8)
 
 
-def _badge(doc: Doc, x: float, y: float, label: str, col: str, size: float, on_fill: str) -> Box:
-    """Status badge; its shape carries the status as much as its colour."""
-    if len(label) > 16:
+def _name(doc: Doc, a: "_Adv") -> str:
+    """The product name as drawn: the story's own name, or the renderer's fallback
+    heading "Advisory" in the image's language."""
+    return doc.t(a.name) if a.name == "Advisory" else a.name
+
+
+def _badge(doc: Doc, x: float, y: float, label: str, col: str, size: float, on_fill: str,
+           right: float | None = None) -> Box:
+    """Status badge; its shape carries the status as much as its colour. `label` is
+    the English key (it picks the shape); the badge shows it in the image's language.
+    `right`: in a translated image, align the badge's right edge there."""
+    shown = doc.t(label)
+    if len(shown) > 16:
         size *= 0.74                       # a long status ("SUSPECTED EXPLOITATION") keeps the badge's width
     pad = size * 0.6
     gw = size * 1.05                       # room for the glyph
-    w = T.measure(T.supported(label, "ui_bold"), size, "ui_bold", tracking=size * 0.04) + 2 * pad + gw
+    w = T.measure(T.supported(shown, "ui_bold"), size, "ui_bold", tracking=size * 0.04) + 2 * pad + gw
+    if right is not None and doc.locale != "en":
+        x = right - w
     h = size * 1.8
     b = Box(x, y, w, h)
     gx, gy = x + pad + gw * 0.38, y + h / 2
@@ -355,7 +367,7 @@ def _badge(doc: Doc, x: float, y: float, label: str, col: str, size: float, on_f
         doc.circle(gx, gy - size * 0.05, size * 0.27, "none", col, size * 0.08)
         doc.line((gx + size * 0.2, gy + size * 0.15), (gx + size * 0.42, gy + size * 0.37), col, size * 0.1)
         tc = col
-    doc.text(label, x + pad + gw, y + h / 2 + T.cap_height(size, "ui_bold") / 2, size, tc, "ui_bold",
+    doc.text(shown, x + pad + gw, y + h / 2 + T.cap_height(size, "ui_bold") / 2, size, tc, "ui_bold",
              tracking=size * 0.04)
     return b
 
@@ -384,12 +396,12 @@ def _ident_line(doc: Doc, a: _Adv, x: float, y: float, ink: str, muted: str, col
     if a.cves:
         w = doc.text(a.cves[0], x, y, big * 0.42, ink, "mono_bold")
         if len(a.cves) > 1:
-            doc.text(f"+{len(a.cves) - 1} more", x + w + 22, y, big * 0.3, muted, "mono")
+            doc.text(doc.t(f"+{len(a.cves) - 1} more"), x + w + 22, y, big * 0.3, muted, "mono")
     elif a.flaws:
         n = ("~" if a.flaws_approx else "") + a.flaws
         w = doc.text(n, x - 4, y + big * 0.3, big, col, "display", tracking=-big * 0.02)
         # the count belongs to the update that fixes them, not to the status
-        doc.text("flaws fixed" if a.patched else "flaws", x + w + 18, y + big * 0.3, big * 0.36, ink, "ui")
+        doc.text(doc.t("flaws fixed" if a.patched else "flaws"), x + w + 18, y + big * 0.3, big * 0.36, ink, "ui")
 
 
 # ---------------------------------------------------------------- A: stage (dark)
@@ -418,19 +430,19 @@ def _stage(doc: Doc, a: _Adv, rng: random.Random) -> None:
     doc.add(f'<ellipse cx="{f(slot.cx)}" cy="{f(slot.cy)}" rx="{f(slot.w * 0.6)}" ry="{f(slot.h * 0.75)}" '
             f'fill="{doc.rad([(0, st_col, 0.26), (1, st_col, 0)])}"/>')
     doc.rect(0, 760, 1600, 140, doc.lin([(0, "#000", 0.0), (1, "#000", 0.5)]))
-    doc.text(a.name, 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
+    doc.text(_name(doc, a), 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     if a.others:
         doc.text(T.fit("+ " + ", ".join(a.others), 30, 760, "ui"), 80, base + 60, 30, p.muted, "ui")
     b = _badge(doc, 80, y + 26, st_label, st_col, 58 if wide else 50, "#0A0F1A")
     if not wide:
         if a.sev:
-            pill(doc, 80, b.b + 22, a.sev, fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18,
+            pill(doc, 80, b.b + 22, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18,
                  stroke="#FFFFFF")
         _ident_line(doc, a, 80, b.b + (150 if a.sev else 84), "#FFFFFF", p.muted, st_col, 130)
     else:
         x = b.r + 28
         if a.sev:
-            sp = pill(doc, x, b.y + (b.h - 30 * 1.9) / 2, a.sev, fg="#FFFFFF", bg="#0000", size=30, font="ui_bold",
+            sp = pill(doc, x, b.y + (b.h - 30 * 1.9) / 2, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold",
                       pad=18, stroke="#FFFFFF")
             x = sp.r + 40
         big = 96
@@ -459,11 +471,11 @@ def _bulletin(doc: Doc, a: _Adv, rng: random.Random) -> None:
         doc.shadow(sx, sy, sw, 940, 4, 1.1)
         doc.rect(sx, sy, sw, 940, "#FBF8F2", 4)
         doc.rect(sx, sy, sw, 22, col)
-        doc.text("SECURITY ADVISORY", sx + 56, sy + 92, 24, ink, "ui_bold", tracking=5)
+        doc.text(doc.t("SECURITY ADVISORY"), sx + 56, sy + 92, 24, ink, "ui_bold", tracking=5)
         doc.line((sx + 56, sy + 116), (sx + sw - 56, sy + 116), ink, 3)
         size = fit_size(a.name, 136, sw - 112)
         cap = T.cap_height(size, "display")
-        doc.text(a.name, sx + 52, sy + 150 + cap, size, ink, "display", tracking=-size * 0.015)
+        doc.text(_name(doc, a), sx + 52, sy + 150 + cap, size, ink, "display", tracking=-size * 0.015)
         y = sy + 150 + cap
         if a.others:
             doc.text(T.fit(" / ".join(a.others), 28, sw - 120, "ui"), sx + 56, y + 50, 28, muted, "ui")
@@ -471,7 +483,7 @@ def _bulletin(doc: Doc, a: _Adv, rng: random.Random) -> None:
         b = _badge(doc, sx + 56, y + 44, st_label, col, 54, "#FFFFFF")
         y = b.b + 40
         if a.sev:
-            pill(doc, sx + 56, b.b + 20, a.sev, fg=ink, bg="#0000", size=28, font="ui_bold", pad=16, stroke=ink)
+            pill(doc, sx + 56, b.b + 20, doc.t(a.sev), fg=ink, bg="#0000", size=28, font="ui_bold", pad=16, stroke=ink)
             y += 50
         doc.line((sx + 56, y), (sx + sw - 56, y), rule, 1.5)
         _ident_line(doc, a, sx + 56, y + 80, ink, muted, col, 112)
@@ -493,8 +505,8 @@ def _catalogue(doc: Doc, a: _Adv, rng: random.Random) -> None:
     background(doc, light=(0.3, 0.1))
     doc.rect(0, 0, 1600, 900, doc.rad([(0, p.danger, 0.14), (1, p.danger, 0)], 0.2, 0.15, 0.7))
     doc.text("CISA KEV", 74, 84 + T.cap_height(150, "display"), 150, "#FFFFFF", "display", tracking=-2)
-    doc.text("Known Exploited Vulnerabilities catalog", 80, 250, 32, p.muted, "ui")
-    _badge(doc, 1530 - 410, 92, "EXPLOITED", p.danger, 44, "#0A0F1A")
+    doc.text(doc.t("Known Exploited Vulnerabilities catalog"), 80, 250, 32, p.muted, "ui")
+    _badge(doc, 1530 - 410, 92, "EXPLOITED", p.danger, 44, "#0A0F1A", right=1530)
     x0, x1 = 80, 1530
     y = 320
     doc.line((x0, y), (x1, y), p.line, 2)
@@ -506,11 +518,11 @@ def _catalogue(doc: Doc, a: _Adv, rng: random.Random) -> None:
             doc.rect(x0, ry + 10, x1 - x0, rh - 20, p.danger, 8, opacity=0.13)
             doc.rect(x0, ry + 10, 8, rh - 20, p.danger)
             doc.text(a.cves[i], x0 + 40, ry + rh / 2 + 19, 54, "#FFFFFF", "mono_bold")
-            pill(doc, x1 - 30, ry + rh / 2 - 19, "added", fg="#0A0F1A", bg=p.danger, size=20, font="ui_bold",
+            pill(doc, x1 - 30, ry + rh / 2 - 19, doc.t("added"), fg="#0A0F1A", bg=p.danger, size=20, font="ui_bold",
                  anchor="end", pad=14)
         elif i == len(a.cves) and a.kev_total > len(a.cves):
             # the headline counts more additions than the sources list: say so, never pad
-            doc.text(f"+{a.kev_total - len(a.cves)} more", x0 + 40, ry + rh / 2 + 17, 48, p.muted, "mono_bold")
+            doc.text(doc.t(f"+{a.kev_total - len(a.cves)} more"), x0 + 40, ry + rh / 2 + 17, 48, p.muted, "mono_bold")
         else:
             doc.rect(x0 + 40, ry + rh / 2 - 8, 420, 16, p.line, 8, opacity=0.8)
             doc.rect(x0 + 520, ry + rh / 2 - 8, 260 + rng.randrange(200), 16, p.line, 8, opacity=0.6)
@@ -539,23 +551,23 @@ def _ledger(doc: Doc, a: _Adv, rng: random.Random) -> None:
     grid(doc, 80, 0.10)
     size = fit_size(a.name, 140, 820)
     base = 86 + T.cap_height(size, "display")
-    doc.text(a.name, 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
+    doc.text(_name(doc, a), 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     y = base + 30
     if a.others:
         doc.text(T.fit("+ " + ", ".join(a.others), 30, 700, "ui"), 80, base + 56, 30, p.muted, "ui")
         y += 48
     b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A")
     if a.sev:
-        pill(doc, 80, b.b + 22, a.sev, fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
+        pill(doc, 80, b.b + 22, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
     figure = ("~" if a.flaws_approx else "") + a.flaws
     big = 190
     fy = 720
     w = doc.text(figure, 74, fy, big, st_col, "display", tracking=-big * 0.03)
-    doc.text("flaws fixed" if a.patched else "flaws", 74 + w + 22, fy, 58, "#FFFFFF", "ui")
+    doc.text(doc.t("flaws fixed" if a.patched else "flaws"), 74 + w + 22, fy, 58, "#FFFFFF", "ui")
     if a.cves:
         cw = doc.text(a.cves[0], 80, fy + 92, 40, "#FFFFFF", "mono_bold")
         if len(a.cves) > 1:
-            doc.text(f"+{len(a.cves) - 1} more", 80 + cw + 20, fy + 92, 30, p.muted, "mono")
+            doc.text(doc.t(f"+{len(a.cves) - 1} more"), 80 + cw + 20, fy + 92, 30, p.muted, "mono")
     n = _count(a)
     markers = 2 <= n <= 40
     slot = Box(880, 150, 660, 430 if markers else 600)
@@ -593,7 +605,7 @@ def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
     grid(doc, 80, 0.08)
     size = fit_size(a.name, 140, 900)
     base = 86 + T.cap_height(size, "display")
-    doc.text(a.name, 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
+    doc.text(_name(doc, a), 74, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     y = base + 30
     if a.others:
         doc.text(T.fit("+ " + ", ".join(a.others), 30, 760, "ui"), 80, base + 56, 30, p.muted, "ui")
@@ -601,7 +613,7 @@ def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
     b = _badge(doc, 80, y + 22, st_label, st_col, 50, "#0A0F1A")
     yy = b.b + 40
     if a.sev:
-        pill(doc, 80, yy, a.sev, fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
+        pill(doc, 80, yy, doc.t(a.sev), fg="#FFFFFF", bg="#0000", size=30, font="ui_bold", pad=18, stroke="#FFFFFF")
         yy += 90
     # the release card
     cx0, cy0, cw = 80, yy + 10, 640
@@ -609,7 +621,7 @@ def _release(doc: Doc, a: _Adv, rng: random.Random) -> None:
     doc.shadow(cx0, cy0, cw, ch, 14, 1.0)
     doc.rect(cx0, cy0, cw, ch, "#F4F7F5", 14)
     doc.rect(cx0, cy0, cw, 12, st_col, 6)
-    doc.text("FIXED IN", cx0 + 36, cy0 + 72, 30, "#3A4A42", "ui_bold", tracking=6)
+    doc.text(doc.t("FIXED IN"), cx0 + 36, cy0 + 72, 30, "#3A4A42", "ui_bold", tracking=6)
     for i, v in enumerate(a.versions):
         vy = cy0 + 110 + i * 96
         doc.rect(cx0 + 30, vy, cw - 60, 76, "#E1EBE5", 10)
@@ -647,9 +659,11 @@ def vuln_advisory(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
      "bulletin": _bulletin}[composition(a)](doc, a, rng)
 
 
-_STATUS_UA = {"EXPLOITED": "EXPLOITED", "PROOF OF CONCEPT": "PROOF OF CONCEPT", "PATCH AVAILABLE": "PATCH AVAILABLE",
-              "PATCHING URGED": "PATCHING URGED", "DISCLOSED": "DISCLOSED",
-              "SUSPECTED EXPLOITATION": "SUSPECTED EXPLOITATION"}
+def _ua(label: str, brief: EditorialBrief) -> str:
+    """A label as the UA alt text quotes it: the Ukrainian word on a Ukrainian
+    image, the drawn English word on the English (shared) image."""
+    from ..labels import tr
+    return tr(label, brief.locale)
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
@@ -663,14 +677,14 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
         more = a.kev_total - len(a.cves) if a.kev_total > len(a.cves) else 0
         return (f"Illustration: the CISA KEV catalogue marked 'EXPLOITED', listing {ids}"
                 + (f", and a row reading '+{more} more'." if more else "."),
-                f"Ілюстрація: каталог CISA KEV із позначкою «EXPLOITED», у ньому {ids}"
-                + (f" і рядок «+{more} more»." if more else "."))
+                f"Ілюстрація: каталог CISA KEV із позначкою «{_ua('EXPLOITED', brief)}», у ньому {ids}"
+                + (f" і рядок «{_ua(f'+{more} more', brief)}»." if more else "."))
     what_en = f"a security advisory for {a.name}" if a.name != "Advisory" else "a security advisory"
     what_ua = f"бюлетень безпеки для {a.name}" if a.name != "Advisory" else "бюлетень безпеки"
     sev_en = f" and '{a.sev}'" if a.sev else ""
-    sev_ua = f" і «{a.sev}»" if a.sev else ""
+    sev_ua = f" і «{_ua(a.sev, brief)}»" if a.sev else ""
     en = f"Illustration: {what_en}, marked '{status}'{sev_en}"
-    ua = f"Ілюстрація: {what_ua} з позначкою «{_STATUS_UA[status]}»{sev_ua}"
+    ua = f"Ілюстрація: {what_ua} з позначкою «{_ua(status, brief)}»{sev_ua}"
     comp = composition(a)
     if comp == "ledger":
         n = ("~" if a.flaws_approx else "") + a.flaws

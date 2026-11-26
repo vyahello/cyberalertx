@@ -39,6 +39,7 @@ from .config import TelegramSettings
 from .format import deep_link, format_problem, notify, quality_problem, render_buttons, render_caption
 from .ledger import PublishLedger
 from .telegram import TelegramError
+from ..media.assets import edition_illustration
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ def edition_hash(payload: dict[str, Any], locale: str) -> str:
     """Hash of what a reader sees in one edition (text + severity + card art)."""
     content = (payload.get("translations") or {}).get(locale) or {}
     blob = {"content": content, "level": payload.get("threat_level"),
-            "art": ((payload.get("media") or {}).get("illustration") or {}).get("asset_id", "")}
+            "art": edition_illustration(payload, locale).get("asset_id", "")}
     return hashlib.sha256(json.dumps(blob, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
@@ -234,7 +235,7 @@ class TelegramDestination:
         if problem:
             raise DeliveryError(f"quality gate: {problem}", category="invalid_content")
         base = self.settings.public_base_url
-        illustration = ((payload.get("media") or {}).get("illustration") or {}).get("asset_id", "")
+        illustration = edition_illustration(payload, job.locale).get("asset_id", "")
         if self.settings.require_illustration and not illustration:
             raise DeliveryError("waiting for the story's illustration", category=WAITING)
         try:

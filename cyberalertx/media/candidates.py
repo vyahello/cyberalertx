@@ -295,7 +295,9 @@ def promote(session: Path, keys: Sequence[str], *, items: Sequence[Any], store: 
             os.environ["CYBERALERTX_ILLUSTRATION_RENDERER"] = prev_env
     after = illustrations(store)
     changed = {a for a in set(before) | set(after) if before.get(a) != after.get(a)}
-    wanted = {f"illus:{k}" for k in keys}
+    # The approved image and its UA twin (the same brief with the renderer's
+    # Ukrainian words, media/v4/labels.py) are one publication.
+    wanted = {f"illus:{k}" for k in keys} | {f"illus:{k}:ua" for k in keys}
     if not changed <= wanted:
         raise CandidateError(f"unexpected index changes: {sorted(changed - wanted)}")
     done = []

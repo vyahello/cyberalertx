@@ -66,6 +66,10 @@ _TOPICS: tuple[tuple[str, str], ...] = (
 )
 
 
+#: The topic words the renderer may choose as a cover's lead (labels, not names).
+_TOPIC_WORDS = frozenset(w for _, w in _TOPICS)
+
+
 def _subject(brief: EditorialBrief) -> tuple[str, list[str]]:
     """(lead identifier, secondary identifiers), all from the story itself."""
     names = [g for g in product_groups(brief) if g not in _NOT_SUBJECT and g.split()[0] not in _NOT_SUBJECT
@@ -286,13 +290,24 @@ def _cover(brief: EditorialBrief) -> tuple[_Look, str, list[str], str, tuple[str
     """What the cover sets, whatever its layout: (look, lead, secondary names, status tag, figure)."""
     look = _LOOKS.get(brief.category, _LOOKS["other"])
     lead, rest = _subject(brief)
+    lead_is_label = not lead or lead in _TOPIC_WORDS           # chosen by the renderer, not named by the story
     if not lead:
         lead = "Briefing" if look.word in ("REPORT", "ANALYSIS") else look.word.capitalize()
     status = status_label(brief)
     if status == "ANALYSIS":
         # Analysis, guidance or opinion: the kicker says so, never an incident category.
         look, status = _Look("ANALYSIS", "file", look.field0, look.field1, look.accent), ""
-    return look, lead, rest, status, _figure(brief)
+    fig = _figure(brief)
+    if brief.locale != "en":
+        # The UA cover: the same composition and facts; the renderer's own words in Ukrainian.
+        from dataclasses import replace
+        from ..labels import figure, tr
+        loc = brief.locale
+        look = replace(look, word=tr(look.word, loc))
+        lead = tr(lead, loc) if lead_is_label else lead
+        status = tr(status, loc) if status else ""
+        fig = (figure(fig[0], loc), tr(fig[1], loc) if fig[1] else "")
+    return look, lead, rest, status, fig
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:

@@ -10,6 +10,7 @@ import { FeedbackWidget } from "./FeedbackWidget";
 import { ReportProblem } from "./ReportProblem";
 import { cn } from "@/lib/cn";
 import { coverageFor } from "@/lib/coverage";
+import { editionIllustration } from "@/lib/illustration";
 import { isCveRef, resolveRefs, type CveLinks } from "@/lib/cve";
 import { evidenceOf, unknownsOf } from "@/lib/evidence";
 import { strings } from "@/lib/i18n";
@@ -194,8 +195,8 @@ export function ThreatDetail({ post, lang }: Props) {
       <div className="mt-7 grid gap-x-10 gap-y-8 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-x-14">
         <figure className="media-frame bleed rounded-none sm:rounded-lg lg:col-start-1 lg:row-start-1">
           <StoryVisual post={post} lang={lang} variant="article" eager />
-          {post.media?.illustration?.credit?.[lang] && (
-            <figcaption className="mt-2 text-small text-ink-muted">{post.media.illustration.credit[lang]}</figcaption>
+          {editionIllustration(post, lang)?.credit?.[lang] && (
+            <figcaption className="mt-2 text-small text-ink-muted">{editionIllustration(post, lang)?.credit?.[lang]}</figcaption>
           )}
         </figure>
 

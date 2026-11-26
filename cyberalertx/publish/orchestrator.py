@@ -34,6 +34,7 @@ from .destinations import (INELIGIBLE, OPERATOR, RETRYABLE, UNKNOWN, WAITING, De
                            edition_hash)
 from ..threads.events import covering as event_covering, not_news, signature as event_signature
 from .jobs import JobStore, PublicationJob, RetryPolicy, _iso, _parse as _parse_ts, job_id
+from ..media.assets import edition_illustration
 
 logger = logging.getLogger(__name__)
 
@@ -579,7 +580,7 @@ def _guard_readiness(jobs: Iterable[PublicationJob], now: datetime, policy: Publ
             payload = source.payload(item, j.locale)
             if payload is None:
                 why = "edition not available"
-            elif need_image and not ((payload.get("media") or {}).get("illustration") or {}).get("asset_id"):
+            elif need_image and not edition_illustration(payload, j.locale).get("asset_id"):
                 why = "waiting for the story's illustration"
         out[j.job_id] = not why
         eff = effective_priority(j, now, policy, ready=not why)
