@@ -14,6 +14,12 @@ type Mode = "list" | "empty" | "slow" | "error500" | "reset" | "notfound" | "pos
 let mode: Mode = "list";
 let server: http.Server;
 let api: typeof import("../../lib/api");
+// Workers are reused across spec files: whatever this spec changes in the
+// process (API_URL, the lib/api module loaded with the mock's address) is put
+// back in afterAll, so a later spec in the same worker (smoke's /healthz) never
+// reaches this spec's closed mock port.
+let savedApiUrl: string | undefined;
+let hadApiUrl = false;
 
 const POST = { id: "0123456789abcdef", translations: {} };
 
@@ -37,6 +43,8 @@ test.beforeAll(async ({}, info) => {
     return json(200, { items: [POST], total: 1 });
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  hadApiUrl = "API_URL" in process.env;
+  savedApiUrl = process.env.API_URL;
   process.env.API_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   // Loaded after API_URL is set (the module reads it once). `require` goes
   // through Playwright's TypeScript transform; a native import() would not.
@@ -46,6 +54,10 @@ test.beforeAll(async ({}, info) => {
 
 test.afterAll(async () => {
   await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
+  if (!api) return; // skipped project: nothing was changed
+  if (hadApiUrl) process.env.API_URL = savedApiUrl;
+  else delete process.env.API_URL;
+  delete require.cache[require.resolve("../../lib/api")];
 });
 
 const strictError = async (p: Promise<unknown>) => {
