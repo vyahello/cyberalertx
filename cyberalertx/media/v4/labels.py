@@ -168,7 +168,9 @@ UA: dict[str, str] = {
     # weekly_recap tiles and flags
     "Server": "Сервер", "Browser": "Браузер", "Fridge": "Холодильник", "Robots": "Роботи", "Websites": "Сайти",
     "Update": "Оновлення", "Password": "Пароль", "OS": "ОС",
-    "EXPLOITED FLAG": "ЕКСПЛУАТУЄТЬСЯ", "TAKEOVER": "ЗАХОПЛЕННЯ", "HACKED": "ЗЛАМАНО", "TROJANIZED": "ЗАРАЖЕНО",
+    "EXPLOITED FLAG": "ЕКСПЛУАТУЄТЬСЯ", "TAKEOVER": "ЗАХОПЛЕННЯ", "HACKED": "ЗЛАМАНО",
+    "TROJANIZED": "ТРОЯНІЗОВАНО",                # a status: modified to carry a Trojan (never generic "infected")
+    "TROJANIZED ADJ": "ТРОЯНІЗОВАНИЙ",           # the same, before a noun
     "BLANK": "ПОРОЖНІЙ", "DEFAULT": "ЗА ЗАМОВЧУВАННЯМ", "OPEN": "ВІДКРИТО", "FLAW": "ВРАЗЛИВІСТЬ",
     # hpc_hall (and the drawn hall it falls back to)
     "OFFLINE": "ВИМКНЕНО",
@@ -210,6 +212,8 @@ UA: dict[str, str] = {
     "National Police": "Нацполіція", "Cyber Police": "Кіберполіція", "SBU": "СБУ", "Prosecutors": "Прокуратура",
     "Police": "Поліція",
     "FBI": "ФБР", "Europol": "Європол", "Interpol": "Інтерпол",
+    "US DOJ": "Мін'юст США",                      # compact; the full name where the layout allows it
+    "US DOJ FULL": "Міністерство юстиції США",
     "Ukrainian authorities": "Українська влада", "Ukrainian police": "Українська поліція",
     "Ukrainian law enforcement": "Українські правоохоронці", "Ukrainian prosecutors": "Українська прокуратура",
     "Ukraine": "Україна", "US": "США", "USA": "США", "UK": "Велика Британія", "Britain": "Велика Британія",
@@ -390,7 +394,7 @@ def arrest_key(text: str) -> str:
 #: established form in Ukrainian (never translated). "SSO" is drawn as "SSO";
 #: only the spelled-out label "SINGLE SIGN-ON" becomes "СИСТЕМА ЄДИНОГО ВХОДУ".
 KEEP = frozenset({"SSO", "CISA KEV", "KEV", "CVE", "CVSS", "eBPF", "DDoS", "MFA", "VPN", "API", "SMS", "IT", "OT",
-                  "Q1", "Q2", "Q3", "Q4", "VM", "2FA", "RMM", "SSH", "0-DAY", "admin:admin", "US DOJ",
+                  "Q1", "Q2", "Q3", "Q4", "VM", "2FA", "RMM", "SSH", "0-DAY", "admin:admin",
                   "ICS", "RCE", "HTTP", "HTTPS", "DNS", "TLS", "SQL", "USB", "AWS", "GPU", "CPU"})
 
 _MORE = re.compile(r"^\+(\d+) more$")
@@ -473,10 +477,15 @@ def figure(value: str, locale: str) -> str:
     num = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"    # a figure, never a version ("1.31.9") or an id
     m = re.fullmatch(r"(~?)([$€£]?)" + num + r"([MKB])(\+?)", value)
     if m:
+        if m.group(2) == "$":
+            # Ukrainian puts the currency after the amount: "$40.5M" -> "40,5 млн дол."
+            return f"{m.group(1)}{_digits(m.group(3))}{NBSP}{_UNIT[m.group(4)].strip()}{m.group(5)}{NBSP}дол."
         return f"{m.group(1)}{m.group(2)}{_digits(m.group(3))}{_UNIT[m.group(4)]}{m.group(5)}"
     m = re.fullmatch(r"(~?)([$€£]?)" + num + r"(\+?)", value)
     if not m:
         return value
+    if m.group(2) == "$":
+        return f"{m.group(1)}{_digits(m.group(3))}{m.group(4)}{NBSP}дол."
     return f"{m.group(1)}{m.group(2)}{_digits(m.group(3))}{m.group(4)}"
 
 

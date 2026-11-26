@@ -101,12 +101,14 @@ _OF_COUNTRY_UA = {"Ukraine": "України", "Germany": "Німеччини", 
                   "Georgia": "Грузії", "Japan": "Японії", "Britain": "Великої Британії"}
 
 
-def _authority(name: str, locale: str) -> str:
-    """An acting authority as the `locale` image names it. Agency names and
-    abbreviations stay as the sources give them (FBI, Europol); the bodies of
-    a country and the country itself are put in Ukrainian."""
+def _authority(name: str, locale: str, full: bool = False) -> str:
+    """An acting authority as the `locale` image names it: the bodies of a
+    country, the country itself and agencies in their Ukrainian forms (ФБР,
+    Мін'юст США; `full`: the full name, "Міністерство юстиції США")."""
     if locale == "en":
         return name
+    if name == "US DOJ" and full:
+        return tr("US DOJ FULL", locale)
     m = re.fullmatch(r"(\w+) (authorities|police|law enforcement|prosecutors)", name)
     country = next((c for c, adj in _DEMONYM_OF.items() if m and adj == m.group(1)), "")
     if m and country in _OF_COUNTRY_UA:
@@ -490,9 +492,13 @@ def _money_tag(brief: EditorialBrief) -> tuple[str, str]:
 def _exposed_tags(brief: EditorialBrief, locale: str = "en") -> list[list[tuple[str, float, str]]]:
     """The evidence tags `_comp_exposed` draws (at most three), in order."""
     tags: list[list[tuple[str, float, str]]] = []
-    actors = [_authority(a, locale) for a in _authorities(brief)]
+    actors = _authorities(brief)
     if actors:
-        line = " + ".join(actors)
+        # the full names where the tag sets them at least as large as the English tags go (~39 px),
+        # else the compact ones ("Мін'юст США")
+        line = " + ".join(_authority(a, locale, full=True) for a in actors)
+        if fit_size(line, 58, 430, "ui_bold") < 38:
+            line = " + ".join(_authority(a, locale) for a in actors)
         tags.append([(line, fit_size(line, 58, 430, "ui_bold"), "ui_bold")])
     fig, cap = _money_tag(brief)
     if fig:
@@ -604,7 +610,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     actors = _authorities(brief)
     if actors:
         parts_en.append(" and ".join(actors))
-        parts_ua.append(" і ".join(_authority(a, loc) for a in actors))
+        parts_ua.append(" і ".join(_authority(a, loc, full=True) for a in actors))
     fig, cap = _money_tag(brief)
     if fig:
         parts_en.append(f"'{fig} {cap}'")

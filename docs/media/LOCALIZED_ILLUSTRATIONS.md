@@ -84,6 +84,9 @@ by `test_the_english_svg_is_byte_identical`).
 | FBI / Europol / Interpol (UA image only, wherever drawn) | ФБР / Європол / Інтерпол |
 | OS (weekly recap tile) | ОС |
 | firewalls (end of support) | Брандмауери (the line starts with it: "Брандмауери Gen 6") |
+| US DOJ | Міністерство юстиції США where the tag sets it at >= 38 px (and in alt text); else Мін'юст США |
+| TROJANIZED | ТРОЯНІЗОВАНО (status); ТРОЯНІЗОВАНИЙ before a noun; never generic "infected" wording |
+| $40.5M | 40,5 млн дол. (currency after the amount, non-breaking spaces) |
 
 Context decides some words (never one blanket replacement):
 
@@ -106,8 +109,9 @@ Context decides some words (never one blanket replacement):
   number (`labels.qualified`). A qualifier not in `labels.QUALIFIERS` raises
   (the UA image is not made) rather than being omitted or drawn in English.
 - Figures keep their value and take Ukrainian digit grouping: 40,000 -> 40 000
-  (non-breaking space), 37.6M -> 37,6 млн. CVE ids and versions are not figures
-  and stay as they are.
+  (non-breaking space), 37.6M -> 37,6 млн, $40.5M -> 40,5 млн дол. CVE ids and
+  versions are not figures and stay as they are. On a report cover a wider
+  Ukrainian figure that would reach under the name is set below its descenders.
 - Numbers: a noun after a figure takes the form the number decides
   (`labels.plural`, `labels.count`, `Doc.n`): 1, 21, 101 -> вразливість;
   2-4, 22-24 -> вразливості; 0, 5-20, 11-14, 25-30 -> вразливостей; after

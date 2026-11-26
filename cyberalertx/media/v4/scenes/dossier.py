@@ -180,6 +180,12 @@ def _poster(doc: Doc, look: _Look, lead: str, rest: list[str], status: str, fig:
         doc.text(T.fit("  /  ".join(rest), 50, 1100, "ui"), 112, y, 50, look.accent, "ui")
     if fig[0]:
         fy = y if rest else base + 110
+        if doc.locale != "en" and not rest:
+            # a translated figure is wider ("2,5 млн дол."): where it reaches under the lead, set it
+            # below the lead's descenders instead of into them (the English layout is unchanged)
+            fw = T.measure(T.supported(fig[0], "display"), 110, "display")
+            if 1500 - fw < 100 + T.measure(T.supported(lead, "display"), size, "display"):
+                fy = min(max(fy, round(base + size * 0.24 + T.cap_height(110, "display") + 12)), 812)
         doc.text(fig[0], 1500, fy, 110, look.accent, "display", anchor="end")
         keep.append(_tb(fig[0], 1500, fy, 110, "display", "end"))
         if fig[1]:

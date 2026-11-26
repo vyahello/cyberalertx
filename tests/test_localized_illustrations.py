@@ -415,7 +415,8 @@ def test_the_nine_remaining_scenes_are_localized() -> None:
 
 
 @pytest.mark.parametrize("name,ua", [
-    ("police_case", ["УГРУПОВАННЯ ВИМАГАЧІВ", "ЗАТРИМАНО", "Влада України + ФБР", "ПОНАД $40,5 млн", "викупу"]),
+    ("police_case", ["УГРУПОВАННЯ ВИМАГАЧІВ", "ЗАТРИМАНО", "Влада України + ФБР", "ПОНАД 40,5\u00a0млн\u00a0дол.",
+                     "викупу"]),
     ("police_seize", ["ВИЛУЧЕНО", "LummaStealer", "6,4 млн", "викрадених логінів"]),
     ("court_years", ["ТЕРМІН УВ'ЯЗНЕННЯ", "6 років", "ЗАСУДЖЕНО"]),
     ("court_upto", ["ЗАГРОЖУЄ ДО", "21 року", "ЕКСТРАДОВАНО"]),
@@ -428,7 +429,7 @@ def test_the_nine_remaining_scenes_are_localized() -> None:
     ("recap", ["Chrome", "0-DAY", "Сайти", "ЗЛАМАНО", "Пароль", "ЗА ЗАМОВЧУВАННЯМ", "Роботи", "ЗА ЗАМОВЧУВАННЯМ"]),
     ("hpc", ["ВИМКНЕНО", "після порушення безпеки"]),
     ("mfa", ["Microsoft", "пароль + MFA"]),
-    ("dev_ext", ["МАРКЕТПЛЕЙС OPENVSX", "Claude Code", "розширення", "ЗАРАЖЕНО", "вміст у повідомленнях не описано",
+    ("dev_ext", ["МАРКЕТПЛЕЙС OPENVSX", "Claude Code", "розширення", "ТРОЯНІЗОВАНО", "вміст у повідомленнях не описано",
                  "ВИДАНО", "Anthropic"]),
     ("mfa_default", ["admin:admin", "Zyxel", "без другого фактора"]),
 ])
@@ -507,7 +508,8 @@ def test_the_police_tape_says_custody_for_a_police_arrest() -> None:
 @pytest.mark.parametrize("value,want", [
     ("40,000", "40\u00a0000"), ("~150,000", "~150\u00a0000"), ("4,000+", "4\u00a0000+"),
     ("1,234,567", "1\u00a0234\u00a0567"),
-    ("265,000", "265\u00a0000"), ("37.6M", "37,6 млн"), ("$40.5M", "$40,5 млн"), ("2.5", "2,5"), ("178+", "178+"),
+    ("265,000", "265\u00a0000"), ("37.6M", "37,6 млн"), ("$40.5M", "40,5\u00a0млн\u00a0дол."), ("2.5", "2,5"),
+    ("178+", "178+"),
     ("40", "40"), ("CVE-2026-55556", "CVE-2026-55556"), ("v2.4.71", "v2.4.71"), ("1.31.9", "1.31.9"),
 ])
 def test_ukrainian_figures_group_digits_and_keep_the_value(value: str, want: str) -> None:
@@ -522,6 +524,52 @@ def test_a_non_breaking_space_is_drawn_as_a_space() -> None:
         assert T.measure("40\u00a0000", 40, font) == T.measure("40 000", 40, font)
 
 
+# ---------------------------------------------------------------- micro-fix: US DOJ, TROJANIZED, dollars
+
+def test_us_doj_full_where_it_fits_compact_otherwise() -> None:
+    assert L.tr("US DOJ", "ua") == "Мін'юст США" and L.tr("US DOJ FULL", "ua") == "Міністерство юстиції США"
+    assert L.tr("US DOJ", "en") == "US DOJ"
+    alone = B.build(story("Justice Department charges hacker over $40.5M crypto heist",
+                          "The Justice Department charged a hacker; the US DOJ said he stole over $40.5 million.",
+                          key="s:doj1", category="other"))
+    crowd = B.build(story("US DOJ charges ransomware gang members after FBI investigation",
+                          "The US DOJ charged members of a ransomware gang; the Justice Department said they "
+                          "collected over $40.5 million in ransoms.", key="s:doj2", category="other"))
+    assert alone.scene == crowd.scene == "police_takedown"
+    assert "Міністерство юстиції США" in labels(alone.for_locale("ua")) and "US DOJ" in labels(alone)
+    ua = labels(crowd.for_locale("ua"))
+    assert any(x.endswith("+ Мін'юст США") for x in ua) and not any("US DOJ" in x for x in ua)
+    assert "Міністерство юстиції США" in B.alt_text(crowd.for_locale("ua"))["ua"]     # the alt has room
+
+
+def test_trojanized_is_a_trojan_status_never_generic_infection() -> None:
+    assert L.tr("TROJANIZED", "ua") == "ТРОЯНІЗОВАНО" and L.tr("TROJANIZED ADJ", "ua") == "ТРОЯНІЗОВАНИЙ"
+    assert "ЗАРАЖЕНО" not in L.UA.values()
+    ext = labels(build("dev_ext").for_locale("ua"))
+    assert "ТРОЯНІЗОВАНО" in ext and "TROJANIZED" in labels(build("dev_ext"))
+    b = B.build(story("ThreatsDay: booby-trapped Notepad++ update, Chrome flaw, robot takeover + 8 More Stories",
+                      "This week: a booby-trapped Notepad++ update delivered malware; a Chrome flaw; robots open to "
+                      "takeover.", key="s:wk", category="other"))
+    assert b.scene == "weekly_recap"
+    assert "TROJANIZED" in labels(b) and "ТРОЯНІЗОВАНО" in labels(b.for_locale("ua"))
+
+
+@pytest.mark.parametrize("value,want", [
+    ("$40.5M", "40,5\u00a0млн\u00a0дол."), ("$2.5M", "2,5\u00a0млн\u00a0дол."), ("$25M", "25\u00a0млн\u00a0дол."),
+    ("$1.2B", "1,2\u00a0млрд\u00a0дол."), ("$500", "500\u00a0дол."), ("$1,200", "1\u00a0200\u00a0дол."),
+    ("~$40.5M+", "~40,5\u00a0млн+\u00a0дол."),
+])
+def test_dollars_follow_the_amount_in_ukrainian(value: str, want: str) -> None:
+    assert L.figure(value, "ua") == want and L.figure(value, "en") == value
+    assert re.sub(r"\D", "", L.figure(value, "ua")) == re.sub(r"\D", "", value)     # the value is the source's
+
+
+def test_money_tags_and_covers_read_dollars_after_the_amount() -> None:
+    assert "ПОНАД 40,5\u00a0млн\u00a0дол." in labels(build("police_case").for_locale("ua"))
+    assert not any("$" in x for x in labels(build("police_case").for_locale("ua")))
+    assert "OVER $40.5M" in labels(build("police_case"))
+
+
 # ---------------------------------------------------------------- the dictionary
 
 def test_a_missing_label_fails_loudly() -> None:
@@ -532,7 +580,7 @@ def test_a_missing_label_fails_loudly() -> None:
 
 
 def test_figures_keep_their_number_and_change_only_the_unit() -> None:
-    assert L.figure("~37.6M+", "ua") == "~37,6 млн+" and L.figure("$2.5M", "ua") == "$2,5 млн"
+    assert L.figure("~37.6M+", "ua") == "~37,6 млн+" and L.figure("$2.5M", "ua") == "2,5\u00a0млн\u00a0дол."
     assert L.figure("40,000", "ua") == "40\u00a0000" and L.figure("$2.5M", "en") == "$2.5M"
     assert L.figure("40,000", "en") == "40,000"
 
