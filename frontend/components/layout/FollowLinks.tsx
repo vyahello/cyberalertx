@@ -13,7 +13,7 @@ import type { Locale } from "@/lib/types";
  *   icons   — header bar: 40px icon buttons; the visible label is the
  *             platform icon, the accessible name the full channel name.
  *   list    — mobile menu: icon and label, 48px rows.
- *   buttons — homepage band and footer: outlined buttons with a handle line.
+ *   buttons — homepage band: outlined buttons named by platform (no handle or URL line).
  *
  * External links open in a new tab and say so to screen readers. Nothing is
  * embedded: these are plain links.
@@ -114,14 +114,7 @@ export function FollowLink({
       )}
     >
       <ChannelIcon channel={channel} className="text-[1.25rem]" />
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-[0.9375rem] font-semibold">
-          {channel === "rss" ? s.subscribe_rss : channel === "telegram" ? s.subscribe_telegram : s.follow_short.threads}
-        </span>
-        <span className="block truncate text-small text-ink-faint">
-          {channel === "rss" ? `/${lang}/feed.xml` : channel === "threads" ? THREADS_HANDLES[lang] : `t.me/${href.split("/").pop()}`}
-        </span>
-      </span>
+      <span className="min-w-0 flex-1 text-[0.9375rem] font-semibold leading-tight">{s.follow_band_labels[channel]}</span>
       {external && (
         <ArrowUpRight
           aria-hidden

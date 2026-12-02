@@ -4,8 +4,8 @@ import type { Locale } from "@/lib/types";
 
 /**
  * Where to follow this edition, as a band between the feed and the method
- * note: Telegram, Threads and RSS, each with its handle, so a reader can see
- * exactly which account they are about to open.
+ * note: Telegram, Threads and RSS of this edition, each a clear button named
+ * by its platform (the link itself goes to this edition's account).
  */
 export function FollowBand({ lang }: { lang: Locale }) {
   const s = strings(lang);

@@ -136,6 +136,9 @@ type StringTable = {
   follow_band_heading: string;
   follow_band_body: string;
   follow_other_edition: string;
+  /** Visible labels of the homepage follow band and of the footer's Follow column (no handles, no URLs). */
+  follow_band_labels: Record<"telegram" | "threads" | "rss", string>;
+  footer_follow_labels: Record<"telegram" | "threads" | "rss", string>;
   edition_names: Record<Locale, string>;
 
   // Home v2
@@ -410,11 +413,11 @@ const EN: StringTable = {
   },
 
   method_heading: "How CyberAlertX works",
-  method_body: "We follow security reporting from established outlets and official advisories, group coverage of the same incident and rate each story's severity by rule. Every brief says what happened, who is affected and what to do, keeps confirmed facts apart from claims and open questions, and links to the reporting behind it.",
-  method_sources: "Outlets in this edition",
+  method_body: "We monitor specialist security media and official cybersecurity notices, match reports about the same event and rate the threat level against the same criteria every time. Each brief explains what happened and who it affects, keeps confirmed facts apart from claims and notes what is still unknown. Every brief links to its sources.",
+  method_sources: "Sources in this edition",
   method_sources_value: (n) => `${n}`,
-  method_editions: "Editions",
-  method_cadence: "Updates",
+  method_editions: "Languages",
+  method_cadence: "Update frequency",
   method_cadence_value: "Sources every 30 min, briefs hourly",
   method_outlets_heading: "Reporting in this edition",
 
@@ -434,9 +437,10 @@ const EN: StringTable = {
     rss: "RSS feed",
   },
   new_tab: "opens in a new tab",
-  follow_band_heading: "Follow the briefing",
-  follow_band_body:
-    "Selected briefs go out on Telegram and Threads through the day. The RSS feed carries every brief.",
+  follow_band_heading: "Follow CyberAlertX",
+  follow_band_body: "Daily briefings on Telegram and Threads. The RSS feed includes every article.",
+  follow_band_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
+  footer_follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
   follow_other_edition: "Ukrainian edition",
   edition_names: { en: "English", ua: "Українська" },
 
@@ -689,11 +693,11 @@ const UK: StringTable = {
   },
 
   method_heading: "Як працює CyberAlertX",
-  method_body: "Ми стежимо за публікаціями відомих видань і офіційними бюлетенями з безпеки, об’єднуємо матеріали про той самий інцидент і визначаємо рівень загрози за чіткими правилами. Кожен матеріал пояснює, що сталося, кого це стосується і як діяти, відділяє підтверджені факти від заяв і відкритих питань та містить посилання на джерела.",
-  method_sources: "Видань у зведенні",
+  method_body: "Ми відстежуємо профільні медіа та офіційні повідомлення з кібербезпеки, зіставляємо публікації про одну подію й оцінюємо рівень загрози за єдиними критеріями. У кожному матеріалі пояснюємо, що сталося і кого це стосується, відокремлюємо підтверджені факти від заяв та позначаємо, що ще залишається невідомим. Усі матеріали містять посилання на джерела.",
+  method_sources: "Джерел у зведенні",
   method_sources_value: (n) => `${n}`,
-  method_editions: "Версії",
-  method_cadence: "Оновлення",
+  method_editions: "Мови",
+  method_cadence: "Частота оновлення",
   method_cadence_value: "Джерела щопівгодини, матеріали щогодини",
   method_outlets_heading: "Звідки новини в цьому зведенні",
 
@@ -713,10 +717,11 @@ const UK: StringTable = {
     rss: "RSS-стрічка",
   },
   new_tab: "відкриється в новій вкладці",
-  follow_band_heading: "Стежте за оглядом",
-  follow_band_body:
-    "Добірка матеріалів щодня виходить у Telegram і Threads. RSS-стрічка містить усі матеріали.",
-  follow_other_edition: "Англійська версія",
+  follow_band_heading: "Читайте CyberAlertX у соцмережах",
+  follow_band_body: "Щоденні добірки публікуємо в Telegram і Threads. У RSS доступні всі матеріали.",
+  follow_band_labels: { telegram: "Telegram-канал", threads: "Threads", rss: "RSS-стрічка" },
+  footer_follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS-стрічка" },
+  follow_other_edition: "Англійська редакція",
   edition_names: { en: "English", ua: "Українська" },
 
   lead_kicker: "Головна подія",

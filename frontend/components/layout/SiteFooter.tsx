@@ -3,7 +3,7 @@ import { ChannelIcon } from "@/components/brand/SocialIcons";
 import { ObfuscatedEmail } from "./ObfuscatedEmail";
 import { Wordmark } from "./Wordmark";
 import { strings } from "@/lib/i18n";
-import { FOLLOW_ORDER, THREADS_HANDLES, followUrl } from "@/lib/site";
+import { FOLLOW_ORDER, followUrl } from "@/lib/site";
 import { TOPIC_SLUGS } from "@/lib/topics";
 import type { Locale } from "@/lib/types";
 
@@ -11,7 +11,8 @@ import type { Locale } from "@/lib/types";
  * The close of every page, a tone below the page: the wordmark and what the
  * publication is; the sections; both editions; Follow — Telegram, Threads
  * and RSS of the edition being read, then the other edition's accounts —
- * and contact. Labels follow the edition's language.
+ * and contact. Labels follow the edition's language and name the platform
+ * only: no handles, no t.me addresses, no feed paths.
  */
 export function SiteFooter({ lang }: { lang: Locale }) {
   const s = strings(lang);
@@ -98,10 +99,7 @@ export function SiteFooter({ lang }: { lang: Locale }) {
                         className={linkClass}
                       >
                         <ChannelIcon channel={ch} className="text-ink-faint" />
-                        <span>
-                          {ch === "telegram" ? s.subscribe_telegram : ch === "rss" ? s.subscribe_rss : s.follow_short.threads}
-                          {ch === "threads" && <span className="ml-1.5 text-ink-faint">{THREADS_HANDLES[lang]}</span>}
-                        </span>
+                        <span>{s.footer_follow_labels[ch]}</span>
                         {external && <span className="sr-only"> ({s.new_tab})</span>}
                       </a>
                     </li>
@@ -132,8 +130,11 @@ export function SiteFooter({ lang }: { lang: Locale }) {
                   data-edition={other}
                   className="inline-flex min-h-[44px] items-center gap-1.5 text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
                 >
-                  {ch === "threads" ? `Threads ${THREADS_HANDLES[other]}` : `Telegram t.me/cyberalertx_${other}`}
-                  <span className="sr-only"> ({s.new_tab})</span>
+                  {s.follow_short[ch]}
+                  <span className="sr-only">
+                    {" "}
+                    ({s.follow_other_edition}, {s.new_tab})
+                  </span>
                 </a>
               </span>
             ))}
