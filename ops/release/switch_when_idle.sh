@@ -17,7 +17,8 @@
 # never enables publishing. Interrupting it (Ctrl-C) before the hand-over leaves
 # `current` unchanged.
 #
-# Source of truth: this file. Host copy: /home/cax/stagec-tools/switch_when_idle.sh
+# Source of truth: this file. Host copy (root-owned, installed by install_tools.sh):
+# /usr/local/lib/cyberalertx/stagec-tools/switch_when_idle.sh; it refuses to run from anywhere else.
 # (it replaces the cutover-day d1_switch.sh, which did the same without the
 # validation, lock and fail-closed checks).
 # =============================================================================
@@ -34,6 +35,10 @@ fi
 log() { printf '%s [switch-when-idle] %s\n' "$(date '+%F %T')" "$*"; }
 abort() { log "ABORTED, nothing switched: $*"; exit 3; }
 trap 'log "interrupted before the hand-over; nothing switched"; exit 130' INT TERM
+# Root runs this file: refuse unless it and every file beside it belong to root alone and no
+# parent directory is writable by anyone else (ops/release/trust_check.py).
+[ "${SW_TEST:-0}" = 1 ] || python3 -I "$HERE/trust_check.py" --tree "$HERE" \
+  || { echo "REFUSED: $HERE is not a root-owned location; run the installed copy: sudo bash /usr/local/lib/cyberalertx/stagec-tools/$(basename "$0")"; exit 1; }
 [ "${SW_TEST:-0}" = 1 ] || [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 [ -n "$TARGET" ] || { echo "usage: $0 <release-id> [max-wait-seconds]"; exit 2; }
 case "$TARGET" in */*|.*|*" "*) abort "release id must be a plain directory name";; esac

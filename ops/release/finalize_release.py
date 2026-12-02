@@ -89,6 +89,24 @@ class FinalizeError(Exception):
     """A refusal: the release is left without RELEASE (or untouched, for `check`)."""
 
 
+def _read_regular(path: Path) -> bytes | None:
+    """Bytes of a regular file, or None. Root runs `check` from release_switch.sh over trees
+    another account owns: never follow a symlink swapped in after the walk, never block on a FIFO."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        chunks = []
+        while chunk := os.read(fd, 1 << 20):
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
 def staging_pattern(ports: tuple[int, ...], staging_dir: Path | None) -> re.Pattern[bytes]:
     hosts = rb"(?:127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])"
     port = b"(?:" + b"|".join(str(p).encode() for p in ports) + b")"
@@ -119,9 +137,13 @@ def load_media(data_dir: Path | None) -> MediaIndex:
     if data_dir is None:
         return idx
     path = data_dir / "media" / "assets.json"
-    if not path.is_file():
+    body = _read_regular(path)
+    if body is None:
         return idx
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise FinalizeError(f"{path} is not a readable media store") from None
     records = raw.get("assets", raw) if isinstance(raw, dict) else {}
     files = data_dir / "media" / "files"
     for rec in (records.values() if isinstance(records, dict) else []):
@@ -172,7 +194,9 @@ def check(release: Path, data_dir: Path | None, *, staging_dir: Path | None = No
     for p in _scan_files(release):
         rep.files += 1
         rel = str(p.relative_to(release))
-        data = p.read_bytes()
+        data = _read_regular(p)
+        if data is None:
+            continue
         seen: set[bytes] = set()
         for m in pat.finditer(data):
             if m.group(0) not in seen:

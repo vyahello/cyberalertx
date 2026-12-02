@@ -6,7 +6,8 @@ approved separately.
 
 Paths use the placeholders of the other runbooks: `$APP_HOME` (the app
 checkout, with `.env` and `data/`), `$APP_ROOT/current` (the active release),
-`$OPS_TOOLS` (release tooling) and `$BACKUPS` (the protected backup root).
+`$OPS_TOOLS` (the root-owned release tools,
+`/usr/local/lib/cyberalertx/stagec-tools`) and `$BACKUPS` (the protected backup root).
 Set them in the shell before running a block.
 
 Out of scope here: the archive backfill (152 eligible stories, 313

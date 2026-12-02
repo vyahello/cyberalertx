@@ -8,44 +8,88 @@ historical record of how this layout was introduced
 
 **Paths.** Host locations are written as placeholders. `$APP_ROOT` holds the
 releases and `current`. `$APP_HOME` holds `.env` and the persistent `data/`.
-`$OPS_TOOLS` holds the installed operator scripts, and `$BACKUPS` the
-backups. The actual values are recorded on the host, not in this repository.
+`$BACKUPS` holds the backups. The actual values are recorded on the host, not in
+this repository. One path is fixed: the privileged release tools,
+
+    OPS_TOOLS=/usr/local/lib/cyberalertx/stagec-tools
 
 **Tracked vs host-only.** Everything under `ops/release/` and `server/` is
-version-controlled; the host runs installed copies:
+version-controlled; root runs only the installed, root-owned copies:
 
 | Tracked in Git | Installed on the host as | Purpose |
 |---|---|---|
 | `ops/release/release_switch.sh` | `$OPS_TOOLS/release_switch.sh` | make a release active (forward or back) |
 | `ops/release/switch_when_idle.sh` | `$OPS_TOOLS/switch_when_idle.sh` | wait for idle writers, then switch |
-| `ops/release/api_json_reads.sh` | `$OPS_TOOLS/c8_api_json_reads.sh` | JSON-only API override (recovery) |
-| `ops/release/o35_units.sh` | run from a checkout | move analytics + held Telegram to `current` (applied) |
-| `ops/release/telegram_activate.sh` | run from `current` | Telegram activate / emergency stop / check (§7) |
 | `ops/release/finalize_release.py` | `$OPS_TOOLS/finalize_release.py` | finalize a built release (staging caches removed, references checked); the switch's reference check |
+| `ops/release/api_json_reads.sh`, `api-json-backend.env` | `$OPS_TOOLS/` | JSON-only API override (recovery) and the env file its drop-in loads |
+| `ops/release/telegram_activate.sh` | `$OPS_TOOLS/` | Telegram activate / emergency stop / check (§7) |
+| `ops/release/threads_tokens_timer.sh` | `$OPS_TOOLS/` | Threads token maintenance timer |
+| `ops/release/o35_units.sh` | `$OPS_TOOLS/` | analytics + held Telegram on `current` (applied) |
 | `ops/release/verify_release.py`, `settings_check.py`, `loadenv.sh` | `$OPS_TOOLS/` | provenance check, resolved settings, safe `.env` loader |
-| `server/systemd/*` | `/etc/systemd/system/` | units, timers, the Telegram hold drop-in (installed by `telegram_activate.sh`) |
+| `ops/release/trust_check.py`, `install_tools.sh` | `$OPS_TOOLS/` | ownership guard; the installer |
+| `server/systemd/*` | `$OPS_TOOLS/systemd/` → `/etc/systemd/system/` | units, timers, the Telegram hold drop-in (installed by the scripts above from the tools' copy) |
 | `server/backup.sh` | `/usr/local/bin/cax-backup` (cron 03:00) | daily `data/` archive |
 
-Host-only (never in Git): `$APP_HOME/.env`, `$OPS_TOOLS/api-json-backend.env`,
-`/etc/cron.d/cax-backup`, TLS keys, the Stage C one-off scripts
-(`c5_*`, `c7_*`, `c9_*`, `d1_switch.sh`, `release_rollback.sh`: superseded,
-kept for the record).
+Host-only (never in Git): `$APP_HOME/.env`, `/etc/cron.d/cax-backup`, TLS keys.
+The Stage C one-off scripts (`c5_*`, `c7_*`, `c9_*`, `d1_switch.sh`,
+`release_rollback.sh`) are superseded and kept only in the backups.
 
-Install or update the host copies from a reviewed checkout of `main` (no
-service is restarted; the tools only run when an operator starts them):
+### Privileged release tools
 
-```bash
-B=$BACKUPS/ops-tools-$(date +%Y%m%d-%H%M); mkdir -p $B && cp -a $OPS_TOOLS/. $B/   # backup first
-install -m 0755 ops/release/{release_switch.sh,switch_when_idle.sh,finalize_release.py,verify_release.py,settings_check.py,loadenv.sh} $OPS_TOOLS/
-for f in release_switch.sh switch_when_idle.sh finalize_release.py verify_release.py settings_check.py loadenv.sh; do
-  cmp ops/release/$f $OPS_TOOLS/$f || echo "DIFFERS $f"; done                       # silent = installed
+Root runs these scripts, so nobody but root may be able to change what they
+run. `install_tools.sh` keeps one root-owned copy per approved commit:
+
+```
+/usr/local/lib/cyberalertx/                     root:root 0755 (every parent up to / too)
+  tools/<commit-12>/                            root:root 0755, files 0755 / 0644, no symlinks
+    release_switch.sh … install_tools.sh        the tools listed above
+    api-json-backend.env  systemd/  MANIFEST    env override, unit templates, sha256 of every file
+  stagec-tools -> tools/<commit-12>             root-owned link: the active version ($OPS_TOOLS)
+/run/cyberalertx-release/release-switch.lock    root 0700 (the switch lock; was in $APP_ROOT)
 ```
 
-`release_switch.sh` needs `finalize_release.py` next to it and refuses to
-switch without it. To undo an update, copy the backup back
-(`cp -a $B/. $OPS_TOOLS/`). Releases kept for rollback that were finalized
-before O80 still hold their staging caches and are refused by the new check
-until `python3 -I $OPS_TOOLS/finalize_release.py sanitize $APP_ROOT/releases/<id>`
+Every root-run script first checks itself with `trust_check.py`: the script, every
+file beside it, the link it was reached through and every parent directory must
+be root's and writable by no one else. A copy anywhere else (a checkout, a
+release, a home directory) prints `REFUSED … run the installed copy` and stops,
+also for the read-only `check` modes.
+
+The installer never reads a user-writable checkout: as root it clones the
+canonical repository into a private temporary directory, requires the commit
+to be on `main`, builds the new version beside the active one, verifies it
+(ownership, modes, parents, no symlinks or special files, manifest both ways,
+syntax) and only then switches the link with one atomic rename. Any failure
+leaves the active tools exactly as they were; installing the active commit again
+changes nothing. The newest 3 versions plus the active and previous one are kept.
+
+Install or update to a reviewed commit on `main` (no service is restarted; the
+tools only run when an operator starts them):
+
+```bash
+SHA=<full 40-character commit on main>
+sudo bash $OPS_TOOLS/install_tools.sh install $SHA     # prints the previous version and the rollback command
+bash $OPS_TOOLS/install_tools.sh verify                 # TOOLS VERIFIED …; read-only, no sudo
+bash $OPS_TOOLS/install_tools.sh status                 # installed versions and the active one
+sudo bash $OPS_TOOLS/install_tools.sh rollback <commit-12>   # back to an installed version
+```
+
+First install (no installed copy yet), as root, fetching the installer the same
+way it fetches everything else:
+
+```bash
+sudo bash -c 'set -euo pipefail; SHA=<full commit on main>; T=$(mktemp -d); trap "rm -rf $T" EXIT
+  GIT_CONFIG_NOSYSTEM=1 HOME=$T git clone -q --bare https://github.com/vyahello/cyberalertx.git $T/src.git
+  git --git-dir=$T/src.git archive $SHA ops/release/install_tools.sh | tar -x -C $T
+  bash $T/ops/release/install_tools.sh install $SHA'
+```
+
+Install the tools at the commit of the release being activated before running
+`telegram_activate.sh`, `threads_tokens_timer.sh` or `o35_units.sh`: the unit
+templates they install come from `$OPS_TOOLS/systemd`.
+`release_switch.sh` needs `finalize_release.py` next to it and refuses to switch
+without it. Releases kept for rollback that were finalized before O80 still hold
+their staging caches and are refused by the reference check until
+`python3 -I $OPS_TOOLS/finalize_release.py sanitize $APP_ROOT/releases/<id>`
 removes them (never on the active release).
 
 ## 1. Layout
@@ -152,7 +196,7 @@ The 5 Nov 2026 cutover followed exactly these steps
      state cannot be read; never stops a writer;
    * then `release_switch.sh`: preflight (commit recorded, venv, frontend
      build, `data` link, units on `current`, `finalize_release.py check`), lock against concurrent switches,
-     atomic `current` switch, restart api/frontend/run, wait for `/healthz` and
+     atomic `current` switch (lock in `/run/cyberalertx-release`, root only), restart api/frontend/run, wait for `/healthz` and
      `/en` = 200. Output names the previous and the new release, both commits,
      the health result and the command to go back. After a healthy switch it
      prunes old releases: it keeps the newest `RELEASE_KEEP` (default 3) plus
@@ -216,11 +260,11 @@ re-run cannot post twice.
 installed permanently. While the marker exists, runs proceed. Remove it and every
 run is skipped without an error.
 
-| Action | Command (as root) |
+| Action | Command |
 |---|---|
-| Status, read-only | `bash $APP_ROOT/current/ops/release/telegram_activate.sh check` |
-| **Emergency stop** | `bash …/telegram_activate.sh deactivate` (removes the marker, disables the timer) |
-| Activate / resume | `bash …/telegram_activate.sh activate` |
+| Status, read-only | `sudo bash $OPS_TOOLS/telegram_activate.sh check` |
+| **Emergency stop** | `sudo bash $OPS_TOOLS/telegram_activate.sh deactivate` (removes the marker, disables the timer) |
+| Activate / resume | `sudo bash $OPS_TOOLS/telegram_activate.sh activate` |
 
 `activate` runs these steps in order and stops at the first failure:
 1. preflight on the active release;
@@ -277,8 +321,8 @@ including `review_mode` (production: `flag`):
 
 | Symptom | Action |
 |---|---|
-| New release unhealthy after a switch | `release_switch.sh <previous-id>` (printed by the failed switch) |
-| Dual-mode API slow, `PG key index load failed`, feeds empty | `sudo bash $OPS_TOOLS/c8_api_json_reads.sh apply` (JSON-only API, restarts only the API); diagnose; re-sync (§5) before `revert` |
+| New release unhealthy after a switch | `sudo bash $OPS_TOOLS/release_switch.sh <previous-id>` (printed by the failed switch) |
+| Dual-mode API slow, `PG key index load failed`, feeds empty | `sudo bash $OPS_TOOLS/api_json_reads.sh apply` (JSON-only API, restarts only the API); diagnose; re-sync (§5) before `revert` |
 | Postgres unreachable | nothing to do for readers (JSON); writers log `dual-write: PG … FAILED` and continue; re-sync after recovery |
 | `threat_posts.json` unreadable | readers fail closed (no stale Postgres fallback); writes refuse; restore the file from the newest backup |
 | A feed keeps failing (e.g. CISA `http_403`) | `/admin/sources` shows `Fetch failing: <error>`; the source backs off (30 min doubling, max 24 h for refusals, 6 h for transient errors) and recovers by itself |

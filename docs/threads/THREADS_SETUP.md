@@ -78,10 +78,11 @@ never changes `THREADS_ENABLED`, and does not touch Telegram.
 
 A file lock (`data/threads_maintenance.lock`) lets only one refresh run at a
 time; the publishing cycle takes the same lock. Install, revert or check
-it from the active release:
+it with the installed, root-owned tools (OPERATIONS.md, "Privileged release
+tools"; install them at the active release's commit first):
 
 ```bash
-sudo bash $APP_ROOT/current/ops/release/threads_tokens_timer.sh install    # or: uninstall | check
+sudo bash $OPS_TOOLS/threads_tokens_timer.sh install    # or: uninstall | check
 ```
 
 Long-lived tokens last 60 days. The actual expiry comes from `debug_token`

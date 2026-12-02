@@ -227,7 +227,8 @@ exists. The post is a photo (`/media/{asset}/telegram.png`) with the caption.
    venv/bin/python -m cyberalertx.tools.publish check-telegram   # bot identity, rights per channel
    venv/bin/python -m cyberalertx.tools.publish cycle            # preview: no --send = nothing sent
    ```
-4. Activate (as root): `bash ops/release/telegram_activate.sh activate`.
+4. Activate: `sudo bash $OPS_TOOLS/telegram_activate.sh activate` (the root-owned
+   installed copy, `$OPS_TOOLS=/usr/local/lib/cyberalertx/stagec-tools`).
    It installs the unit, cancels the backlog, creates the marker and enables
    the timer ([OPERATIONS.md §7](../docs/operations/OPERATIONS.md#7-telegram)).
 
@@ -235,8 +236,8 @@ exists. The post is a photo (`/media/{asset}/telegram.png`) with the caption.
 
 | Action | Command |
 |---|---|
-| Status | `sudo bash $APP_ROOT/current/ops/release/telegram_activate.sh check` |
-| **Emergency stop** | `sudo bash …/telegram_activate.sh deactivate` |
+| Status | `sudo bash $OPS_TOOLS/telegram_activate.sh check` |
+| **Emergency stop** | `sudo bash $OPS_TOOLS/telegram_activate.sh deactivate` |
 | Next run | `systemctl list-timers --no-pager \| grep telegram` |
 | Last runs | `sudo journalctl -u cyberalertx-telegram.service --since "24h ago"` |
 | Jobs | `venv/bin/python -m cyberalertx.tools.publish status \| pending \| failed \| unknown` |

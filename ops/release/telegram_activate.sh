@@ -2,11 +2,15 @@
 # =============================================================================
 # CyberAlertX: restore scheduled Telegram publishing on the release architecture.
 #
-#   sudo bash ops/release/telegram_activate.sh activate     # verify, back up, install, baseline, enable
-#   sudo bash ops/release/telegram_activate.sh deactivate   # emergency stop: hold back on, timer off
-#   sudo bash ops/release/telegram_activate.sh check        # read-only status
+#   sudo bash $OPS_TOOLS/telegram_activate.sh activate     # verify, back up, install, baseline, enable
+#   sudo bash $OPS_TOOLS/telegram_activate.sh deactivate   # emergency stop: hold back on, timer off
+#   sudo bash $OPS_TOOLS/telegram_activate.sh check        # read-only status
 #
-# activate (run from the ACTIVE release: /home/cax/cyberalertx/current/ops/release/...):
+# $OPS_TOOLS = /usr/local/lib/cyberalertx/stagec-tools (root-owned, install_tools.sh); the script
+# refuses to run from anywhere else. Unit templates come from $OPS_TOOLS/systemd (the commit the
+# tools were installed from: install the tools at the active release's commit first).
+#
+# activate:
 #   1. preflight: the active release contains the publication engine with `baseline` and
 #      `check-telegram`, the unit templates and the hold drop-in;
 #   2. read-only Bot API check (bot identity; each configured channel reachable, bot is an
@@ -25,17 +29,24 @@
 # =============================================================================
 set -Eeuo pipefail
 MODE=${1:-}
+HERE=$(cd "$(dirname "$0")" && pwd)
+# Unit templates come from the root-owned installed copy ($HERE/systemd, the approved commit's
+# server/systemd), never from the user-writable release.
 if [ "${TA_TEST:-0}" = 1 ]; then
   SYSTEMCTL=${TA_SYSTEMCTL:?}; UNIT_DIR=${TA_UNIT_DIR:?}; CUR=${TA_CURRENT:?}; BK_ROOT=${TA_BACKUPS:?}
-  MARK=${TA_MARKER:?}; DATA=${TA_DATA:?}; RUN_AS=${TA_RUN_AS:?}
+  MARK=${TA_MARKER:?}; DATA=${TA_DATA:?}; RUN_AS=${TA_RUN_AS:?}; UNITS_SRC=${TA_UNITS:-$CUR/server/systemd}
 else
   SYSTEMCTL=systemctl; UNIT_DIR=/etc/systemd/system; CUR=/home/cax/cyberalertx/current
   BK_ROOT=/home/cax/backups; MARK=/home/cax/cyberalertx/STAGE_D_AUTHORIZED; DATA=/home/cax/cax/data
-  RUN_AS="sudo -u cax bash -c"
+  RUN_AS="sudo -u cax bash -c"; UNITS_SRC=$HERE/systemd
 fi
 APP() { $RUN_AS ". '$CUR/ops/release/loadenv.sh' && loadenv /home/cax/cax/.env && cd '$CUR' && venv/bin/python -m $*"; }
 fail() { trap - ERR; echo "TELEGRAM ${MODE^^} FAILED: $*"; exit 1; }
 trap 'fail "unexpected error (line $LINENO): $BASH_COMMAND"' ERR
+# Root runs this file: refuse unless it and every file beside it belong to root alone and no
+# parent directory is writable by anyone else (ops/release/trust_check.py).
+[ "${TA_TEST:-0}" = 1 ] || python3 -I "$HERE/trust_check.py" --tree "$HERE" \
+  || { echo "REFUSED: $HERE is not a root-owned location; run the installed copy: sudo bash /usr/local/lib/cyberalertx/stagec-tools/$(basename "$0")"; exit 1; }
 [ "${TA_TEST:-0}" = 1 ] || [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 
 status() {
@@ -57,7 +68,7 @@ case "$MODE" in
              server/systemd/cyberalertx-telegram.service.d/stage-c-hold.conf ops/release/loadenv.sh; do
       [ -f "$CUR/$f" ] || fail "active release lacks $f (deploy the release first)"
     done
-    grep -q "tools.publish cycle --send" "$CUR/server/systemd/cyberalertx-telegram.service" || fail "telegram template is not the publication engine"
+    grep -q "tools.publish cycle --send" "$UNITS_SRC/cyberalertx-telegram.service" || fail "telegram template is not the publication engine"
     grep -q "baseline" "$CUR/cyberalertx/tools/publish.py" || fail "release lacks the baseline command"
     [ "$($SYSTEMCTL show -p WorkingDirectory --value cyberalertx-api)" = "$CUR" ] || fail "api does not run from $CUR"
     echo "== Bot API check (read-only)"; APP cyberalertx.tools.publish check-telegram || fail "Telegram check failed: nothing changed"
@@ -67,10 +78,10 @@ case "$MODE" in
     for f in telegram_published.jsonl publish_jobs.json; do [ -f "$DATA/$f" ] && cp -a "$DATA/$f" "$BK/"; done
     (cd "$BK" && find . -type f -print0 | xargs -0 sha256sum > SHA256SUMS)
     for u in cyberalertx-telegram.service cyberalertx-generate.service; do
-      install -m 0644 "$CUR/server/systemd/$u" "$UNIT_DIR/.$u.ta" && mv -f "$UNIT_DIR/.$u.ta" "$UNIT_DIR/$u"
+      install -m 0644 "$UNITS_SRC/$u" "$UNIT_DIR/.$u.ta" && mv -f "$UNIT_DIR/.$u.ta" "$UNIT_DIR/$u"
     done
     mkdir -p "$UNIT_DIR/cyberalertx-telegram.service.d"
-    install -m 0644 "$CUR/server/systemd/cyberalertx-telegram.service.d/stage-c-hold.conf" \
+    install -m 0644 "$UNITS_SRC/cyberalertx-telegram.service.d/stage-c-hold.conf" \
       "$UNIT_DIR/cyberalertx-telegram.service.d/stage-c-hold.conf"
     $SYSTEMCTL daemon-reload
     # Capture, then match (O49): `systemctl cat | grep -q` fails under pipefail when grep

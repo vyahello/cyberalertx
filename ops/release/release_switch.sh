@@ -26,8 +26,9 @@
 # Untouched: .env, systemd units and drop-ins, timers (generate picks up
 # `current` at its next run), Telegram hold, analytics, data/, the database.
 #
-# Source of truth: this file in the repository. Installed on the host as
-# /home/cax/stagec-tools/release_switch.sh (docs/operations/OPERATIONS.md).
+# Source of truth: this file in the repository. Installed on the host by install_tools.sh as
+# /usr/local/lib/cyberalertx/stagec-tools/release_switch.sh (root-owned; docs/operations/OPERATIONS.md). It refuses to run
+# from anywhere else. Its lock lives in /run/cyberalertx-release (root only).
 # Its predecessor, release_rollback.sh, did the same with misleading output.
 # =============================================================================
 set -Eeuo pipefail
@@ -35,18 +36,30 @@ TARGET=${1:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 if [ "${RB_TEST:-0}" = 1 ]; then
   SYSTEMCTL=${RB_SYSTEMCTL:?}; CURL=${RB_CURL:?}; ROOT=${RB_ROOT:?}; WAIT=${RB_WAIT:-3}; DATA=${RB_DATA:?}
-  SLEEP=${RB_SLEEP:-true}
+  SLEEP=${RB_SLEEP:-true}; LOCKDIR=$ROOT; LOCK=$ROOT/.release-switch.lock
 else
   SYSTEMCTL=systemctl; CURL=curl; ROOT=/home/cax/cyberalertx; WAIT=90; DATA=/home/cax/cax/data; SLEEP="sleep 1"
+  LOCKDIR=/run/cyberalertx-release; LOCK=$LOCKDIR/release-switch.lock
 fi
-CUR=$ROOT/current; REL=$ROOT/releases/$TARGET; LOCK=$ROOT/.release-switch.lock
+CUR=$ROOT/current; REL=$ROOT/releases/$TARGET
 fail() { trap - ERR; echo "RELEASE SWITCH FAILED: $*"; echo "  active release: $(readlink "$CUR" 2>/dev/null || echo '?')"; exit 1; }
 trap 'fail "unexpected error (line $LINENO): $BASH_COMMAND"' ERR
 commit_of() { sed -n 's/^commit=//p' "$1/RELEASE" 2>/dev/null | head -1; }
+# Root runs this file: refuse unless it and every file beside it belong to root alone and no
+# parent directory is writable by anyone else (ops/release/trust_check.py).
+[ "${RB_TEST:-0}" = 1 ] || python3 -I "$HERE/trust_check.py" --tree "$HERE" \
+  || { echo "REFUSED: $HERE is not a root-owned location; run the installed copy: sudo bash /usr/local/lib/cyberalertx/stagec-tools/$(basename "$0")"; exit 1; }
 [ "${RB_TEST:-0}" = 1 ] || [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 [ -n "$TARGET" ] || { echo "usage: $0 <release-id>   (ls $ROOT/releases)"; exit 2; }
 case "$TARGET" in */*|.*|*" "*) fail "release id must be a plain directory name";; esac
 
+# The lock is root's own (never a file in a directory another account can write: a symlink
+# planted there would make root truncate its target).
+if [ "${RB_TEST:-0}" != 1 ]; then
+  install -d -m 0700 -o root -g root "$LOCKDIR"
+  [ -d "$LOCKDIR" ] && [ ! -L "$LOCKDIR" ] && [ "$(stat -c '%u %a' "$LOCKDIR")" = "0 700" ] || fail "lock directory $LOCKDIR is not root's"
+  [ ! -L "$LOCK" ] || fail "lock $LOCK is a symlink"
+fi
 exec 9>"$LOCK"
 flock -n 9 || fail "another release switch is running (lock $LOCK)"
 

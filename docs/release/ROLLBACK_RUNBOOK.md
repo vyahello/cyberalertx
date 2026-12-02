@@ -56,7 +56,8 @@ immutable releases only:
 ```bash
 ls $APP_ROOT/releases/                 # pick the previous release id
 sudo bash $OPS_TOOLS/release_switch.sh <release-id>   # tracked: ops/release/release_switch.sh
-# (until the host copy is installed: the older release_rollback.sh, same logic)
+# $OPS_TOOLS = /usr/local/lib/cyberalertx/stagec-tools, root-owned (OPERATIONS.md,
+# "Privileged release tools"); copies anywhere else refuse to run
 ```
 
 The script refuses unless the target release records a commit, has its venv

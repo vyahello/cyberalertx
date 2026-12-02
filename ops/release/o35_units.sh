@@ -1,11 +1,14 @@
 #!/bin/bash
 # =============================================================================
 # CyberAlertX O35: run cyberalertx-analytics and the HELD cyberalertx-telegram from the
-# active release (/home/cax/cyberalertx/current) instead of the git checkout.
+# active release ($APP_ROOT/current) instead of the git checkout.
 #
-#   sudo bash ops/release/o35_units.sh apply          # backup, install, verify, one analytics run
-#   sudo bash ops/release/o35_units.sh revert <dir>   # restore the unit files from a backup dir
-#   sudo bash ops/release/o35_units.sh check          # read-only verification
+#   sudo bash $OPS_TOOLS/o35_units.sh apply          # backup, install, verify, one analytics run
+#   sudo bash $OPS_TOOLS/o35_units.sh revert <dir>   # restore the unit files from a backup dir
+#   sudo bash $OPS_TOOLS/o35_units.sh check          # read-only verification
+#
+# $OPS_TOOLS = /usr/local/lib/cyberalertx/stagec-tools (root-owned, install_tools.sh); unit
+# templates from $OPS_TOOLS/systemd. Refuses to run from anywhere else.
 #
 # apply:
 #   1. preflight: the active release has venv/bin/python, server/analytics and
@@ -24,7 +27,10 @@
 # =============================================================================
 set -Eeuo pipefail
 MODE=${1:-}
-HERE=$(cd "$(dirname "$0")" && pwd); SRC=$(cd "$HERE/../../server/systemd" && pwd)
+HERE=$(cd "$(dirname "$0")" && pwd)
+# Unit templates come from the root-owned installed copy ($HERE/systemd; a checkout uses ../../server/systemd under test, the approved commit's
+# server/systemd), never from the user-writable release.
+if [ -d "$HERE/systemd" ]; then SRC=$HERE/systemd; else SRC=$(cd "$HERE/../../server/systemd" && pwd); fi
 if [ "${O35_TEST:-0}" = 1 ]; then
   SYSTEMCTL=${O35_SYSTEMCTL:?}; UNIT_DIR=${O35_UNIT_DIR:?}; CUR=${O35_CURRENT:?}; BK_ROOT=${O35_BACKUPS:?}; MARK=${O35_MARKER:?}
 else
@@ -33,6 +39,10 @@ else
 fi
 fail() { trap - ERR; echo "O35 FAILED ($MODE): $*"; exit 1; }
 trap 'fail "unexpected error (line $LINENO): $BASH_COMMAND"' ERR
+# Root runs this file: refuse unless it and every file beside it belong to root alone and no
+# parent directory is writable by anyone else (ops/release/trust_check.py).
+[ "${O35_TEST:-0}" = 1 ] || python3 -I "$HERE/trust_check.py" --tree "$HERE" \
+  || { echo "REFUSED: $HERE is not a root-owned location; run the installed copy: sudo bash /usr/local/lib/cyberalertx/stagec-tools/$(basename "$0")"; exit 1; }
 [ "${O35_TEST:-0}" = 1 ] || [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 
 hold_ok() {
