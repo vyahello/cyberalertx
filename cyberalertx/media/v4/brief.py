@@ -122,6 +122,26 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Illustration: a tape measure starting at a bug, cut short by scissors: the disclosure deadline gets "
        "shorter.",
        "Ілюстрація: рулетка, що починається від «жука», укорочена ножицями: строк розкриття скорочується."),
+    # A public body hit by an attack the sources only suspect was AI-assisted (UK DWP, Dec 2026): the
+    # institution and its online service, the AI element marked as suspected. Not an offensive-tool story:
+    # a named tool or a pentest framework stays with ai_offensive_tool.
+    _s("ai_assisted_attack", [(r"(?:suspected |likely |possibly )?\bAI[- ](?:powered|assisted|driven|aided|enabled) "
+                               r"(?:cyber)?attack|attacks? (?:likely |possibly )?(?:aided|assisted|powered) by "
+                               r"(?:AI|artificial intelligence)|relied on (?:artificial intelligence|AI) tools|"
+                               r"атак\w* (?:з використанням|за допомогою) (?:ШІ|штучного інтелекту)", 9)], "midnight",
+       "a public body and its online services", "an attack the sources suspect was assisted by AI tools",
+       "a government building and its digital public service", "no technical detail published",
+       "Illustration: a government building and its online public service, with a faint AI motif linked by a dashed "
+       "line.",
+       "Ілюстрація: будівля державної установи та її онлайн-сервіс, поруч — блідий мотив ШІ, з'єднаний пунктиром.",
+       # The headline hedges the AI part (the kicker says SUSPECTED, so a stated or confirmed AI attack is
+       # not this scene) and names a public body as the target (the picture is that institution).
+       head_requires=r"\b(?:suspected|likely|possibl[ey]|probes?|investigat\w*|ймовірн\w*|можлив\w*)\b"
+                     r"[^.]{0,40}\bAI[- ](?:powered|assisted|driven|aided|enabled)\b|"
+                     r"(?:ймовірн\w*|можлив\w*)[^.]{0,40}(?:ШІ|штучного інтелекту)",
+       actor=r"\bdepartment\b|\bministry\b|\bgovernment\b|\bcouncil\b|\bpensions?\b|"
+             r"міністерств|уряд|відомств",
+       excludes=r"ARTEX|Artex|pentest|penetration[- ]test"),
     _s("ai_offensive_tool", [(r"ARTEX|Artex|AI-powered (cyber)?attack|ШІ-інструмент|AI tool", 7),
                              (r"cloud|хмар", 1)], "violet",
        "an AI-driven offensive tool", "a tool built for defence is run against real targets",

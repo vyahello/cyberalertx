@@ -118,9 +118,13 @@ def cmd_localize(args: argparse.Namespace) -> int:
     items = JsonNewsStore(DATA_DIR / "items.json").all()
     sheets, posts = _stores()
     only = frozenset(args.story) if args.story else None
+    if getattr(args, "force", False) and only is None:
+        print("--force needs --story: it redraws only the listed stories' UA images", file=sys.stderr)
+        return 2
     store = MediaStore(Path(args.store)) if args.store else MediaStore()
     out = localize_existing(items, store=store, sheets=sheets, posts=posts, apply=args.apply,
-                            limit=args.limit, only=only)
+                            limit=args.limit, only=only,
+                            force=only if getattr(args, "force", False) and only is not None else frozenset())
     print(json.dumps(out, ensure_ascii=False, indent=2))
     if not args.apply:
         print("(dry run: nothing was written; --apply to create the UA images)", file=sys.stderr)
@@ -268,6 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     lz.add_argument("--limit", type=int, default=0, help="at most N new UA images (default: all)")
     lz.add_argument("--story", action="append", default=[], help="only this story key (repeatable)")
     lz.add_argument("--store", default="", help="media store directory (default: production); e.g. a staging copy")
+    lz.add_argument("--force", action="store_true",
+                    help="with --story: redraw the listed stories' UA images even when current (their Ukrainian "
+                         "words changed); old files and URLs are kept")
     lz.set_defaults(fn=cmd_localize)
     sub.add_parser("status", help="asset counts and failures").set_defaults(fn=cmd_status)
     g = sub.add_parser("regenerate", help="redo a story's illustration on the next run")

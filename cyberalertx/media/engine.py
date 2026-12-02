@@ -415,7 +415,7 @@ def _retire_twin(store: MediaStore, story_key: str, why: str, now: datetime) -> 
 
 
 def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAsset, *,
-                     dry_run: bool = False) -> str:
+                     dry_run: bool = False, force: bool = False) -> str:
     """Create or refresh the UA variant `illus:<story>:ua` of a V4.1 image: the
     same brief drawn with the renderer's Ukrainian words (media/v4/labels.py).
 
@@ -423,7 +423,9 @@ def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAs
     "not localized" (its scene has no Ukrainian words yet: the UA edition shows
     no image until it has), "not V4" (V2/V3 artwork has no text and is shared),
     or "failed: ...". Files are content-addressed: artwork without renderer
-    words renders identical bytes and shares the English file."""
+    words renders identical bytes and shares the English file. `force`: redraw
+    a current twin (its Ukrainian words changed while its inputs did not); the
+    record keeps its id and the replaced file stays in `previous_storage_keys`."""
     if plan.renderer != V4 or en_asset.generation_model != V4:
         return "not V4"
     from .renderer import Plan
@@ -436,7 +438,7 @@ def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAs
     aid = f"illus:{story.key}:ua"
     cur = store.get(aid)
     members = sorted(m.fingerprint for m in story.members)
-    if cur is not None and cur.content_hash == h and cur.status in ("validated", "published"):
+    if cur is not None and cur.content_hash == h and cur.status in ("validated", "published") and not force:
         if cur.members != members and not dry_run:
             cur.members = members
             store.put(cur)
@@ -463,7 +465,7 @@ def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAs
 
 def localize_existing(items: Sequence[Any], *, store: MediaStore | None = None, sheets: Any = None, posts: Any = None,
                       now: datetime | None = None, apply: bool = False, limit: int = 0,
-                      only: frozenset[str] | None = None) -> dict[str, Any]:
+                      only: frozenset[str] | None = None, force: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The migration step for images drawn before per-edition images: give each
     live story's current V4.1 image its UA twin (`localize_variant`). Dry run
     unless `apply`; at most `limit` new twins (0 = no limit); `only` = these
@@ -494,11 +496,12 @@ def localize_existing(items: Sequence[Any], *, store: MediaStore | None = None, 
         if limit and made >= limit and apply:
             rows.append({**row, "result": "left for the next batch"})
             continue
-        got = localize_variant(store, story, plan, en, dry_run=not apply)
+        redraw = story.key in force
+        got = localize_variant(store, story, plan, en, dry_run=not apply, force=redraw)
         if got in ("created", "updated", "dry run"):
             made += 1
             if got == "dry run":
-                got = "would create"
+                got = "would redraw" if redraw and store.get(f"illus:{story.key}:ua") is not None else "would create"
         if apply and got in ("created", "updated") and en.locale != "en":
             en.locale = "en"                      # the legacy record's words are English: say so
             store.put(en)

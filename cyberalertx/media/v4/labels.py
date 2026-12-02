@@ -23,7 +23,7 @@ LOCALIZED_SCENES = frozenset({"vuln_advisory", "dossier", "breach_notice", "malw
                               "credential_phish", "ransomware_impact", "third_party_script", "governance",
                               "mfa_policy", "police_takedown", "ai_offensive_tool", "cloud_breach", "court_case",
                               "credential_exposure", "end_of_support", "weekly_recap", "hpc_hall",
-                              "dev_supply_chain"})
+                              "dev_supply_chain", "ai_assisted_attack"})
 
 #: English label -> Ukrainian. Uppercase labels stay uppercase (compact badges);
 #: sentence-case labels stay sentence case.
@@ -184,6 +184,8 @@ UA: dict[str, str] = {
     "NO ENCRYPTION": "БЕЗ ШИФРУВАННЯ",
     "NEARLY": "МАЙЖЕ", "ABOUT": "БЛИЗЬКО", "OVER": "ПОНАД",
     "BILLION": "МЛРД", "MILLION": "МЛН", "THOUSAND": "ТИС.",
+    # ai_assisted_attack
+    "SUSPECTED AI-ASSISTED ATTACK": "ЙМОВІРНА АТАКА З ВИКОРИСТАННЯМ ШІ",
     # ai_offensive_tool
     "AI TOOL": "ШІ-ІНСТРУМЕНТ",
     "PENTEST": "ПЕНТЕСТ",
@@ -373,8 +375,19 @@ def qualified(qualifier: str, noun: str, value: str, locale: str) -> str:
 AGENCIES = frozenset({"FBI", "Europol", "Interpol"})
 
 
+#: A descriptive AI modifier the sources put before a name ("AI-powered React2Keys"):
+#: the name stays, the description is Ukrainian and follows it.
+_AI_MODIFIER = re.compile(r"^AI[- ](powered|driven|based|enabled|assisted)\s+(\S.*)$", re.I)
+_AI_MODIFIER_UA = {"assisted": "з використанням ШІ"}
+
+
 def name(s: str, locale: str) -> str:
-    """A story name as the `locale` image draws it: unchanged, except an agency."""
+    """A story name as the `locale` image draws it: unchanged, except an agency
+    (ФБР) and a descriptive AI modifier ("React2Keys на основі ШІ")."""
+    if locale == "ua":
+        m = _AI_MODIFIER.match(s)
+        if m:
+            return f"{name(m.group(2), locale)} {_AI_MODIFIER_UA.get(m.group(1).lower(), 'на основі ШІ')}"
     return tr(s, locale) if s in AGENCIES else s
 
 
