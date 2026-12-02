@@ -218,6 +218,13 @@ export interface LocalizedThreatPost {
   available_locales: Locale[];
   /** Locale → text content. Partial because not every post is multilingual. */
   translations: Partial<Record<Locale, LocalizedContent>>;
+  /** Single-article answer only (`/posts/{id}`): per served edition, whether
+   *  it is a reviewed AI render (indexable, in the sitemap) or the
+   *  rule-based template shown until the AI render exists. OPEN_ISSUES O88. */
+  editions?: Partial<Record<Locale, { generated_by: string; indexable: boolean; reason: string }>>;
+  /** Single-article answer only: hash of the whole answer. The article page
+   *  writes it into its head and its body (lib/article.ts, O89). */
+  revision?: string;
   // ----- intelligence-layer enrichment (optional for back-compat) -----
   /** Boolean signals describing the threat's shape — see `ThreatSignals`. */
   signals?: ThreatSignals;

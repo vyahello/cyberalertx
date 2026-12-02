@@ -4,11 +4,13 @@ import type { Metadata } from "next";
 import { ThreatDetail } from "@/components/threat/ThreatDetail";
 import { RelatedThreats } from "@/components/threat/RelatedThreats";
 import { BreadcrumbJsonLd, ThreatJsonLd } from "@/components/seo/JsonLd";
-import { fetchPostStrict, fetchPosts } from "@/lib/api";
+import { fetchPosts } from "@/lib/api";
+import { FINGERPRINT_RE, articleView, getArticle } from "@/lib/article";
+import { rememberMissingEdition } from "@/lib/missingEditions";
 import { strings } from "@/lib/i18n";
 import { absoluteUrl, postUrl } from "@/lib/site";
 import { topicForCategory } from "@/lib/topics";
-import { contentFor, isLocale, postsAvailableIn } from "@/lib/types";
+import { isLocale, postsAvailableIn } from "@/lib/types";
 import { VARIANTS } from "@/lib/media/card";
 import { cardPath, cardSpec, specHash } from "@/lib/media/spec";
 
@@ -40,10 +42,6 @@ export function generateStaticParams(): { locale: string; id: string }[] {
   return [];
 }
 
-/** Fingerprints are 16 hex chars (see `NewsItem.fingerprint`). Anything else
- *  can't exist, so we reject it before spending a backend call on it. */
-const FINGERPRINT_RE = /^[0-9a-f]{16}$/;
-
 /** Head of an article 404: noindex, and an empty `alternates` so nothing
  *  (canonical, hreflang) is inherited from a parent. */
 function NOT_FOUND_METADATA(locale: string): Metadata {
@@ -66,13 +64,15 @@ export async function generateMetadata({
   const { locale, id } = await params;
   if (!isLocale(locale)) return {};
   if (!FINGERPRINT_RE.test(id)) return NOT_FOUND_METADATA(locale);
+  // The same snapshot the page body and the switcher use (lib/article.ts):
+  // one read per render, so head and body always describe one version.
   // Strict: only a genuine 404 is "not found"; an API failure throws.
-  const post = await fetchPostStrict(id);
+  const view = articleView(await getArticle(id), locale, id);
   // Unknown id, or no edition in this language: the page answers 404
   // (notFound() below) with noindex and no canonical. Never a canonical to
   // the home page or to the other edition: it is not the same page.
-  const c = post ? contentFor(post, locale) : null;
-  if (!post || !c) return NOT_FOUND_METADATA(locale);
+  if (view.kind === "missing") return NOT_FOUND_METADATA(locale);
+  const { post, content: c } = view;
   // Per-article, per-locale social card. Without an explicit openGraph here,
   // a shared link would inherit the layout's generic site card (the brand
   // tagline) instead of the article — and in the wrong language. We set the
@@ -91,25 +91,21 @@ export async function generateMetadata({
     : "CyberAlertX";
   const ogLocale = locale === "ua" ? "uk_UA" : "en_US";
 
-  // Language alternates for THIS story — listing only the locales it was
-  // actually rendered in. A UA-sourced story has no English version (we
-  // never auto-translate Ukrainian news), and advertising an `en` alternate
-  // would point search engines at a "not available in this language" page.
-  const languages: Record<string, string> = {};
-  if (post.available_locales?.includes("en")) {
-    languages["en-US"] = postUrl("en", id);
-  }
-  if (post.available_locales?.includes("ua")) {
-    languages["uk"] = postUrl("ua", id);
-  }
-
+  // Language alternates for THIS story: only editions that exist and are
+  // indexable, and none on a page that is not (articleView). A UA-sourced
+  // story has no English version, and the rule-based template a live story
+  // shows before its AI render is noindex (O88), so neither is advertised.
+  // The page stays readable and keeps its own canonical; once the AI render
+  // exists it becomes indexable on the next render, with no manual step.
   return {
     title: `${c.title} — CyberAlertX`,
     description: clampDescription(c.plain_summary?.trim() || c.short_summary),
     alternates: {
-      canonical: postUrl(locale, id),
-      ...(Object.keys(languages).length > 1 ? { languages } : {}),
+      canonical: view.canonical,
+      ...(Object.keys(view.languages).length > 1 ? { languages: view.languages } : {}),
     },
+    ...(view.indexable ? {} : { robots: { index: false, follow: true } }),
+    other: { "cax-article-revision": view.revision },
     openGraph: {
       title: c.title,
       description: clampDescription(c.short_summary),
@@ -159,8 +155,10 @@ export default async function ThreatDetailPage({
   //     page; a page never rendered answers 500 and retries next time).
   //   * The pool stays graceful: without it the article still renders,
   //     just without related stories.
-  const [post, pool] = await Promise.all([
-    fetchPostStrict(id),
+  //   * The post comes from getArticle, the one read this render shares
+  //     with generateMetadata and the switcher (lib/article.ts, O89).
+  const [article, pool] = await Promise.all([
+    getArticle(id),
     fetchPosts(locale, 40, { cachedOnly: true }),
   ]);
 
@@ -172,8 +170,15 @@ export default async function ThreatDetailPage({
   // This only works because no loading.tsx sits above this page: a loading
   // boundary streams a 200 shell before the page runs, and notFound() would
   // then render the same UI with status 200 (a soft 404).
-  const c = post ? contentFor(post, locale) : null;
-  if (!post || !c) notFound();
+  const view = articleView(article, locale, id);
+  if (view.kind === "missing") {
+    // The cached 404 is invalidated a moment later, so it is never served
+    // stale: Next would regenerate a stale 404 into an article with a
+    // not-found head once the edition exists (lib/missingEditions.ts, O89).
+    rememberMissingEdition(`/${locale}/threat/${id}`);
+    notFound();
+  }
+  const { post, content: c } = view;
 
   const s = strings(locale);
   const topic = topicForCategory(post.category);
@@ -184,7 +189,7 @@ export default async function ThreatDetailPage({
   ];
 
   return (
-    <main>
+    <main data-article-revision={view.revision} data-indexable={view.indexable ? "true" : "false"}>
       <ThreatJsonLd post={post} lang={locale} />
       <BreadcrumbJsonLd items={crumbs} />
       <ThreatDetail post={post} lang={locale} />

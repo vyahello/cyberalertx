@@ -467,3 +467,92 @@ def test_seo_endpoints_are_not_routed_publicly() -> None:
     for t in texts:
         assert "/seo" not in t and "/internal" not in t
 
+
+
+# ------------------------------------------------------------------ Phase 1.1: O86, O88, O89 (API side)
+
+
+def test_sitemap_carries_its_checksum_so_the_site_can_prove_it_is_whole(world: dict[str, Any]) -> None:
+    import hashlib
+
+    r = world["client"].get("/seo/sitemap.xml")
+    assert r.status_code == 200
+    assert r.headers["x-sitemap-sha256"] == hashlib.sha256(r.content).hexdigest()
+    assert int(r.headers["content-length"]) == len(r.content)
+    assert r.text.count("<url>") == int(r.headers["x-sitemap-urls"])
+
+
+def test_api_503_names_its_reason_apart_from_transport_failures(world: dict[str, Any]) -> None:
+    svc = world["svc"]
+
+    def boom() -> list[NewsItem]:
+        raise RuntimeError("timeout")
+    svc._archive = ArchiveSource(svc.list_items, enabled=True, pg_all=boom, pg_get=lambda fp: None)
+    r = world["client"].get("/seo/sitemap.xml")
+    assert r.status_code == 503 and r.headers["x-sitemap-status"] == "unavailable"
+    assert r.headers["x-sitemap-reason"] == "inventory_failed"
+    assert "x-sitemap-sha256" not in r.headers
+
+
+def test_stored_meta_cut_mid_json_recovers_from_the_document(tmp_path: Path) -> None:
+    store = SitemapStore(tmp_path / "seo")
+    xml = build_xml(_inv(3), base_url=BASE, now=NOW)
+    store.save(xml, {"sha256": "x"})
+    store.meta_path.write_text('{"url_count": 16, "sha256": "ab', encoding="utf-8")   # truncated JSON
+    loaded = store.load(base_url=BASE)
+    assert loaded is not None and loaded[0] == xml and loaded[1]["recovered"] is True
+    assert loaded[1]["sha256"] == __import__("hashlib").sha256(xml).hexdigest()
+
+
+def test_inventory_pages_are_pinned_to_one_snapshot(world: dict[str, Any]) -> None:
+    c = world["client"]
+    first = c.get("/seo/inventory?limit=2").json()
+    ok = c.get(f"/seo/inventory?limit=2&cursor=2&snapshot={first['snapshot']}")
+    assert ok.status_code == 200 and ok.json()["snapshot"] == first["snapshot"]
+    stale = c.get("/seo/inventory?limit=2&cursor=2&snapshot=0000000000000000")
+    assert stale.status_code == 409 and stale.json()["snapshot"] == first["snapshot"]
+    assert stale.headers["cache-control"] == "no-store"
+
+
+def test_fallback_template_edition_is_served_but_not_indexable(world: dict[str, Any]) -> None:
+    body = world["client"].get(f"/posts/{fp(world, 'raw')}").json()
+    assert body["available_locales"] == ["en"]               # readers still get the page
+    assert body["editions"] == {"en": {"generated_by": "rule_based", "indexable": False,
+                                       "reason": "fallback_template"}}
+    assert body["generated_by"] == "rule_based"
+
+
+def test_reviewed_editions_are_indexable_and_match_the_sitemap(world: dict[str, Any]) -> None:
+    c = world["client"]
+    sitemap = c.get("/seo/sitemap.xml").text
+    for key in ("bi", "en", "ua", "rb", "raw", "oldbi", "oldua"):
+        body = c.get(f"/posts/{fp(world, key)}").json()
+        for loc, status in body["editions"].items():
+            listed = f"/{loc}/threat/{fp(world, key)}<" in sitemap
+            assert status["indexable"] is listed, (key, loc)
+    bi = c.get(f"/posts/{fp(world, 'bi')}").json()["editions"]
+    assert bi["en"]["indexable"] and bi["ua"]["indexable"] and bi["en"]["generated_by"] == "anthropic"
+
+
+def test_template_becomes_indexable_by_itself_once_the_ai_render_exists(world: dict[str, Any]) -> None:
+    c, raw = world["client"], world["items"]["raw"]
+    assert c.get(f"/posts/{raw.fingerprint}").json()["editions"]["en"]["indexable"] is False
+    _publish(world["cache"], raw, "en")
+    after = c.get(f"/posts/{raw.fingerprint}").json()
+    assert after["editions"]["en"] == {"generated_by": "anthropic", "indexable": True, "reason": ""}
+
+
+def test_revision_is_stable_and_changes_with_the_answer(world: dict[str, Any]) -> None:
+    c, en_only = world["client"], world["items"]["en"]
+    one = c.get(f"/posts/{en_only.fingerprint}").json()
+    two = c.get(f"/posts/{en_only.fingerprint}").json()
+    assert len(one["revision"]) == 16 and one["revision"] == two["revision"]
+    _publish(world["cache"], en_only, "ua")                 # the UA edition appears
+    three = c.get(f"/posts/{en_only.fingerprint}").json()
+    assert three["available_locales"] == ["en", "ua"] and three["revision"] != one["revision"]
+
+
+def test_publishing_payload_is_unchanged_by_the_page_fields(world: dict[str, Any]) -> None:
+    """The publishers hash `render()`; editions/revision exist only on /posts/{id}."""
+    payload = world["svc"].render(world["items"]["bi"])
+    assert "editions" not in payload and "revision" not in payload

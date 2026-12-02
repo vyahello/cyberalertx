@@ -24,6 +24,7 @@ from dataclasses import replace
 
 import base64
 import binascii
+import hashlib
 import json
 import logging
 import re
@@ -627,6 +628,42 @@ def _annotate_event_peers(rendered: list[dict[str, Any]], items: dict[str, NewsI
                                                     "published_at": by_id[y].get("published_at", "")})
 
 
+def edition_status(svc: Any, item: NewsItem, payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Per served edition: is it a reviewed AI render (indexable, listed in the
+    sitemap), or the rule-based template a live story shows until its AI
+    render exists (served to readers, but noindex and never in the sitemap)?
+
+    Decided by `seo.sitemap.locale_post`, the same gate the sitemap uses, so a
+    page and the sitemap can never disagree. Recovery is automatic: once the
+    AI render is cached the edition is indexable on the next page render and
+    listed on the next sitemap build. OPEN_ISSUES O88.
+
+    Added to the `/posts/{id}` answer only, never to `render()`: the
+    publishers hash `render()` payloads, which must not change."""
+    from ..seo.sitemap import locale_post
+
+    cache = getattr(getattr(svc, "_generator", None), "_cache", None)
+    out: dict[str, dict[str, Any]] = {}
+    for loc in (payload.get("translations") or {}):
+        post = cache.get(item.fingerprint, loc) if cache is not None else None
+        published = cache is not None and locale_post(cache, item, loc) is not None
+        out[loc] = {
+            "generated_by": getattr(post, "generated_by", "") if post is not None else "rule_based",
+            "indexable": published,
+            "reason": "" if published else "fallback_template",
+        }
+    return out
+
+
+def payload_revision(payload: dict[str, Any]) -> str:
+    """A short hash of everything the article page shows: editions, text,
+    coverage. The page writes it into both its head and its body, so one
+    rendered page provably comes from one answer (OPEN_ISSUES O89)."""
+    body = {k: v for k, v in payload.items() if k != "revision"}
+    raw = json.dumps(body, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
 def _localized_content_dict(post: ThreatPost, locale: str = "en") -> dict[str, Any]:
     """Project a ThreatPost down to its localized text fields only.
 
@@ -1099,6 +1136,8 @@ def build_app(
             }
             for i in sorted(siblings, key=lambda x: x.published_at, reverse=True)
         ]
+        payload["editions"] = edition_status(svc, target, payload)
+        payload["revision"] = payload_revision(payload)
         return payload
 
     # ----- SEO: article inventory and the XML sitemap ---------------------
@@ -1145,12 +1184,15 @@ def build_app(
         cursor: int = Query(0, ge=0),
         limit: int = Query(500, ge=1, le=2000),
         locale: str | None = Query(None, pattern="^(en|ua)$"),
+        snapshot: str | None = Query(None, max_length=64),
     ) -> Response:
         """Indexable article URLs, newest first, paginated by offset cursor.
 
         One lightweight record per story (id, editions, paths, published,
         lastmod). `snapshot` changes when the inventory changes; a client
-        paging through should restart if it does."""
+        paging through should restart if it does: pass the first page's
+        `snapshot` back and a page from a different inventory answers 409
+        instead of silently mixing two inventories."""
         from ..seo.archive import ArchiveUnavailable
         try:
             inv = _cached_inventory()
@@ -1158,6 +1200,10 @@ def build_app(
             return Response(json.dumps({"error": "archive unavailable", "detail": str(exc)}),
                             status_code=503, media_type="application/json",
                             headers={"Cache-Control": "no-store", "Retry-After": "60"})
+        if snapshot is not None and snapshot != inv.digest():
+            return Response(json.dumps({"error": "snapshot changed", "snapshot": inv.digest()}),
+                            status_code=409, media_type="application/json",
+                            headers={"Cache-Control": "no-store"})
         entries = [e for e in inv.entries if locale is None or locale in e.locales]
         page = entries[cursor:cursor + limit]
         nxt = cursor + limit if cursor + limit < len(entries) else None
@@ -1175,15 +1221,21 @@ def build_app(
         built; otherwise a failed rebuild keeps the stored document."""
         served = sitemap.current()
         if served.xml is None:
+            # A deliberate answer about internal state (no valid sitemap yet),
+            # told apart from transport failures by the status and reason.
             return PlainTextResponse(
                 "sitemap temporarily unavailable", status_code=503,
                 headers={"Cache-Control": "no-store", "Retry-After": "300",
-                         "X-Sitemap-Status": "unavailable"})
+                         "X-Sitemap-Status": "unavailable",
+                         "X-Sitemap-Reason": str(served.meta.get("reason", "unknown"))[:64]})
+        # Length, URL count and SHA-256 of the stored document let the site
+        # prove the copy it received is whole (frontend lib/sitemapProxy.ts).
         return Response(served.xml, media_type="application/xml", headers={
             "Cache-Control": "public, max-age=300",
             "X-Sitemap-Status": served.status,
             "X-Sitemap-Built": str(served.meta.get("built_at", "")),
             "X-Sitemap-Urls": str(served.meta.get("url_count", "")),
+            "X-Sitemap-Sha256": str(served.meta.get("sha256", "")),
         })
 
     @app.get("/seo/sitemap/status", tags=["seo"])

@@ -350,6 +350,21 @@ read the archive at all: archived ids answer 503 until the override is reverted.
 - A refused build keeps the stored copy and records why in `last_attempt.json`.
 - Only when no valid copy has ever been built does `/sitemap.xml` answer 503
   (`Retry-After`, `no-store`).
+- The frontend route serves a copy only if it arrived whole
+  (`lib/sitemapProxy.ts`, O86). The transfer must have finished, and these
+  must match what the API declared:
+  - `Content-Length`;
+  - the closing `</urlset>`;
+  - `X-Sitemap-Urls`;
+  - `X-Sitemap-Sha256`.
+
+  Any failure answers 503 with `Retry-After: 300` and `no-store`. The reason is
+  in the `X-Sitemap-Error` response header and the frontend log:
+  - temporary failures: `upstream_timeout`, `upstream_unreachable`,
+    `transfer_interrupted`, `length_mismatch`, `truncated`, `count_mismatch`,
+    `checksum_mismatch`, `not_a_sitemap`, `upstream_error`;
+  - the API's own state: `api_unavailable`, with the API's reason in its log
+    line.
 
 ```
 curl -s http://127.0.0.1:8000/seo/sitemap/status | python3 -m json.tool   # stored copy, age, last attempt
@@ -358,12 +373,20 @@ PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap status
 PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap build --dry-run  # build and check, store nothing
 PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap build            # build, check, store
 PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap build --allow-drop   # accept an intended large drop
+PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap verify           # API copy == paginated inventory
+PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap verify --site https://cyberalertx.com   # the public copy
 ```
 
-`CYBERALERTX_SITEMAP_MAX_DROP` (default `0.2`) sets the drop threshold. The
-inventory, also used by the sitemap, is `GET /seo/inventory?cursor=&limit=&locale=`
-(paginated). `/seo/*` and `/internal/*` are loopback-only: nginx does not route
-them.
+`CYBERALERTX_SITEMAP_MAX_DROP` (default `0.2`) sets the drop threshold.
+
+- **The inventory.** It is also what the sitemap is built from:
+  `GET /seo/inventory?cursor=&limit=&locale=&snapshot=`, paginated. Pass the
+  first page's `snapshot` on later pages: if the inventory changed in
+  between, the API answers 409 instead of mixing two inventories.
+- **`verify`.** It reads every page that way (`seo/inventory_client.py`) and
+  compares the result with the sitemap, URL by URL. It exits 1 on any
+  difference, or if the inventory cannot be read whole.
+- **Loopback only.** nginx does not route `/seo/*` or `/internal/*`.
 
 **Missing editions.** An article URL in an edition the story does not exist in
 (a Ukrainian-sourced story at `/en/...`), an unknown or withheld id answers
@@ -371,6 +394,65 @@ them.
 exists. The header's language switch shows a missing edition as unavailable
 instead of linking to it. No `loading.tsx` may sit above the article route:
 a loading boundary turns these 404s back into soft 404s (status 200).
+
+**One snapshot per article page (O89).** An article's head, body and edition
+switch all come from one read of `/posts/{id}` per render (`getArticle` in
+`lib/article.ts`). Nothing on the article page may fetch the post another way.
+
+- The API's `revision` (a hash of its answer) is written into the head
+  (`<meta name="cax-article-revision">`) and the body
+  (`<main data-article-revision>`). The two must always be equal.
+
+**Article 404s are never served stale (O89).** Next 15 regenerates a stale
+ISR entry in the background with the response that is serving the stale
+copy, after setting its status from that copy. When the stale copy is a 404
+and the edition now exists (a UA render arrived), the regenerated page gets
+a not-found head: a bare `noindex`, the layout's title, and no canonical or
+hreflang. That head is cached over the real article until the next
+regeneration. Next 15.5.29 behaves the same way.
+
+- **The workaround.** When the article page renders a missing edition, it
+  records the path (`lib/missingEditions.ts`). About 1.5 s later the server
+  POSTs to its own `/internal/missing-editions` over loopback, and that
+  handler runs `revalidatePath` on each recorded path.
+- **Why it works.** A revalidated page is a cache miss on its next request,
+  and a miss renders blocking with a fresh response. So a cached 404 is
+  never served stale, and the moment an edition appears is always a correct
+  render.
+- **The cost.** Each request for a missing edition is one render and one
+  API read.
+- **The handler.** It takes no input; it can only revalidate paths the
+  server itself recorded. It answers 404 to anything that came through nginx
+  (X-Real-IP is set). A failed request is logged as
+  `[missing-editions] invalidation request failed: ...` in the frontend
+  journal.
+- **State is per process.** A new release starts with an empty ISR cache.
+  After a bare service restart, a 404 cached before the restart is no longer
+  tracked. If the edition then appears, that page can show the not-found
+  head until its next regeneration. Then the earlier behaviour returns,
+  limited to those few pages.
+
+**Fallback template pages (O88).** A live story whose edition has no AI
+render yet is shown with the rule-based template: generic lines, no article
+body. Such an edition is still served (200, own canonical) but marked
+`noindex, follow`, with no hreflang, and never listed in the sitemap.
+
+- The API reports this per edition (`editions.<locale>.indexable` on
+  `/posts/{id}`), using the same gate as the sitemap.
+- Recovery is automatic: once the AI render is cached, the next page render
+  is indexable and the next hourly sitemap build lists the edition.
+- Nothing is noindexed by hand, and no decision is stored.
+
+**Referrer-Policy (O87).** nginx is the only source of this header: the
+vhost hides any upstream value.
+
+- `/go/*` sends `no-referrer`, chosen by the `map` at the top of
+  `server/nginx/cyberalertx.conf`.
+- Every other path keeps `strict-origin-when-cross-origin`.
+- To install the vhost after a change, run steps 1, 4 and 5 of "One-time:
+  enable the extended log" in server/README.md: back up to `/root`, copy
+  from the finalized release, `nginx -t`, then reload (restore the backup if
+  `nginx -t` fails).
 
 **Measurement.** Campaign tags on new posts, the `/go` follow-click counter and
 the daily channel snapshot are described, with privacy and retention, in

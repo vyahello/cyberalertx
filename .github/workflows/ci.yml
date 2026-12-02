@@ -103,6 +103,11 @@ jobs:
       - name: Type-check
         run: npm run type-check
 
+      # Browserless tests (plain Node, no browser download): the sitemap
+      # proxy against broken upstreams, the one-snapshot article view.
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Build
         run: npm run build
         env:

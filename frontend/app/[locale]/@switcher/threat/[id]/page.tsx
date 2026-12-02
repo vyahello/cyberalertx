@@ -1,6 +1,6 @@
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
-import { fetchPost } from "@/lib/api";
-import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/lib/types";
+import { articleView, getArticle } from "@/lib/article";
+import { isLocale, type Locale } from "@/lib/types";
 
 export const revalidate = 300;
 
@@ -13,9 +13,13 @@ export function generateStaticParams(): { locale: string; id: string }[] {
  * story shows "EN" as unavailable (not a link) on its Ukrainian page, so
  * neither readers nor crawlers are sent to a 404.
  *
- * Graceful fetch on purpose: the article page itself fetches strictly and
- * owns the error and 404 handling, so a failed lookup here must not break
- * the header. Unknown or unreadable: only the current edition is offered.
+ * It reads the same snapshot as the article's head and body (getArticle is
+ * one read per render, lib/article.ts), so the switch can never offer an
+ * edition the page itself does not know about, or the reverse (O89).
+ *
+ * Graceful on purpose: the article page owns error and 404 handling, so a
+ * failed lookup here must not break the header. Unknown or unreadable: only
+ * the current edition is offered.
  */
 export default async function ArticleSwitcher({
   params,
@@ -24,9 +28,14 @@ export default async function ArticleSwitcher({
 }) {
   const { locale, id } = await params;
   if (!isLocale(locale)) return null;
-  const post = /^[0-9a-f]{16}$/.test(id) ? await fetchPost(id, { revalidate }) : null;
-  const available: Locale[] = post
-    ? SUPPORTED_LOCALES.filter((l) => (post.available_locales ?? []).includes(l))
-    : [locale];
+  let available: Locale[] = [locale];
+  try {
+    const view = articleView(await getArticle(id), locale, id);
+    // A missing edition still lists the editions the story has (the 404
+    // page links to them); an unknown id keeps the current edition only.
+    if (view.available.length) available = view.available;
+  } catch {
+    // The page itself reports the failure.
+  }
   return <LanguageSwitcher lang={locale} available={available} forPath={`/${locale}/threat/${id}`} />;
 }
