@@ -163,10 +163,11 @@ for (const lang of ["en", "ua"] as const) {
     await page.goto(`/${lang}`);
     const header = page.locator("header").first();
     expect(await header.innerText()).not.toMatch(RAW);
-    const threads = header.locator('a[data-follow="threads"]');
-    await expect(threads).toHaveAttribute("href", THREADS[lang]);
-    await expect(threads).not.toHaveAttribute("title", RAW);
-    await expect(header.locator('a[data-follow="telegram"]')).toHaveAttribute("href", TELEGRAM[lang]);
-    await expect(header.locator('a[data-follow="rss"]')).toHaveAttribute("href", `/${lang}/feed.xml`);
+    // The header icons (the closed mobile menu's rows also live in <header>).
+    const icon = (ch: string) => header.locator(`a[data-follow="${ch}"]`).filter({ visible: true });
+    await expect(icon("threads")).toHaveAttribute("href", THREADS[lang]);
+    await expect(icon("threads")).not.toHaveAttribute("title", RAW);
+    await expect(icon("telegram")).toHaveAttribute("href", TELEGRAM[lang]);
+    await expect(icon("rss")).toHaveAttribute("href", `/${lang}/feed.xml`);
   });
 }
