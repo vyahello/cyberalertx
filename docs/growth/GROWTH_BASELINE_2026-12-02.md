@@ -184,9 +184,9 @@ baseline itself estimates a few dozen engaged readers a week [E].
 | Baseline finding | Change | Effect |
 |---|---|---|
 | The sitemap sometimes had no articles | Built by the API from a full inventory, validated, stored, and served as last known good | Never partial: either the last valid copy or a 503 |
-| The sitemap covered 200 stories per edition out of about 2,850 | The inventory covers the archive (`items.json` + Postgres) | 5,210 URLs: 10 static pages, 2,344 EN and 2,856 UA article URLs from 2,860 stories [M] (live data, 2 Dec 16:43 Kyiv) |
-| Articles older than about 2 weeks answered "not found" | `/posts/<id>` reads the Postgres archive | Example: a 14 Jun 2026 story answers 200 in both editions again |
-| "Not available in this language" pages were soft 404s | Real 404, noindex, no canonical; links to the edition that exists; the switch no longer links to them | 516 UA-only stories no longer produce a crawlable EN page |
+| The sitemap covered 200 stories per edition out of about 2,850 | The inventory covers the archive (`items.json` + Postgres) | In production: 5,211 URLs, made of 10 static pages, 2,344 EN and 2,857 UA article URLs, from 2,861 stories [M] |
+| Articles older than about 2 weeks answered "not found" | `/posts/<id>` reads the Postgres archive | In production, a 13 May 2026 story answers 200 again |
+| "Not available in this language" pages were soft 404s | Real 404, noindex, no canonical; links to the edition that exists; the switch no longer links to them | 517 UA-only stories no longer produce a crawlable EN page |
 
 ## What is now measurable (baseline §8, gaps 2–3)
 
@@ -220,8 +220,181 @@ scratch store:
 Threads reports 0 followers for both accounts, today and in the baseline. That
 is the platform's own answer, not a failed request.
 
-The production snapshots and the first `/go` counts are recorded below after
-the deploy.
+## Production status (2 Dec 2026, release `20261202-1724-35409d4`)
+
+Deployed at 17:29:36 Kyiv from commit `35409d4`, after CI passed. The checks
+below were made on production after the deploy.
+
+### Sitemap [M]
+
+`https://cyberalertx.com/sitemap.xml` answers 200 `application/xml`. It was
+built at 17:29:40 Kyiv in 2.0 s and is 1.83 MB.
+
+| | URLs |
+|---|---|
+| Edition homes and topic pages | 10 |
+| EN article editions | 2,344 |
+| UA article editions | 2,857 |
+| **Total** | **5,211** |
+
+- **Stories.** 2,861 stories: 2,340 in both editions, 517 UA only, 4 EN only.
+  The oldest is from 13 May 2026.
+- **Structure.** No duplicate, query-string or foreign URL. hreflang links
+  appear only where both editions exist.
+- **Against the full archive.** The archive has 3,316 stories (200 live plus
+  Postgres). Every edition with a published AI render is listed. Two kinds
+  are not:
+  - EN editions of Ukrainian-source stories (574), which the EN edition never
+    carries;
+  - editions with no AI render (EN 398, UA 459).
+- **Sample.** 30 of 30 sampled URLs, including the four oldest, answer 200
+  with their own canonical.
+- **Fallback.** The sitemap keeps its last good copy:
+  - A database timeout, an incomplete inventory, a 96% drop and an empty
+    inventory were each refused. The previous copy kept serving unchanged.
+    This was tested in an isolated store on production data.
+  - Only when no copy exists does `/sitemap.xml` answer 503 (no-store,
+    Retry-After).
+  - One remaining case answers 500 instead (OPEN_ISSUES O86).
+- **Pages left out.** Live stories without an AI render yet are served with
+  the rule-based fallback, but are not in the sitemap (O88).
+
+### Missing editions [M]
+
+- **Missing edition.** The EN URL of a UA-only story, and the UA URL of an
+  EN-only story, answer a real HTTP 404:
+  - `noindex`, no canonical, no alternates;
+  - the page links to the edition that exists.
+- **Bad addresses.** Unknown ids, malformed ids and unknown topics also
+  answer 404.
+- **Existing editions.** These answer 200 with their own canonical.
+- **Tests.** The browser tests passed 18 of 18 against production, on
+  desktop and mobile.
+
+### Follow clicks through `/go` [M]
+
+- **Destinations.** Each answers 302 with `Cache-Control: no-store` and
+  `X-Robots-Tag: noindex, nofollow`:
+
+  | Link | Goes to |
+  |---|---|
+  | `/go/telegram?ed=en` | `https://t.me/cyberalertx_en` |
+  | `/go/telegram?ed=ua` | `https://t.me/cyberalertx_ua` |
+  | `/go/threads?ed=en` | `https://www.threads.com/@cyberalertx` |
+  | `/go/threads?ed=ua` | `https://www.threads.com/@cyberalertx_ua` |
+
+- **Safety.**
+  - An unknown platform answers 404, and `to=` or `url=` parameters are
+    ignored.
+  - HEAD requests redirect but are not counted.
+  - The click endpoint `/internal/follow-click` answers 404 from outside.
+- **What is stored.** Hourly counters only, with no IP address, user agent,
+  cookie or referrer.
+
+First counts (17:00–18:00 Kyiv, 2 Dec):
+
+| Placement | likely_human [E] | crawler |
+|---|---|---|
+| Threads EN, header | 1 | 1 |
+| Telegram EN, header | 0 | 2 |
+| Telegram UA, menu | 0 | 1 |
+| Threads EN, footer | 0 | 1 |
+| Threads UA, homepage | 0 | 1 |
+
+The six crawler requests are the verification requests themselves, made with
+`curl`. The one likely-human click is the first real one.
+
+### Campaign tags on new posts
+
+The tags were checked with the deployed code on real stories and on stored
+drafts, without publishing anything:
+
+- **Telegram.** Every new button carries the tags, for example
+  `https://cyberalertx.com/ua/threat/03939c1340568b5b?utm_source=telegram&utm_medium=social&utm_campaign=ua`.
+  Corrections to old posts keep the plain link.
+- **Threads.** The 34 stored drafts gave 67 posts across both editions. A 68th, one UA draft, was already over the limit and is never published. The 67 got:
+
+  | Tags | EN | UA |
+  |---|---|---|
+  | All three tags | 28 | 26 |
+  | Source and medium only | 6 | 5 |
+  | Plain URL | 0 | 2 |
+
+  The post's words never change, and every result stays within 500
+  characters.
+- **Landing.** A tagged visit lands on the article with the plain URL as its
+  canonical.
+
+The first scheduled publishing run after the deploy (18:16 Kyiv) posted one
+story, `03939c1340568b5b`, to all four accounts. The Threads post texts were
+read back through the Threads API without changing anything:
+
+| Account | Length | Link in the post |
+|---|---|---|
+| Threads `@cyberalertx` | 489 | `https://cyberalertx.com/en/threat/03939c1340568b5b?utm_source=threads&utm_medium=social&utm_campaign=en` |
+| Threads `@cyberalertx_ua` | 494 | `https://cyberalertx.com/ua/threat/03939c1340568b5b?utm_source=threads&utm_medium=social` (campaign tag left out to stay within 500) |
+
+- **Telegram.** The EN and UA posts were sent by the same deployed code,
+  which tags the button. The Bot API cannot read a sent message back, and the
+  channels have no public web preview, so the button itself could not be
+  inspected.
+- **Old posts.** Threads posts from before the deploy still end with their
+  plain links.
+
+### Daily channel snapshot [P]
+
+The first production snapshot was taken at 17:38 Kyiv, 2 Dec 2026. It is
+stored in `data/metrics/channel_snapshots.json`.
+
+| Account | Members / followers | Previous Kyiv day (1 Dec) |
+|---|---|---|
+| Telegram `@cyberalertx_en` | 8 members | Post views not available from the Bot API |
+| Telegram `@cyberalertx_ua` | 4 members | Post views not available from the Bot API |
+| Threads `@cyberalertx` | 0 followers | 81 views, 0 likes, 0 replies, 0 reposts, 0 quotes, 0 link clicks |
+| Threads `@cyberalertx_ua` | 0 followers | 456 views, 1 like, 1 reply, 0 reposts, 0 quotes, 8 link clicks |
+
+- **Duplicates.** A second run the same day kept all four records without
+  fetching again.
+- **Failures.** An isolated run with a broken token, a network failure and
+  an unconfigured account stored `status: error` with the category, and no
+  metric. Nothing was stored as 0, and no token text was written.
+- **Retries.** A failed record is retried at most once an hour.
+- **Schedule.** From 3 Dec, the snapshot is taken by the existing
+  token-maintenance timer at 04:40 Kyiv.
+
+### Data integrity
+
+The deploy changed no publishing state:
+
+- **Jobs.** At the switch there were 1,672 jobs. None was created, changed
+  or published until the first scheduled run at 18:16. That run planned 8 new
+  jobs and published 7, at the normal pace and limits:
+  - 3 website entries;
+  - Telegram EN and UA;
+  - Threads EN and UA.
+
+  There are now 1,680 jobs.
+- **Ledgers.** `publish_jobs.json`, `telegram_published.jsonl` (3,361
+  entries), `threads_accounts.json` and `threads_editorial.json` were last
+  written before it.
+- **Settings and schedules.** `.env` dates from 26 Nov. The publish,
+  generation and token timers and their unit files are unchanged.
+- **Waiting jobs.** The five Telegram jobs that were waiting before the
+  deploy were not touched by it.
+- **No changes to old posts.** No post was edited, retried or cancelled.
+
+### Still open after this release
+
+- **Search consoles.** Google Search Console and Bing Webmaster Tools need the
+  owner's accounts and a DNS record. See [SEARCH_CONSOLES.md](SEARCH_CONSOLES.md).
+- **Release register, O86–O89.**
+  - O86: a sitemap body cut mid-transfer gives 500.
+  - O87: `/go` sends two Referrer-Policy headers.
+  - O88: fallback-render pages are indexable but not in the sitemap.
+  - O89: a new edition's first regenerated page can carry the not-found head
+    for a few minutes.
+- **Followers.** Threads reports 0 followers for both accounts.
+- **Unavailable.** Telegram post views (not in the Bot API).
 
 ## Next experiment
 

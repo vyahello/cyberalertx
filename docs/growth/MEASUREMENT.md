@@ -69,7 +69,11 @@ How a click is handled:
   request parameter can choose where the redirect goes. Anything else returns
   404.
 - **The redirect.** `302` with `Cache-Control: no-store`, so every click
-  reaches the counter. `robots.txt` disallows `/go/`.
+  reaches the counter. `robots.txt` disallows `/go/`. The route asks for
+  `Referrer-Policy: no-referrer`, but nginx also adds the site-wide
+  `strict-origin-when-cross-origin`, and browsers apply that one. The
+  destination therefore sees the site origin, never the page path
+  (OPEN_ISSUES O87).
 - **What is recorded.** The click is reported server to server, on the loopback
   interface, to the API's `/internal/follow-click`. nginx does not route
   `/internal`, and the API also refuses non-loopback peers. The API adds 1 to
@@ -117,11 +121,15 @@ random delay). The timer itself is unchanged; the snapshot runs at the end of
 - **Idempotent.** A date with a successful record is never fetched again. A
   failed or partial record may be retried, at most once an hour. Telegram post
   views are not available from the Bot API, so they are not recorded.
-- **Failures.** A failure is stored as `status: error` (or `partial`), with
-  the metric `null` and a short category: `auth`, `rate_limit`, `network`,
-  `permission`, `unavailable`, `invalid_response` or `not_configured`. It is
-  never stored as 0. A snapshot failure never changes the maintenance
-  timer's result.
+- **Failures.** A failure is stored with a short category: `auth`,
+  `rate_limit`, `network`, `permission`, `unavailable`, `invalid_response` or
+  `not_configured`. It is never stored as 0.
+  - When the whole account fails, the record is `status: error` with no
+    metrics and the category under `errors.all`.
+  - When only some Threads metrics fail, the record is `status: partial`; each
+    failed metric is `null`, with its category under `errors.<metric>`.
+
+  A snapshot failure never changes the maintenance timer's result.
 - **Credentials.** It uses the existing credentials: the Telegram bot token,
   and the Threads account tokens from the encrypted account store. Tokens are
   never printed, logged or stored, and error texts are scrubbed.
