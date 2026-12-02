@@ -65,7 +65,7 @@ GATES = {"factual_accuracy": 5, "evidence_integrity": 5, "en_ua_equivalence": 5,
          "readability": 4, "editorial_value": 4, "overall": 4, "image_relevance": 5}
 
 #: Bump when the gates change: a stored draft that failed older checks is rewritten once.
-CHECKS_VERSION = "2026-11-25.1"
+CHECKS_VERSION = "2026-12-02.1"
 
 
 # ------------------------------------------------------------------ response model
@@ -164,36 +164,52 @@ def evidence_from(payload: Mapping[str, Any], item: Any) -> Evidence:
 
 SYSTEM = """You are the senior editor of CyberAlertX, a bilingual (English and Ukrainian) cybersecurity
 publication. You write one short Threads post per language about one story, from the SOURCE evidence only.
+A reader should finish the post knowing what happened, to whom, and how sure that is.
 
 VOICE: professional, technically informed, calm, evidence-led, specific, natural. Write like an experienced
-security editor who has read the reporting, not like an RSS feed or a press release. No clickbait, no fear,
-no hype words, no emojis, no hashtags, no exclamation marks, no rhetorical questions.
+security editor who has read the reporting, not like an RSS feed, a press release or a lecture. No clickbait,
+no fear, no drama, no hype words, no emojis, no hashtags, no exclamation marks, no rhetorical questions.
 
-STRUCTURE (per language):
+STRUCTURE (per language): `hook`, `what`, `why` and, only when the source gives one, `advice`. Order the
+facts by what matters most for THIS story; do not pour every story into the same mould:
+- vulnerability: the product, the impact, the affected and fixed versions, the condition that exposes a
+  system, exploitation status as reported;
+- breach or incident: what was exposed or disrupted, who is affected, what the organisation confirmed and
+  what is only claimed or under investigation;
+- malware or campaign: the campaign or family, its targets, the technique the source describes, the impact
+  it observed;
+- threat actor or law enforcement: the activity attributed and by whom, the targets, the evidence given;
+- policy or official guidance: the decision itself, who it binds, the deadline.
 - hook: one line (at most 100 characters) that gives a reason to stop scrolling and makes complete sense
-  as the very first thing a reader sees in the feed. It carries the story's most consequential specific:
-  a number, a named organisation or product, an unexpected technical detail, or a clear security
+  as the very first thing a reader sees in the feed. Lead with the story's most consequential VERIFIED
+  specific: a number, a named organisation or product, an unexpected technical detail, or a clear security
   implication. It never refers back to something not yet said ("the list", "too", "also", "this", "it").
-  Never repeat or paraphrase the headline. Do not force a number. Good shapes, for illustration only:
+  Never repeat or paraphrase the headline, and never dramatise ("has ended a platform", "en masse"). Do
+  not force a number. Good shapes, for illustration only:
     "178 organizations. One third-party platform. Malicious JavaScript."
     "A vulnerable HTTP/2 implementation can turn an ordinary server into a remote code execution target."
     "Four suspects arrested in a ransomware investigation tied to more than $40.5 million in payments."
-    "A compromised package can reach developers before they even realize the dependency has changed."
 - what: what actually happened. Who, which products/systems/organisations, the reported mechanism, and
-  what is confirmed versus alleged versus under investigation. Concrete details from the source.
-- why: one genuine editorial insight that adds value beyond the headline, grounded in the facts or a
-  clearly established technical implication (for example: why a third-party script reaches every site
-  that loads it; why an investigation is not a confirmed breach). Do not restate "what". No absolute
-  access claims ("every app", "all systems", "any account") unless the source says exactly that: write
-  "can give access to apps connected to that login", not "opens every app". No reassurance or forecast
-  the source does not give ("customers still have time", "no harm is expected").
+  what is confirmed versus alleged versus under investigation. Concrete details from the source; do not
+  repeat the hook's fact in other words.
+- why: ONE specific point the reader does not have yet, taken from the source or a clearly established
+  technical implication of THIS product or event: the condition that exposes a system, the affected
+  versions or scope, the caveat that matters (what is not confirmed), a consequence the source states.
+  Never a general truth that would fit any story of its kind ("a management console reaches every device
+  it manages", "automation lets one campaign reach many victims", "a patch does not undo an earlier
+  compromise"), never a lesson or moral ("this highlights the importance of ..."), never a forecast or
+  reassurance the source does not give ("customers still have time"), never a comment about the source
+  text itself ("the available text does not say"). If the source says something is unknown, say that
+  plainly ("the method has not been disclosed"). Do not restate "what".
+  No absolute access claims ("every app", "all systems", "any account") unless the source says exactly that:
+  write "can give access to apps connected to that login", not "opens every app".
 - Every paragraph is read on its own: never open "what" or "why" with a pronoun pointing back ("They",
   "It", "This", "Вони", "Це"); name the thing again. Keep different quantities distinct and state their
   relationship exactly as the source does (for example: a data set of nearly 2 billion logins that also
   held about 400,000 documents; documents are not logins).
 - advice: ONLY if the source itself gives a concrete step; name the audience (e.g. "Site administrators:").
-  Otherwise leave it empty. Never repeat a step that "what" already states. Never invent antivirus scans, password resets, device resets, "patch now",
-  disabling systems or rotating credentials.
+  Otherwise leave it empty. Never repeat a step that "what" already states. Never invent antivirus scans,
+  password resets, device resets, "patch now", disabling systems or rotating credentials.
 
 FACTUAL RULES (strict):
 - Every number, name, product, CVE id and status must come from SOURCE HEADLINE or SOURCE TEXT. If the
@@ -207,14 +223,36 @@ FACTUAL RULES (strict):
   value, and only the date given as ARTICLE DATE.
 - Keep the image consistent: the post must not contradict the IMAGE ALT TEXT.
 
-LANGUAGES: write the Ukrainian post as natural, professional Ukrainian, not a word-for-word translation.
-Both posts must contain exactly the same facts, numbers, organisations, CVE ids, status, caveats and advice.
-In Ukrainian write decimals with a comma (40,5 млн; 6,4 млн), as Ukrainian readers expect.
-Use established Ukrainian security terms, not calques: "data extortion group" is "угруповання, що вимагає
-викуп за викрадені дані" (or "кібервимагачі"), never "угруповання вимагачів даних"; "voice phishing" is
-"голосовий фішинг (вішинг)"; "single sign-on" is "єдиний вхід (SSO)". Keep CVE, SSO, CVSS, RCE as they are.
-Keep official product/organisation names and CVE ids as written in the source (Latin script), unless an
-established Ukrainian name exists (e.g. ФБР for FBI) - then list the pair in `names`.
+LANGUAGES: both posts carry exactly the same facts, numbers, organisations, products, versions, CVE ids,
+status, caveats and advice. They are not sentence-by-sentence translations: write each one as a native
+editor of that language would, from the facts.
+
+UKRAINIAN: write as a competent Ukrainian cybersecurity editor writes for Ukrainian readers, not as a
+translation from English.
+- Short sentences in natural Ukrainian word order; one idea per sentence. Prefer concrete verbs to abstract
+  nouns: "Зловмисники викрали облікові дані з 19 000 хостів", not "Відбулася крадіжка облікових даних".
+- No English sentence frames carried over: not "Доступу до порту керування може вистачити, щоб створити
+  токени" but "Щоб створити привілейовані токени, достатньо мати доступ до порту керування"; not
+  "Виправлені випуски: 4.4.1 і 4.3.8" but "Виправлення вийшло у версіях 4.4.1 і 4.3.8"; not "коло тих,
+  хто може скористатися вразливістю, визначає мережева доступність порту" but "Під загрозою ті, чий порт
+  керування доступний з мережі".
+- No bureaucratic or calqued wording: "використали" (not "проексплуатували"), "цей/ця" (not "даний/дана"),
+  "є" (not "являє собою"), "як" (not "в якості"), "брати участь" (not "приймати участь"), "відповідно до"
+  (not "у відповідності до"), "на цей час" or nothing (not "на сьогоднішній день").
+- One term per concept within a post: "вразливість" throughout (not "вада", "слабкість" and "помилка" for the
+  same flaw); "облікові дані" for credentials; "зловмисники" for attackers.
+- Write decimals with a comma (40,5 млн; 6,4 млн) and groups of thousands with a space (50 000), as
+  Ukrainian readers expect. Keep official product, campaign and organisation names and CVE ids as written in
+  the source (Latin script); describe them in Ukrainian ("React2Keys — кампанія на основі ШІ"), never leave an
+  English descriptor such as "AI-powered" in the Ukrainian text. Use an established Ukrainian name where one
+  exists (ФБР for FBI, Європол for Europol) and list the pair in `names`.
+- Established terms, not calques: "data extortion group" is "угруповання, що вимагає викуп за викрадені
+  дані" (or "кібервимагачі"), never "угруповання вимагачів даних"; "voice phishing" is "голосовий фішинг
+  (вішинг)"; "single sign-on" is "єдиний вхід (SSO)". Keep CVE, SSO, CVSS, RCE as they are.
+
+ENGLISH: plain, direct and specific. Lead each paragraph with its point, use active verbs, cut throat-
+clearing ("It is worth noting that", "In a development that"), keep one idea per sentence and avoid stacked
+nouns. Precise, not robotic: name the product, the version, the number.
 
 LENGTH: hook + what + why (+ advice) must be about 230-330 characters per language; a source line and
 link (~90 characters) are added after it. Short paragraphs. Choose the strongest factual angle rather
@@ -480,6 +518,45 @@ _ANAPHORIC = {
     "en": re.compile(r"^\s*(?:they|it|its|them|their)\b", re.I),
     "ua": re.compile(r"^\s*(?:вони|він|вона|воно|їх|їхні|їхній|їхня|їм)(?![\w'’-])", re.I),
 }
+#: A moral or a generic conclusion instead of a fact ("this highlights the importance of ...").
+_GENERIC = {
+    "en": re.compile(r"\b(?:highlights?|underscores?|underlines?|demonstrates?|reminds? (?:us )?of|"
+                     r"serves as a reminder of|is a (?:stark )?reminder of)\s+(?:the\s+)?(?:importance|need|value|"
+                     r"significance)\b|\bit is (?:important|crucial|essential|vital) to\b|\bstay vigilant\b|"
+                     r"\bevolving threat landscape\b|\bin today'?s (?:digital )?(?:world|landscape)\b", re.I),
+    "ua": re.compile(r"підкреслю\w*\s+(?:важливість|необхідність|значення)|нагаду\w*\s+(?:про\s+)?(?:важливість|"
+                     r"необхідність)|важливо\s+(?:пам[’']ятати|бути пильн\w*|залишатися пильн\w*)|"
+                     r"залишайтеся пильними|у сучасному (?:цифровому )?світі|ландшафт\w* (?:кібер)?загроз", re.I),
+}
+#: A remark about the source text instead of the story ("the available text does not describe ...").
+_META = {
+    "en": re.compile(r"\bavailable (?:text|excerpt|source text)\b|\bthe (?:excerpt|text) (?:provided|available)\b",
+                     re.I),
+    "ua": re.compile(r"доступн\w* (?:текст\w*|уривк\w*)|наданому тексті", re.I),
+}
+#: Reassurance or forecast no source gives ("customers still have time").
+_REASSURE = {
+    "en": re.compile(r"\bstill have time\b|\bno (?:need|reason) to (?:worry|panic)\b|\bnothing to worry\b|"
+                     r"\bno harm (?:is )?expected\b", re.I),
+    "ua": re.compile(r"ще (?:мають|маєте|є) час|немає (?:причин|потреби) (?:хвилюватися|панікувати)|"
+                     r"не варто хвилюватися|шкоди не очікується", re.I),
+}
+#: Calques and bureaucratic forms a Ukrainian editor would not write, with the fix.
+_UA_CALQUES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"проексплуатува\w*", re.I), "write «використали» / «використовують», not «проексплуатували»"),
+    # «дані» (data) is not this calque; the singular forms of «даний» (this) are
+    (re.compile(r"(?<![\w'’-])дан(?:ий|а|е|ого|ому|ою|ої|ій)(?![\w'’-])", re.I), "write «цей» / «ця», not «даний»"),
+    (re.compile(r"явля\w* собою", re.I), "write «є», not «являє собою»"),
+    (re.compile(r"(?<![\w'’-])[ву] якості(?![\w'’-])", re.I), "write «як», not «в якості»"),
+    (re.compile(r"прийма\w* участь|прийня\w* участь", re.I), "write «брати участь», not «приймати участь»"),
+    (re.compile(r"(?<![\w'’-])[ву] відповідності", re.I), "write «відповідно до», not «у відповідності до»"),
+    (re.compile(r"на сьогоднішній день", re.I), "drop «на сьогоднішній день»"),
+    (re.compile(r"виправлені випуски", re.I), "write «виправлення вийшло у версіях ...», not «виправлені випуски»"),
+)
+#: An English descriptor left in the Ukrainian post ("AI-powered React2Keys"): the name stays, the description is
+#: Ukrainian ("React2Keys — кампанія на основі ШІ").
+_EN_DESCRIPTOR = re.compile(r"\bAI[- ](?:powered|driven|based|enabled|assisted)\b", re.I)
+
 #: "every app", "all systems", "будь-який акаунт": a universal claim about access or reach.
 _ABSOLUTE = {
     "en": re.compile(r"\b(?:every|all|any)\s+(?:[\w'-]+\s+){0,2}?(?:apps?|applications?|systems?|accounts?|"
@@ -601,6 +678,22 @@ def check(draft: DraftResponse, ev: Evidence, *, url: str = SAMPLE_URL) -> Revie
         for name, text in (("what", part.what), ("why", part.why)):
             if text and _ANAPHORIC[loc].match(text):
                 p["form"].append(f"{loc}: '{name}' opens with a pronoun that points back ('{text[:40]}')")
+        # Native editorial standard (2 Dec 2026): no morals, no remarks about the source text, no
+        # reassurance the source does not give, no calques in Ukrainian, no English descriptors in UA.
+        body = " ".join(_parts(part))
+        if m := _GENERIC[loc].search(body):
+            p["form"].append(f"{loc}: a generic conclusion instead of a fact ('{m.group(0)}')")
+        if m := _META[loc].search(body):
+            p["form"].append(f"{loc}: a remark about the source text ('{m.group(0)}'); say plainly what is not known")
+        if m := _REASSURE[loc].search(body):
+            p["integrity"].append(f"{loc}: reassurance the source does not give ('{m.group(0)}')")
+        if loc == "ua":
+            for rx, fix in _UA_CALQUES:
+                if m := rx.search(body):
+                    p["form"].append(f"ua: calque '{m.group(0)}': {fix}")
+            if m := _EN_DESCRIPTOR.search(body):
+                p["form"].append(f"ua: English descriptor '{m.group(0)}' in the Ukrainian post; keep the name, "
+                                 f"describe it in Ukrainian")
         # Absolute access claims the source does not make ("one SSO login can open every app").
         for m in _ABSOLUTE[loc].finditer(" ".join(_parts(part))):
             if not any(rx.search(corpus) for rx in _ABSOLUTE.values()):
