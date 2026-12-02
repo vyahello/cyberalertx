@@ -312,8 +312,22 @@ class _PostService:
             out["illustration"] = blocks["en"]
         return {"media": out}
 
-    def render(self, item: NewsItem) -> dict[str, Any]:
+    _archive: Any = None
+
+    @property
+    def archive(self) -> Any:
+        """Every stored story: items.json plus the Postgres archive (seo/archive.py)."""
+        if self._archive is None:
+            from ..seo.archive import ArchiveSource
+            self._archive = ArchiveSource(self.list_items)
+        return self._archive
+
+    def render(self, item: NewsItem, *, cached_only: bool = False) -> dict[str, Any]:
         """Merge a NewsItem's metadata with its localized ThreatPost(s).
+
+        `cached_only=True` renders only locales with a cached AI render readers
+        may see (no rule-based placeholder). Used for archived stories, which
+        left items.json: their page exists only if the edition was published.
 
         Returns the frontend `LocalizedThreatPost` shape — top-level shared
         fields (threat_level, category, platforms, …) and a `translations`
@@ -354,7 +368,10 @@ class _PostService:
         # we use the UA post; for EN-source items we use the EN post.
         primary_post = None
         hidden = 0
+        cache = getattr(self._generator, "_cache", None) if cached_only else None
         for lang in locales:
+            if cached_only and (cache is None or cache.get(item.fingerprint, lang) is None):
+                continue
             try:
                 post = self._generator.generate(item, language=lang)
             except Exception as exc:
@@ -411,7 +428,7 @@ class _PostService:
                 primary_post = post
             translations[lang] = _localized_content_dict(post, lang)
 
-        if primary_post is None and hidden:
+        if primary_post is None and (hidden or cached_only):
             raise PostHidden(f"{item.fingerprint} is withheld by editorial review")
         if primary_post is None:
             # Every render failed — surface a clear error rather than
@@ -657,6 +674,45 @@ def _compute_card_reading_time(content: dict[str, Any]) -> int:
     return max(5, int(round(seconds / 5) * 5))
 
 
+def dedupe_stories(
+    svc: _PostService, items: list[NewsItem], language: str | None,
+    cache_probe: dict[str, bool] | None = None,
+) -> tuple[list[NewsItem], dict[str, list[str]]]:
+    """Collapse multi-source coverage down to one item per story.
+
+    The pipeline already tags items with a `story_key` at ingest, but we
+    re-derive the grouping here for two reasons: items stored before
+    clustering existed carry no key (they degrade to one-story-each), and
+    this is the layer that knows which article we can actually render in
+    the requested locale — so the survivor is chosen with that in mind.
+
+    Returns the survivors plus, per surviving fingerprint, the other
+    sources that covered the same story.
+
+    The `prefer` lookup hits the AI cache, which is a Postgres round-trip
+    in the dual-write configuration. Results are recorded in `cache_probe`
+    so the render loop that runs next can reuse them instead of asking
+    about the same fingerprint a second time — the two stages together
+    now cost one lookup per item, not two.
+    """
+    seen = cache_probe if cache_probe is not None else {}
+
+    def _renderable(item: NewsItem) -> bool:
+        cached = seen.get(item.fingerprint)
+        if cached is None:
+            cached = svc.has_cached_render(item, language)
+            seen[item.fingerprint] = cached
+        return cached
+
+    # Optional public relevance gate (off by default; see
+    # pipeline.relevance.hide_out_of_scope_publicly). Feed paths only —
+    # `/posts/{id}` does not come through here, so links keep working.
+    from ..pipeline.relevance import hide_out_of_scope_publicly, is_renderable
+    if hide_out_of_scope_publicly():
+        items = [i for i in items if is_renderable(i)]
+    return collapse_duplicates(items, prefer=_renderable)
+
+
 # ---------- app factory -------------------------------------------------
 
 def build_app(
@@ -665,6 +721,9 @@ def build_app(
     cors_origins: list[str] | None = None,
     feedback_path: Path | None = None,
     admin_guard: AdminGuard | None = None,
+    seo_dir: Path | None = None,
+    follow_dir: Path | None = None,
+    internal_hosts: set[str] | None = None,
 ) -> FastAPI:
     """Build the FastAPI app.
 
@@ -746,39 +805,7 @@ def build_app(
         items: list[NewsItem], language: str | None,
         cache_probe: dict[str, bool] | None = None,
     ) -> tuple[list[NewsItem], dict[str, list[str]]]:
-        """Collapse multi-source coverage down to one item per story.
-
-        The pipeline already tags items with a `story_key` at ingest, but we
-        re-derive the grouping here for two reasons: items stored before
-        clustering existed carry no key (they degrade to one-story-each), and
-        this is the layer that knows which article we can actually render in
-        the requested locale — so the survivor is chosen with that in mind.
-
-        Returns the survivors plus, per surviving fingerprint, the other
-        sources that covered the same story.
-
-        The `prefer` lookup hits the AI cache, which is a Postgres round-trip
-        in the dual-write configuration. Results are recorded in `cache_probe`
-        so the render loop that runs next can reuse them instead of asking
-        about the same fingerprint a second time — the two stages together
-        now cost one lookup per item, not two.
-        """
-        seen = cache_probe if cache_probe is not None else {}
-
-        def _renderable(item: NewsItem) -> bool:
-            cached = seen.get(item.fingerprint)
-            if cached is None:
-                cached = svc.has_cached_render(item, language)
-                seen[item.fingerprint] = cached
-            return cached
-
-        # Optional public relevance gate (off by default; see
-        # pipeline.relevance.hide_out_of_scope_publicly). Feed paths only —
-        # `/posts/{id}` does not come through here, so links keep working.
-        from ..pipeline.relevance import hide_out_of_scope_publicly, is_renderable
-        if hide_out_of_scope_publicly():
-            items = [i for i in items if is_renderable(i)]
-        return collapse_duplicates(items, prefer=_renderable)
+        return dedupe_stories(svc, items, language, cache_probe)
 
     def _render_many(
         items: list[NewsItem], *,
@@ -1017,16 +1044,35 @@ def build_app(
         """
         all_items = svc.list_items()
         target = next((i for i in all_items if i.fingerprint == post_id), None)
+        archived = False
         if target is None:
-            raise HTTPException(status_code=404, detail="post not found")
+            # Older than items.json's retention window: the Postgres archive.
+            # Such a story is served only in editions that were published
+            # (a cached AI render readers may see), never as a placeholder.
+            from ..seo.archive import ArchiveUnavailable
+            try:
+                target = svc.archive.get(post_id)
+            except ArchiveUnavailable as exc:
+                logger.warning("archive lookup failed for %s: %s", post_id[:32], exc)
+                # Not a 404: a false "not found" would be cached by the site.
+                raise HTTPException(status_code=503, detail="archive unavailable",
+                                    headers={"Retry-After": "60"}) from exc
+            if target is None:
+                raise HTTPException(status_code=404, detail="post not found")
+            archived = True
 
         try:
-            payload = svc.render(target)
+            payload = svc.render(target, cached_only=archived)
         except PostHidden as exc:
             # Held or rejected in review: the same answer as an unknown id,
             # so a withheld post can't be read by guessing its URL.
             raise HTTPException(status_code=404, detail="post not found") from exc
 
+        if archived:
+            try:
+                all_items = svc.archive.all()
+            except Exception as exc:  # noqa: BLE001 - coverage is optional
+                logger.info("archive siblings skipped for %s: %s", post_id, type(exc).__name__)
         # Sibling articles = same story, different article. Items without a
         # story key have no siblings by definition.
         siblings = [
@@ -1054,6 +1100,124 @@ def build_app(
             for i in sorted(siblings, key=lambda x: x.published_at, reverse=True)
         ]
         return payload
+
+    # ----- SEO: article inventory and the XML sitemap ---------------------
+    # Not routed by nginx (only /posts, /healthz, /admin, /feedback are), so
+    # these answer on the loopback interface only; the Next.js server's
+    # /sitemap.xml route proxies the document (frontend/app/sitemap.xml).
+
+    from ..seo.sitemap import (
+        Inventory, SitemapService, SitemapStore, build_inventory, locale_post, public_base_url,
+    )
+
+    def _seo_inventory() -> Inventory:
+        cache = getattr(svc._generator, "_cache", None)  # noqa: SLF001
+        if cache is None:
+            return Inventory(entries=[], complete=False, problems=["no render cache configured"])
+        if getattr(cache, "unreadable", False):
+            return Inventory(entries=[], complete=False, problems=["render cache unreadable"])
+        items = svc.archive.all()           # raises ArchiveUnavailable -> build refused
+        return build_inventory(
+            items,
+            post_for=lambda item, loc: locale_post(cache, item, loc),
+            dedupe=lambda pool, loc: dedupe_stories(svc, pool, loc, {})[0],
+        )
+
+    _inv_lock = threading.Lock()
+    _inv_cache: dict[str, Any] = {}
+
+    def _cached_inventory() -> Inventory:
+        with _inv_lock:
+            hit = _inv_cache.get("inv")
+            if hit is not None and time.monotonic() - _inv_cache["at"] < 600:
+                return hit  # type: ignore[no-any-return]
+        inv = _seo_inventory()
+        with _inv_lock:
+            _inv_cache.update(inv=inv, at=time.monotonic())
+        return inv
+
+    sitemap = SitemapService(SitemapStore(seo_dir or (DATA_DIR / "seo")), _seo_inventory,
+                             base_url=public_base_url())
+    app.state.sitemap = sitemap
+
+    @app.get("/seo/inventory", tags=["seo"])
+    def seo_inventory(
+        cursor: int = Query(0, ge=0),
+        limit: int = Query(500, ge=1, le=2000),
+        locale: str | None = Query(None, pattern="^(en|ua)$"),
+    ) -> Response:
+        """Indexable article URLs, newest first, paginated by offset cursor.
+
+        One lightweight record per story (id, editions, paths, published,
+        lastmod). `snapshot` changes when the inventory changes; a client
+        paging through should restart if it does."""
+        from ..seo.archive import ArchiveUnavailable
+        try:
+            inv = _cached_inventory()
+        except ArchiveUnavailable as exc:
+            return Response(json.dumps({"error": "archive unavailable", "detail": str(exc)}),
+                            status_code=503, media_type="application/json",
+                            headers={"Cache-Control": "no-store", "Retry-After": "60"})
+        entries = [e for e in inv.entries if locale is None or locale in e.locales]
+        page = entries[cursor:cursor + limit]
+        nxt = cursor + limit if cursor + limit < len(entries) else None
+        body = {"items": [e.to_dict() for e in page], "total": len(entries), "cursor": cursor,
+                "next_cursor": nxt, "snapshot": inv.digest(), "complete": inv.complete,
+                "per_locale": inv.per_locale()}
+        return Response(json.dumps(body), media_type="application/json",
+                        headers={"Cache-Control": "no-store"})
+
+    @app.get("/seo/sitemap.xml", tags=["seo"])
+    def seo_sitemap() -> Response:
+        """The last known good sitemap (rebuilt hourly in the background).
+
+        503 + Retry-After + no-store only when no valid sitemap has ever been
+        built; otherwise a failed rebuild keeps the stored document."""
+        served = sitemap.current()
+        if served.xml is None:
+            return PlainTextResponse(
+                "sitemap temporarily unavailable", status_code=503,
+                headers={"Cache-Control": "no-store", "Retry-After": "300",
+                         "X-Sitemap-Status": "unavailable"})
+        return Response(served.xml, media_type="application/xml", headers={
+            "Cache-Control": "public, max-age=300",
+            "X-Sitemap-Status": served.status,
+            "X-Sitemap-Built": str(served.meta.get("built_at", "")),
+            "X-Sitemap-Urls": str(served.meta.get("url_count", "")),
+        })
+
+    @app.get("/seo/sitemap/status", tags=["seo"])
+    def seo_sitemap_status() -> dict[str, Any]:
+        return sitemap.status()
+
+    # ----- follow clicks (aggregate counts only) --------------------------
+    # The Next.js /go/<platform> redirect reports each click here, server to
+    # server on the loopback interface. nginx does not route /internal, and
+    # the handler refuses any non-loopback peer as well. The record keeps
+    # counts only: see metrics/follow.py for what is (not) stored.
+
+    from ..metrics.follow import Click, FollowStore, InvalidClick, classify, now_utc
+
+    follow_store = FollowStore(follow_dir or (DATA_DIR / "metrics"))
+    _loopback = frozenset(internal_hosts) if internal_hosts is not None else frozenset({"127.0.0.1", "::1"})
+
+    @app.post("/internal/follow-click", include_in_schema=False)
+    def internal_follow_click(request: Request, payload: dict[str, Any] = Body(...)) -> Response:
+        if (request.client.host if request.client else "") not in _loopback:
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            click = Click.parse(payload)
+        except InvalidClick as exc:
+            raise HTTPException(status_code=400, detail=f"invalid {exc}") from exc
+        headers = payload.get("headers")
+        cls = classify(str(payload.get("method", "")), headers if isinstance(headers, dict) else {})
+        if cls is None:
+            return Response(status_code=204, headers={"Cache-Control": "no-store"})
+        try:
+            follow_store.record(click, cls, now_utc())
+        except (OSError, ValueError) as exc:
+            logger.warning("follow click not recorded (%s)", type(exc).__name__)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     # ----- reader feedback (public write) --------------------------------
     # The 👍 / 👎 widget under every post POSTs here. Validation and

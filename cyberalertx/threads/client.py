@@ -199,6 +199,21 @@ class ThreadsClient:
         data = body.get("data")
         return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
 
+    def user_insights(self, user_id: str, token: str, metrics: list[str], *,
+                      since_unix: int | None = None, until_unix: int | None = None) -> list[dict[str, Any]]:
+        """Account-level Insights (docs: insights#user-insights). Read only.
+
+        `followers_count` answers a current total; `views` a daily series;
+        likes/replies/reposts/quotes totals for the window; `clicks` per-link totals."""
+        params: dict[str, Any] = {"metric": ",".join(metrics), "access_token": token}
+        if since_unix is not None:
+            params["since"] = since_unix
+        if until_unix is not None:
+            params["until"] = until_unix
+        body = self._call("GET", f"{self.api}/{user_id}/threads_insights", params=params)
+        data = body.get("data")
+        return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
     def publishing_limit(self, user_id: str, token: str) -> tuple[int, int, int]:
         """(quota_usage, quota_total, quota_duration_s)."""
         body = self._call("GET", f"{self.api}/{user_id}/threads_publishing_limit",

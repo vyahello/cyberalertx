@@ -209,6 +209,26 @@ def _lock_path() -> Path:
 def cmd_maintain(_: argparse.Namespace, *, client: Any = None) -> int:
     """Timer entry point: verify both accounts and refresh due tokens, whether or
     not Threads publishing is enabled. Never publishes; exit 1 needs an operator."""
+    code = _maintain_tokens(client)
+    if client is None:          # the timer; tests inject a fake client and skip it
+        _channel_snapshot()
+    return code
+
+
+def _channel_snapshot() -> None:
+    """The daily audience snapshot (metrics/channels.py) rides on this timer:
+    once a day, read only, after the tokens were verified. Its failures are
+    recorded in the snapshot store and never change the maintenance result."""
+    from ..config import DATA_DIR
+    from ..metrics.channels import snapshot_from_env, summarize
+    try:
+        for line in summarize(snapshot_from_env(Path(DATA_DIR), _now())):
+            print(f"snapshot {line}")
+    except Exception as exc:  # noqa: BLE001 - never fail token maintenance over metrics
+        print(f"snapshot skipped: {type(exc).__name__}")
+
+
+def _maintain_tokens(client: Any = None) -> int:
     from ..threads.client import ThreadsClient
     from ..threads.credentials import maintain
     ts, accounts = _stores()

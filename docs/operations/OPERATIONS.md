@@ -313,7 +313,7 @@ including `review_mode` (production: `flag`):
 | `cyberalertx-frontend` | yes | Next.js :3000 |
 | `cyberalertx-run` | yes | ingest every 30 min |
 | `cyberalertx-generate` | no (timer, hourly) | then the media run (illustrations); next run uses the new `current` |
-| `cyberalertx-threads-tokens` | no (timer, daily 04:40) | Threads token verify + refresh, independent of publishing; never posts ([THREADS_SETUP.md](../threads/THREADS_SETUP.md)) |
+| `cyberalertx-threads-tokens` | no (timer, daily 04:40) | Threads token verify + refresh, independent of publishing; never posts ([THREADS_SETUP.md](../threads/THREADS_SETUP.md)). Then the daily channel snapshot (§10) |
 | `cyberalertx-analytics` | no (timer, 03:00) | after O35: runs from `current` |
 | `cyberalertx-telegram` | no (timer, 10/day) | runs from `current`; hold marker = on/off switch (§7) |
 
@@ -326,3 +326,54 @@ including `review_mode` (production: `flag`):
 | Postgres unreachable | nothing to do for readers (JSON); writers log `dual-write: PG … FAILED` and continue; re-sync after recovery |
 | `threat_posts.json` unreadable | readers fail closed (no stale Postgres fallback); writes refuse; restore the file from the newest backup |
 | A feed keeps failing (e.g. CISA `http_403`) | `/admin/sources` shows `Fetch failing: <error>`; the source backs off (30 min doubling, max 24 h for refusals, 6 h for transient errors) and recovers by itself |
+
+## 10. Sitemap, archive and growth measurement
+
+**Archive.** `items.json` keeps the newest `CYBERALERTX_MAX_ITEMS` (200) stories.
+Older stories are read from Postgres `news_items` (never pruned): `/posts/<id>`
+serves them in the editions that were published (a cached, publicly visible AI
+render; no rule-based placeholder), and the sitemap lists them. The feed is
+unchanged. If Postgres cannot be read, an archived id answers **503**
+(retry), never a false 404. Under the JSON-only override (§9) the API does not
+read the archive at all: archived ids answer 503 until the override is reverted.
+
+**Sitemap.** Built by the API (`cyberalertx/seo/sitemap.py`), stored in
+`$APP_HOME/data/seo/`, served by the frontend's `/sitemap.xml` route:
+
+- The stored copy is rebuilt in the background when it is older than an hour.
+- A new copy replaces it only if it passes every check:
+  - a complete inventory;
+  - XML that parses;
+  - a URL count that matches the inventory;
+  - unique URLs, every hreflang alternate itself listed;
+  - no drop of more than 20% in article URLs.
+- A refused build keeps the stored copy and records why in `last_attempt.json`.
+- Only when no valid copy has ever been built does `/sitemap.xml` answer 503
+  (`Retry-After`, `no-store`).
+
+```
+curl -s http://127.0.0.1:8000/seo/sitemap/status | python3 -m json.tool   # stored copy, age, last attempt
+cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env
+PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap status
+PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap build --dry-run  # build and check, store nothing
+PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap build            # build, check, store
+PYTHONPATH=. venv/bin/python -m cyberalertx.tools.sitemap build --allow-drop   # accept an intended large drop
+```
+
+`CYBERALERTX_SITEMAP_MAX_DROP` (default `0.2`) sets the drop threshold. The
+inventory, also used by the sitemap, is `GET /seo/inventory?cursor=&limit=&locale=`
+(paginated). `/seo/*` and `/internal/*` are loopback-only: nginx does not route
+them.
+
+**Missing editions.** An article URL in an edition the story does not exist in
+(a Ukrainian-sourced story at `/en/...`), an unknown or withheld id answers
+**404** with `noindex` and no canonical. The page links to the edition that
+exists. The header's language switch shows a missing edition as unavailable
+instead of linking to it. No `loading.tsx` may sit above the article route:
+a loading boundary turns these 404s back into soft 404s (status 200).
+
+**Measurement.** Campaign tags on new posts, the `/go` follow-click counter and
+the daily channel snapshot are described, with privacy and retention, in
+[growth/MEASUREMENT.md](../growth/MEASUREMENT.md). Search Console and Bing
+setup: [growth/SEARCH_CONSOLES.md](../growth/SEARCH_CONSOLES.md).
+

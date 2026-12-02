@@ -1,3 +1,4 @@
+import { goHref, type GoPlacement } from "./helpers";
 import { expect, test, type Locator } from "@playwright/test";
 
 /**
@@ -6,8 +7,10 @@ import { expect, test, type Locator } from "@playwright/test";
  * paths), the cross-edition line names the other edition, and every link goes
  * to this edition's (or, on that line, the other edition's) real account.
  */
-const TELEGRAM = { en: "https://t.me/cyberalertx_en", ua: "https://t.me/cyberalertx_ua" } as const;
-const THREADS = { en: "https://www.threads.com/@cyberalertx", ua: "https://www.threads.com/@cyberalertx_ua" } as const;
+// Follow links go through the site's /go redirect (counted in aggregate), which
+// forwards to the edition's account; go-redirect.spec.ts checks the landing.
+const TELEGRAM = (ed: "en" | "ua", from: GoPlacement) => goHref("telegram", ed, from);
+const THREADS = (ed: "en" | "ua", from: GoPlacement) => goHref("threads", ed, from);
 const OTHER = { en: "ua", ua: "en" } as const;
 const RAW = /@cyberalertx|t\.me\/|feed\.xml|threads\.(?:com|net)/;
 
@@ -52,8 +55,8 @@ for (const lang of ["en", "ua"] as const) {
       const links = follow.getByRole("link");
       expect(await visibleLabels(links)).toEqual(COPY[lang].footer);
       expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
-        TELEGRAM[lang],
-        THREADS[lang],
+        TELEGRAM(lang, "footer"),
+        THREADS(lang, "footer"),
         `/${lang}/feed.xml`,
       ]);
       expect(await follow.innerText()).not.toMatch(RAW);
@@ -66,8 +69,8 @@ for (const lang of ["en", "ua"] as const) {
       const links = other.getByRole("link");
       expect(await visibleLabels(links)).toEqual(["Telegram", "Threads"]);
       expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
-        TELEGRAM[OTHER[lang]],
-        THREADS[OTHER[lang]],
+        TELEGRAM(OTHER[lang], "footer"),
+        THREADS(OTHER[lang], "footer"),
       ]);
       expect(await other.innerText()).not.toMatch(RAW);
       // Screen readers still hear which edition these accounts belong to.
@@ -82,8 +85,8 @@ for (const lang of ["en", "ua"] as const) {
       const links = band.getByRole("link");
       expect(await visibleLabels(links)).toEqual([...COPY[lang].band.labels]);
       expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
-        TELEGRAM[lang],
-        THREADS[lang],
+        TELEGRAM(lang, "homepage"),
+        THREADS(lang, "homepage"),
         `/${lang}/feed.xml`,
       ]);
       expect(await band.innerText()).not.toMatch(RAW);
@@ -132,8 +135,8 @@ for (const width of [390, 430]) {
       const links = secondary.getByRole("link");
       expect(await visibleLabels(links)).toEqual([...DRAWER[lang]]);
       expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
-        TELEGRAM[lang],
-        THREADS[lang],
+        TELEGRAM(lang, "menu"),
+        THREADS(lang, "menu"),
         `/${lang}/feed.xml`,
       ]);
       expect(await secondary.innerText()).not.toMatch(RAW);
@@ -165,9 +168,9 @@ for (const lang of ["en", "ua"] as const) {
     expect(await header.innerText()).not.toMatch(RAW);
     // The header icons (the closed mobile menu's rows also live in <header>).
     const icon = (ch: string) => header.locator(`a[data-follow="${ch}"]`).filter({ visible: true });
-    await expect(icon("threads")).toHaveAttribute("href", THREADS[lang]);
+    await expect(icon("threads")).toHaveAttribute("href", THREADS(lang, "header"));
     await expect(icon("threads")).not.toHaveAttribute("title", RAW);
-    await expect(icon("telegram")).toHaveAttribute("href", TELEGRAM[lang]);
+    await expect(icon("telegram")).toHaveAttribute("href", TELEGRAM(lang, "header"));
     await expect(icon("rss")).toHaveAttribute("href", `/${lang}/feed.xml`);
   });
 }

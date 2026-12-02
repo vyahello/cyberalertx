@@ -3,7 +3,7 @@ import { ChannelIcon } from "@/components/brand/SocialIcons";
 import { ObfuscatedEmail } from "./ObfuscatedEmail";
 import { Wordmark } from "./Wordmark";
 import { strings } from "@/lib/i18n";
-import { FOLLOW_ORDER, followUrl } from "@/lib/site";
+import { FOLLOW_ORDER, followHref } from "@/lib/site";
 import { TOPIC_SLUGS } from "@/lib/topics";
 import type { Locale } from "@/lib/types";
 
@@ -93,7 +93,7 @@ export function SiteFooter({ lang }: { lang: Locale }) {
                   return (
                     <li key={ch}>
                       <a
-                        href={followUrl(ch, lang)}
+                        href={followHref(ch, lang, "footer")}
                         data-follow={ch}
                         {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                         className={linkClass}
@@ -123,7 +123,7 @@ export function SiteFooter({ lang }: { lang: Locale }) {
               <span key={ch} className="inline-flex items-center">
                 {i > 0 && <span aria-hidden className="px-1">·</span>}
                 <a
-                  href={followUrl(ch, other)}
+                  href={followHref(ch, other, "footer")}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-follow={ch}

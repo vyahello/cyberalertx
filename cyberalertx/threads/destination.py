@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -37,7 +38,7 @@ from ..publish.format import deep_link
 from .accounts import AccountStore, TokenStorageError, _iso, _parse
 from .client import ThreadsClient, ThreadsError
 from .config import ThreadsSettings
-from .format import ThreadsContentError, render_post
+from .format import ThreadsContentError, render_post, with_tracked_link
 from ..media.assets import edition_illustration
 
 logger = logging.getLogger(__name__)
@@ -160,6 +161,7 @@ class ThreadsDestination:
                 post = render_post(payload, locale=job.locale, url=url)
             except ThreadsContentError as exc:
                 raise DeliveryError(str(exc), category="invalid_content") from exc
+        post = replace(post, text=with_tracked_link(post.text, url, locale=job.locale))
         ill = edition_illustration(payload, job.locale)
         if not ill.get("asset_id"):
             # Same rule as Telegram: the story's own image or nothing yet; never another picture.

@@ -236,5 +236,24 @@ def render_post(payload: dict[str, Any], *, locale: str, url: str) -> ThreadsPos
     return ThreadsPost(text=text, topic_tag=TOPIC_TAG.get(locale, TOPIC_TAG["en"]), dropped=dropped)
 
 
-__all__ = ["LINK_LIMIT", "SAME_EVENT", "TEXT_LIMIT", "TEXT_TARGET", "TOPIC_TAG", "ThreadsContentError", "ThreadsPost", "render_post",
+def with_tracked_link(text: str, url: str, *, locale: str) -> str:
+    """`text` with its closing article link campaign-tagged, when it still fits.
+
+    Every Threads renderer ends the post with the plain article URL. The post
+    is written, checked and length-budgeted with that URL, exactly as before
+    tagging existed; only then is the URL swapped for the most informative
+    tagged variant (publish/links.py) whose post stays within TEXT_LIMIT. If
+    none fits, the plain URL stays. The words of the post never change."""
+    from ..publish.links import link_variants
+
+    if not text.endswith(url):
+        return text
+    head = text[: len(text) - len(url)]
+    for candidate in link_variants(url, "threads", locale=locale):
+        if threads_length(head + candidate) <= TEXT_LIMIT:
+            return head + candidate
+    return text
+
+
+__all__ = ["LINK_LIMIT", "SAME_EVENT", "TEXT_LIMIT", "TEXT_TARGET", "TOPIC_TAG", "ThreadsContentError", "ThreadsPost", "render_post", "with_tracked_link",
            "threads_length"]

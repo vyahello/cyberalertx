@@ -630,10 +630,19 @@ def _tags(payload: dict[str, Any]) -> str:
     return " ".join(f"#{t}" for t in tags[:_MAX_TAGS])
 
 
-def render_buttons(payload: dict[str, Any], *, locale: str, base_url: str) -> dict[str, Any]:
-    """The inline keyboard: one button to the full CyberAlertX article."""
-    return {"inline_keyboard": [[{"text": _lab(locale)["button"],
-                                  "url": deep_link(base_url, locale, str(payload.get("id", "")))}]]}
+def render_buttons(payload: dict[str, Any], *, locale: str, base_url: str,
+                   track: bool = True) -> dict[str, Any]:
+    """The inline keyboard: one button to the full CyberAlertX article.
+
+    `track` adds the Telegram campaign tags (publish/links.py) to the button
+    URL; the post text itself never carries a link. `track=False` is the
+    untagged button, used when an operator corrects a post sent before
+    tagging existed so its link stays exactly as published."""
+    url = deep_link(base_url, locale, str(payload.get("id", "")))
+    if track:
+        from .links import tracked_link
+        url = tracked_link(url, "telegram", locale=locale)
+    return {"inline_keyboard": [[{"text": _lab(locale)["button"], "url": url}]]}
 
 
 def _blocks(payload: dict[str, Any], *, locale: str) -> list[tuple[str, str, int]]:

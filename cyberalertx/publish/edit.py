@@ -133,7 +133,10 @@ def plan_edit(job: Any, *, ledger: list[dict[str, Any]], configured_chat: str,
             p.refusals.append(f"the current edition cannot be rendered: {exc}")
         else:
             p.proposed_caption = prepared.extra.get("caption") or prepared.text
-            p.proposed_buttons = dict(prepared.extra.get("buttons") or {})
+            # A correction changes the caption, never the post's link: the
+            # untagged button (as every post before campaign tagging was
+            # sent), or below, the buttons this post was recorded with.
+            p.proposed_buttons = dict(prepared.extra.get("plain_buttons") or prepared.extra.get("buttons") or {})
             p.content_hash = prepared.content_hash
             problem = format_problem(p.proposed_caption)
             if problem or visible_length(p.proposed_caption) > CAPTION_LIMIT:
@@ -142,6 +145,8 @@ def plan_edit(job: Any, *, ledger: list[dict[str, Any]], configured_chat: str,
     if "caption" in state:
         p.existing_caption, p.existing_source = str(state["caption"]), "recorded"
         p.existing_buttons = dict(state.get("buttons") or {})
+        if p.existing_buttons and p.proposed_buttons:
+            p.proposed_buttons = dict(p.existing_buttons)
     return p
 
 

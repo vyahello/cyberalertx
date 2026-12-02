@@ -1,5 +1,4 @@
 import { editionIllustration } from "@/lib/illustration";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ThreatDetail } from "@/components/threat/ThreatDetail";
@@ -45,6 +44,16 @@ export function generateStaticParams(): { locale: string; id: string }[] {
  *  can't exist, so we reject it before spending a backend call on it. */
 const FINGERPRINT_RE = /^[0-9a-f]{16}$/;
 
+/** Head of an article 404: noindex, and an empty `alternates` so nothing
+ *  (canonical, hreflang) is inherited from a parent. */
+function NOT_FOUND_METADATA(locale: string): Metadata {
+  return {
+    title: `${strings(locale === "ua" ? "ua" : "en").detail_not_found_title} — CyberAlertX`,
+    robots: { index: false, follow: true },
+    alternates: {},
+  };
+}
+
 /**
  * Per-page metadata. Pulls the localized title + summary so social
  * previews and browser tabs read correctly in either language.
@@ -56,20 +65,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, id } = await params;
   if (!isLocale(locale)) return {};
-  if (!FINGERPRINT_RE.test(id)) {
-    return { title: "Threat not found — CyberAlertX", robots: { index: false } };
-  }
+  if (!FINGERPRINT_RE.test(id)) return NOT_FOUND_METADATA(locale);
   // Strict: only a genuine 404 is "not found"; an API failure throws.
   const post = await fetchPostStrict(id);
-  // Keep unresolvable ids out of the index — a crawler that finds a stale
-  // link shouldn't add an empty page to the search results.
-  if (!post) {
-    return { title: "Threat not found — CyberAlertX", robots: { index: false } };
-  }
-  const c = contentFor(post, locale);
-  if (!c) {
-    return { title: `${post.source} — CyberAlertX` };
-  }
+  // Unknown id, or no edition in this language: the page answers 404
+  // (notFound() below) with noindex and no canonical. Never a canonical to
+  // the home page or to the other edition: it is not the same page.
+  const c = post ? contentFor(post, locale) : null;
+  if (!post || !c) return NOT_FOUND_METADATA(locale);
   // Per-article, per-locale social card. Without an explicit openGraph here,
   // a shared link would inherit the layout's generic site card (the brand
   // tagline) instead of the article — and in the wrong language. We set the
@@ -161,13 +164,18 @@ export default async function ThreatDetailPage({
     fetchPosts(locale, 40, { cachedOnly: true }),
   ]);
 
-  // Header renders in app/[locale]/layout.tsx — persistent app shell.
-  if (!post) {
-    return <NotFound lang={locale} />;
-  }
+  // A real 404 (status code and noindex), not a 200 page that says "not
+  // found": an unknown or removed id, or a story with no edition in this
+  // language (a Ukrainian-sourced story has no English page). The 404 UI is
+  // ./not-found.tsx, which links to the edition that does exist.
+  //
+  // This only works because no loading.tsx sits above this page: a loading
+  // boundary streams a 200 shell before the page runs, and notFound() would
+  // then render the same UI with status 200 (a soft 404).
+  const c = post ? contentFor(post, locale) : null;
+  if (!post || !c) notFound();
 
   const s = strings(locale);
-  const c = contentFor(post, locale);
   const topic = topicForCategory(post.category);
   const crumbs = [
     { name: s.edition_title, url: absoluteUrl(`/${locale}`) },
@@ -181,21 +189,6 @@ export default async function ThreatDetailPage({
       <BreadcrumbJsonLd items={crumbs} />
       <ThreatDetail post={post} lang={locale} />
       <RelatedThreats pool={postsAvailableIn(pool, locale)} current={post} lang={locale} />
-    </main>
-  );
-}
-
-function NotFound({ lang }: { lang: "en" | "ua" }) {
-  const s = strings(lang);
-  return (
-    <main className="page py-section">
-      <div className="panel mx-auto max-w-2xl px-6 py-12 text-center sm:px-10">
-        <h1 className="t-title text-ink">{s.detail_not_found_title}</h1>
-        <p className="mt-4 text-ink-muted">{s.detail_not_found_hint}</p>
-        <Link href={`/${lang}`} prefetch={false} className="btn-primary mt-8">
-          {s.detail_back_home}
-        </Link>
-      </div>
     </main>
   );
 }

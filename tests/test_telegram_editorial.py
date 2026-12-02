@@ -152,7 +152,11 @@ def test_links_are_the_source_and_the_article_button() -> None:
     assert "https://www.bleepingcomputer.com/news/security/widget/" in hrefs
     assert all(h.startswith("https://") for h in hrefs) and "/threat/" not in cap
     assert render_buttons(p, locale="ua", base_url=BASE) == {"inline_keyboard": [[{
-        "text": "📖 Читати повний розбір", "url": f"{BASE}/ua/threat/0123456789abcdef"}]]}
+        "text": "📖 Читати повний розбір",
+        "url": f"{BASE}/ua/threat/0123456789abcdef?utm_source=telegram&utm_medium=social&utm_campaign=ua"}]]}
+    # The untagged variant (operator corrections of posts sent before tagging).
+    assert render_buttons(p, locale="ua", base_url=BASE, track=False)["inline_keyboard"][0][0]["url"] == \
+        f"{BASE}/ua/threat/0123456789abcdef"
     assert render_buttons(brief(), locale="en", base_url=BASE)["inline_keyboard"][0][0]["text"] == \
         "📖 Read the full analysis"
 

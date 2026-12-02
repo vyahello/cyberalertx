@@ -13,10 +13,27 @@ const NAMES: Record<Locale, string> = { en: "English", ua: "Українська
  * Switches edition while keeping the reader on the same page (same story,
  * same topic). A two-segment control: both editions always visible, the
  * current one filled and marked `aria-current`.
+ *
+ * `available` + `forPath` (article pages, from the `@switcher` route): an
+ * edition the story does not exist in is shown but is not a link, so the page
+ * never links to a 404. Applied only while the reader is still on `forPath`;
+ * after a client-side navigation elsewhere the plain switcher behaviour
+ * returns even if the slot has not re-rendered yet.
  */
-export function LanguageSwitcher({ lang, className }: { lang: Locale; className?: string }) {
+export function LanguageSwitcher({
+  lang,
+  className,
+  available,
+  forPath,
+}: {
+  lang: Locale;
+  className?: string;
+  available?: readonly Locale[];
+  forPath?: string;
+}) {
   const pathname = usePathname() || "/";
   const s = strings(lang);
+  const restrict = !!available && !!forPath && pathname.replace(/\/$/, "") === forPath;
 
   function pathIn(target: Locale): string {
     const parts = pathname.split("/");
@@ -31,6 +48,22 @@ export function LanguageSwitcher({ lang, className }: { lang: Locale; className?
     <div role="group" aria-label={s.language_label} className={cn("flex items-center", className)}>
       {SUPPORTED_LOCALES.map((l) => {
         const active = l === lang;
+        if (!active && restrict && !available?.includes(l)) {
+          return (
+            <span
+              key={l}
+              aria-disabled="true"
+              title={s.language_unavailable[l]}
+              data-unavailable={l}
+              className="inline-flex h-11 min-w-[2.75rem] cursor-not-allowed items-center justify-center font-sans text-[0.8125rem] font-semibold text-ink-faint"
+            >
+              <span className="inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-full px-2 tracking-[0.04em]">
+                {LABELS[l]}
+              </span>
+              <span className="sr-only"> — {s.language_unavailable[l]}</span>
+            </span>
+          );
+        }
         return (
           <Link
             key={l}

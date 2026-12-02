@@ -57,6 +57,26 @@ export function followUrl(channel: FollowChannel, locale: Locale): string {
   return `/${locale}/feed.xml`;
 }
 
+/** Where on the page a follow link sits (recorded with each /go click). */
+export type FollowPlacement = "header" | "menu" | "footer" | "homepage" | "article";
+export const FOLLOW_PLACEMENTS: readonly FollowPlacement[] = ["header", "menu", "footer", "homepage", "article"];
+
+/** Platforms the /go redirect serves. The destination always comes from
+ *  TELEGRAM_CHANNELS / THREADS_PROFILES above, never from the request. */
+export type GoPlatform = "telegram" | "threads";
+export const GO_PLATFORMS: readonly GoPlatform[] = ["telegram", "threads"];
+
+/**
+ * The href a follow link uses. Telegram and Threads go through the site's
+ * own `/go/<platform>` redirect, which counts the click in aggregate (no
+ * cookie, no identifier; see app/go/[platform]/route.ts) and forwards to
+ * `followUrl`. RSS is a page on this site and is linked directly.
+ */
+export function followHref(channel: FollowChannel, locale: Locale, placement: FollowPlacement): string {
+  if (channel === "rss") return followUrl(channel, locale);
+  return `/go/${channel}?ed=${locale}&from=${placement}`;
+}
+
 /** Absolute URL for a path that already starts with "/". */
 export function absoluteUrl(path: string): string {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;

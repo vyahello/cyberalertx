@@ -41,3 +41,17 @@ export function badStatuses(
     .map((r) => ({ url: r.url(), status: r.status() }))
     .filter((r) => r.status >= 400);
 }
+
+/**
+ * The href a Telegram/Threads follow link uses: the site's own `/go` redirect
+ * (app/go/[platform]/route.ts), which counts the click in aggregate and
+ * forwards to the edition's account. `GO_DESTINATION` is where it must land.
+ */
+export type GoPlacement = "header" | "menu" | "footer" | "homepage" | "article";
+export function goHref(platform: "telegram" | "threads", ed: "en" | "ua", from: GoPlacement): string {
+  return `/go/${platform}?ed=${ed}&from=${from}`;
+}
+export const GO_DESTINATION = {
+  telegram: { en: "https://t.me/cyberalertx_en", ua: "https://t.me/cyberalertx_ua" },
+  threads: { en: "https://www.threads.com/@cyberalertx", ua: "https://www.threads.com/@cyberalertx_ua" },
+} as const;

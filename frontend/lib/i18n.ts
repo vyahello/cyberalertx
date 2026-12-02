@@ -184,6 +184,12 @@ type StringTable = {
   detail_not_found_title: string;
   detail_not_found_hint: string;
   detail_back_home: string;
+  /** Labelled link to the same story in another edition (missing-locale 404). */
+  detail_read_in: Record<Locale, string>;
+  /** Language switcher: tooltip on an edition this story has no page in. */
+  language_unavailable: Record<Locale, string>;
+  page_not_found_title: string;
+  page_not_found_hint: string;
 
   context_heading: string;
   context_how_it_works: string;
@@ -482,6 +488,10 @@ const EN: StringTable = {
   detail_not_found_title: "Brief not found",
   detail_not_found_hint: "It may have been merged into another story or removed.",
   detail_back_home: "Back to the briefing",
+  detail_read_in: { en: "Read it in English", ua: "Read it in Ukrainian" },
+  language_unavailable: { en: "Not available in English", ua: "Not available in Ukrainian" },
+  page_not_found_title: "Page not found",
+  page_not_found_hint: "The address may be mistyped, or the page has moved.",
   context_heading: "Background: this kind of attack",
   context_how_it_works: "How it works",
   context_who_is_affected: "Who is usually affected",
@@ -760,6 +770,10 @@ const UK: StringTable = {
   detail_not_found_title: "Матеріал не знайдено",
   detail_not_found_hint: "Можливо, його обʼєднали з іншою новиною або вилучили.",
   detail_back_home: "До огляду кіберзагроз",
+  detail_read_in: { en: "Читати англійською", ua: "Читати українською" },
+  language_unavailable: { en: "Недоступно англійською", ua: "Недоступно українською" },
+  page_not_found_title: "Сторінку не знайдено",
+  page_not_found_hint: "Можливо, адресу введено з помилкою або сторінку перенесено.",
   context_heading: "Контекст: такі атаки загалом",
   context_how_it_works: "Як це працює",
   context_who_is_affected: "Кого зачіпає найчастіше",

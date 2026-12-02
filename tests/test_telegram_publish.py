@@ -716,7 +716,8 @@ def test_ukrainian_post_uses_ukrainian_furniture_only() -> None:
     from cyberalertx.publish.format import render_buttons
     button = render_buttons(p, locale="ua", base_url="https://cyberalertx.com")["inline_keyboard"][0][0]
     assert button == {"text": "📖 Читати повний розбір",
-                      "url": f"https://cyberalertx.com/ua/threat/{item.fingerprint}"}
+                      "url": f"https://cyberalertx.com/ua/threat/{item.fingerprint}"
+                             "?utm_source=telegram&utm_medium=social&utm_campaign=ua"}
 
 
 def test_why_it_matters_is_dropped_when_it_repeats_the_summary() -> None:

@@ -243,8 +243,10 @@ def test_all_four_destinations_deliver_with_localized_content(tmp_path: Path) ->
     msgs = {b["chat_id"]: b["text"] for b in bot.sent("sendMessage")}
     assert "Widget flaw Story 1" in msgs["@fake_en"] and "Ваду у Widget Story 1" in msgs["@fake_ua"]
     buttons = {b["chat_id"]: b["reply_markup"]["inline_keyboard"][0][0] for b in bot.sent("sendMessage")}
-    assert buttons["@fake_ua"] == {"text": "📖 Читати повний розбір", "url": f"{BASE}/ua/threat/{it.fingerprint}"}
-    assert buttons["@fake_en"]["url"] == f"{BASE}/en/threat/{it.fingerprint}"
+    assert buttons["@fake_ua"] == {"text": "📖 Читати повний розбір", "url": f"{BASE}/ua/threat/{it.fingerprint}"
+                                  "?utm_source=telegram&utm_medium=social&utm_campaign=ua"}
+    assert buttons["@fake_en"]["url"] == (f"{BASE}/en/threat/{it.fingerprint}"
+                                          "?utm_source=telegram&utm_medium=social&utm_campaign=en")
     assert all(b["link_preview_options"] == {"is_disabled": True} for b in bot.sent("sendMessage"))
     web = store.get("s:0001:ua:website:initial")
     assert web and web.published_url == f"{BASE}/ua/threat/{it.fingerprint}" and web.external_id == it.fingerprint

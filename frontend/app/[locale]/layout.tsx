@@ -7,7 +7,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { UmamiAnalytics } from "@/components/analytics/UmamiAnalytics";
 import { SiteJsonLd } from "@/components/seo/JsonLd";
 import { strings } from "@/lib/i18n";
-import { SITE_URL, localeAlternates } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { HTML_LANG, SUPPORTED_LOCALES, isLocale } from "@/lib/types";
 
 /**
@@ -97,9 +97,11 @@ export async function generateMetadata({
   // of the feed competes with itself in the index; without the language
   // alternates, the EN and UA pages look like duplicate content instead of
   // translations, and neither gets served to the right audience.
+  // Canonical and hreflang are set by each page (home: (home)/page.tsx,
+  // topics, articles), not here: a layout's canonical is inherited by every
+  // page beneath it that does not override it, including 404 pages, which
+  // would then name the home page as their canonical URL.
   alternates: {
-    canonical: `${SITE_URL}/${locale}`,
-    ...localeAlternates(),
     types: {
       // Feed-reader autodiscovery: browsers and readers look for this to
       // offer "subscribe" without the user hunting for a URL.
@@ -180,9 +182,12 @@ export function generateStaticParams() {
 
 export default async function LocaleRootLayout({
   children,
+  switcher,
   params,
 }: {
   children: React.ReactNode;
+  /** Parallel route `@switcher`: the header's edition switch (see its default.tsx). */
+  switcher: React.ReactNode;
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
@@ -213,7 +218,7 @@ export default async function LocaleRootLayout({
             only the content region while the brand bar stays put — and
             loading.tsx skeletons render beneath a stable header instead
             of a blank viewport. */}
-        <Header lang={locale} />
+        <Header lang={locale} switcher={switcher} />
         <div id="main-content" className="flex-1">
           {children}
         </div>

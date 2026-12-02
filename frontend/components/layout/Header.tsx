@@ -18,7 +18,7 @@ import { Wordmark } from "./Wordmark";
  * right. The sections and Follow move into the menu. Every control is a
  * 44 px target; the row fits at 320 px.
  */
-export function Header({ lang }: { lang: Locale }) {
+export function Header({ lang, switcher }: { lang: Locale; switcher?: React.ReactNode }) {
   const s = strings(lang);
   return (
     <header
@@ -44,7 +44,9 @@ export function Header({ lang }: { lang: Locale }) {
             <FollowLinks lang={lang} variant="icons" className="flex items-center gap-0.5" />
           </div>
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-line lg:block" />
-          <LanguageSwitcher lang={lang} />
+          {/* From the layout's `@switcher` slot: on an article it knows which
+              editions exist. Falls back to the plain switcher. */}
+          {switcher ?? <LanguageSwitcher lang={lang} />}
           <MobileMenu lang={lang} />
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { goHref } from "./helpers";
 import { expect, test, type Locator } from "@playwright/test";
 
 /**
@@ -159,11 +160,8 @@ test.describe("mobile header", () => {
       await expect(secondary).toHaveAttribute("role", "group");
       const links = secondary.getByRole("link");
       await expect(links).toHaveCount(3);
-      await expect(links.nth(0)).toHaveAttribute("href", `https://t.me/cyberalertx_${lang}`);
-      await expect(links.nth(1)).toHaveAttribute(
-        "href",
-        lang === "en" ? "https://www.threads.com/@cyberalertx" : "https://www.threads.com/@cyberalertx_ua",
-      );
+      await expect(links.nth(0)).toHaveAttribute("href", goHref("telegram", lang, "menu"));
+      await expect(links.nth(1)).toHaveAttribute("href", goHref("threads", lang, "menu"));
       await expect(links.nth(2)).toHaveAttribute("href", `/${lang}/feed.xml`);
       const p = await box(primary);
       const s = await box(secondary);
@@ -186,9 +184,9 @@ test("footer keeps every destination", async ({ page }) => {
     "/en/topic/breaches",
     "/en/topic/phishing",
     "/ua",
-    "https://t.me/cyberalertx_en",
-    "https://www.threads.com/@cyberalertx",
-    "https://www.threads.com/@cyberalertx_ua",
+    goHref("telegram", "en", "footer"),
+    goHref("threads", "en", "footer"),
+    goHref("threads", "ua", "footer"),
     "/en/feed.xml",
   ]) {
     expect(hrefs, h).toContain(h);

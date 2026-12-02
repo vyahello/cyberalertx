@@ -2,12 +2,14 @@ import { ArrowUpRight } from "lucide-react";
 import { ChannelIcon } from "@/components/brand/SocialIcons";
 import { cn } from "@/lib/cn";
 import { strings } from "@/lib/i18n";
-import { FOLLOW_ORDER, followUrl, type FollowChannel } from "@/lib/site";
+import { FOLLOW_ORDER, followHref, type FollowChannel, type FollowPlacement } from "@/lib/site";
 import type { Locale } from "@/lib/types";
 
 /**
  * Where a reader can follow one edition: Telegram, Threads, RSS — always the
- * accounts of the edition being read (the hrefs come from `followUrl`).
+ * accounts of the edition being read. Telegram and Threads hrefs are the
+ * site's `/go/<platform>?ed=&from=` redirect (`followHref`), which counts the
+ * click in aggregate and forwards to the account; labels are unchanged.
  * Visible text is a platform name only (`follow_labels`, `follow_band_labels`,
  * `follow_name`); handles, t.me addresses and feed paths never appear as text.
  * Three presentations of the same list:
@@ -25,36 +27,49 @@ export function FollowLinks({
   variant,
   className,
   itemClassName,
+  placement,
 }: {
   lang: Locale;
   variant: "icons" | "list" | "buttons";
   className?: string;
   itemClassName?: string;
+  /** Recorded with the click; defaults by variant (icons → header,
+   *  list → menu, buttons → homepage). */
+  placement?: FollowPlacement;
 }) {
   return (
     <ul className={className}>
       {FOLLOW_ORDER.map((ch) => (
         <li key={ch}>
-          <FollowLink lang={lang} channel={ch} variant={variant} className={itemClassName} />
+          <FollowLink lang={lang} channel={ch} variant={variant} className={itemClassName} placement={placement} />
         </li>
       ))}
     </ul>
   );
 }
 
+const DEFAULT_PLACEMENT: Record<"icons" | "list" | "buttons", FollowPlacement> = {
+  icons: "header",
+  list: "menu",
+  buttons: "homepage",
+};
+
 export function FollowLink({
   lang,
   channel,
   variant,
   className,
+  placement,
 }: {
   lang: Locale;
   channel: FollowChannel;
   variant: "icons" | "list" | "buttons";
   className?: string;
+  placement?: FollowPlacement;
 }) {
   const s = strings(lang);
-  const href = followUrl(channel, lang);
+  const where = placement ?? DEFAULT_PLACEMENT[variant];
+  const href = followHref(channel, lang, where);
   const external = channel !== "rss";
   const ext = external ? { target: "_blank", rel: "noopener noreferrer" } : {};
   const newTab = external ? <span className="sr-only"> ({s.new_tab})</span> : null;

@@ -17,6 +17,10 @@ export const revalidate = 300;
 /** The API's largest page; topics filter it down to their categories. */
 const TOPIC_POOL = 200;
 
+/** Only the listed topics exist: any other slug is a 404 at routing time,
+ *  before the page (and its loading skeleton) can answer 200. */
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return SUPPORTED_LOCALES.flatMap((locale) =>
     TOPIC_SLUGS.map((slug) => ({ locale, slug })),

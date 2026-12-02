@@ -254,6 +254,7 @@ class TelegramDestination:
             text = render_caption(payload, locale=job.locale, base_url=base, prefix=prefix)
             caption = text if photo else ""
             buttons = render_buttons(payload, locale=job.locale, base_url=base)
+            plain_buttons = render_buttons(payload, locale=job.locale, base_url=base, track=False)
         except (KeyError, ValueError) as exc:
             raise DeliveryError(f"format failed: {exc}", category="invalid_content") from exc
         problem = format_problem(caption or text)
@@ -264,7 +265,8 @@ class TelegramDestination:
             url=deep_link(base, job.locale, str(payload["id"])), text=text, media_url=photo,
             content_hash=edition_hash(payload, job.locale),
             members=list(payload.get("_story_members") or [payload["id"]]),
-            extra={"caption": caption, "buttons": buttons, "silent": not notify(payload),
+            extra={"caption": caption, "buttons": buttons, "plain_buttons": plain_buttons,
+                   "silent": not notify(payload),
                    "publication_type": job.publication_type,
                    "photo_required": bool(self.settings.require_illustration),
                    "job_id": str(getattr(job, "job_id", "")), "story_key": str(getattr(job, "story_key", "")),

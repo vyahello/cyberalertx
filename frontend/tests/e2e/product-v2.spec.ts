@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { goHref, type GoPlacement } from "./helpers";
 
 /**
  * Product UI v2: Follow links (Telegram, Threads, RSS per edition), the
@@ -6,11 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
  * tablet and desktop widths. Read-only; holds for any content.
  */
 
-const THREADS = {
-  en: "https://www.threads.com/@cyberalertx",
-  ua: "https://www.threads.com/@cyberalertx_ua",
-} as const;
-const TELEGRAM = { en: "https://t.me/cyberalertx_en", ua: "https://t.me/cyberalertx_ua" } as const;
+// Follow hrefs are the site's /go redirect to the edition's account.
+const THREADS = (ed: "en" | "ua", from: GoPlacement) => goHref("threads", ed, from);
+const TELEGRAM = (ed: "en" | "ua", from: GoPlacement) => goHref("telegram", ed, from);
 const OTHER = { en: "ua", ua: "en" } as const;
 
 async function firstArticleHref(page: Page, lang: "en" | "ua"): Promise<string> {
@@ -31,8 +30,8 @@ for (const lang of ["en", "ua"] as const) {
       await expect(group).toHaveAttribute("role", "group");
       const links = group.getByRole("link");
       await expect(links).toHaveCount(3);
-      await expect(links.nth(0)).toHaveAttribute("href", TELEGRAM[lang]);
-      await expect(links.nth(1)).toHaveAttribute("href", THREADS[lang]);
+      await expect(links.nth(0)).toHaveAttribute("href", TELEGRAM(lang, "header"));
+      await expect(links.nth(1)).toHaveAttribute("href", THREADS(lang, "header"));
       await expect(links.nth(2)).toHaveAttribute("href", `/${lang}/feed.xml`);
       // External links open a new tab safely and say so.
       for (const i of [0, 1]) {
@@ -43,17 +42,17 @@ for (const lang of ["en", "ua"] as const) {
       // The recognizable mark is drawn, not just a word.
       await expect(links.nth(1).locator('svg[data-icon="threads"]')).toHaveCount(1);
       // Never the other edition's account in this edition's header.
-      await expect(page.locator(`header a[href="${THREADS[OTHER[lang]]}"]`)).toHaveCount(0);
+      await expect(page.locator(`header a[href*="threads?ed=${OTHER[lang]}"]`)).toHaveCount(0);
     });
 
     test("footer: this edition's accounts, then the other edition's", async ({ page }) => {
       await page.goto(`/${lang}`);
       const follow = page.getByTestId("footer-follow");
       const hrefs = await follow.getByRole("link").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-      expect(hrefs).toEqual([TELEGRAM[lang], THREADS[lang], `/${lang}/feed.xml`]);
+      expect(hrefs).toEqual([TELEGRAM(lang, "footer"), THREADS(lang, "footer"), `/${lang}/feed.xml`]);
       const other = page.getByTestId("footer-other-edition");
-      await expect(other.locator(`a[href="${THREADS[OTHER[lang]]}"]`)).toHaveCount(1);
-      await expect(other.locator(`a[href="${TELEGRAM[OTHER[lang]]}"]`)).toHaveCount(1);
+      await expect(other.locator(`a[href="${THREADS(OTHER[lang], "footer")}"]`)).toHaveCount(1);
+      await expect(other.locator(`a[href="${TELEGRAM(OTHER[lang], "footer")}"]`)).toHaveCount(1);
       // Every footer link is a comfortable target.
       for (const a of await page.locator("body > footer a").all()) {
         const b = await a.boundingBox();
