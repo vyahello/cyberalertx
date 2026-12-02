@@ -11,7 +11,10 @@
 #   0. Preflight: the target release exists and is complete (RELEASE records a
 #      commit, venv python, frontend build, data -> the persistent data dir);
 #      the api, run, generate units run from `current`, frontend from
-#      `current/frontend`. One switch at a time (lock).
+#      `current/frontend`. One switch at a time (lock). The release passes
+#      `finalize_release.py check` (O80): no staging host or staging path in what
+#      Next serves, every illustration it names is one production can serve.
+#      Applies to rollbacks too; the refusal names the fix.
 #   1. Switch `current` atomically (symlink to a temp name + rename).
 #   2. Restart api, frontend, run; wait for health (API /healthz 200, site 200).
 #      On failure: report, and print the exact command that switches back.
@@ -29,6 +32,7 @@
 # =============================================================================
 set -Eeuo pipefail
 TARGET=${1:-}
+HERE=$(cd "$(dirname "$0")" && pwd)
 if [ "${RB_TEST:-0}" = 1 ]; then
   SYSTEMCTL=${RB_SYSTEMCTL:?}; CURL=${RB_CURL:?}; ROOT=${RB_ROOT:?}; WAIT=${RB_WAIT:-3}; DATA=${RB_DATA:?}
   SLEEP=${RB_SLEEP:-true}
@@ -58,6 +62,11 @@ done
 [ "$($SYSTEMCTL show -p WorkingDirectory --value cyberalertx-frontend)" = "$CUR/frontend" ] || fail "frontend does not run from $CUR/frontend"
 PREV=$(readlink "$CUR" || true)
 [ "$PREV" != "$REL" ] || { echo "ACTIVE RELEASE UNCHANGED: current already points to $REL"; exit 0; }
+[ -f "$HERE/finalize_release.py" ] || fail "finalize_release.py missing next to $0 (install it with the other release tools)"
+if ! CHECK_OUT=$(python3 -I "$HERE/finalize_release.py" check "$REL" --data "$DATA" 2>&1); then
+  printf '%s\n' "$CHECK_OUT"; fail "release $TARGET failed the reference check (see above); nothing switched"
+fi
+echo "${CHECK_OUT%%$'\n'*}"
 PREV_ID=$(basename "${PREV:-none}"); PREV_COMMIT=$(commit_of "$PREV"); NEW_COMMIT=$(commit_of "$REL")
 if [ -n "$PREV" ] && [[ "$TARGET" < "$PREV_ID" ]]; then KIND="rollback to an earlier release"; else KIND="forward to a newer release"; fi
 echo "preflight OK: $PREV_ID (${PREV_COMMIT:0:7}) -> $TARGET (${NEW_COMMIT:0:7}), $KIND"

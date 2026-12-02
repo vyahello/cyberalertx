@@ -13,7 +13,8 @@
 python_version = "3.12"   # production interpreter
 # Test modules join the strict check one by one as they are typed (the rest of
 # tests/ is not typed yet: 579 strict errors in 51 other files, 26 Nov 2026).
-files = ["cyberalertx", "tests/test_api.py", "tests/test_publication.py"]
+files = ["cyberalertx", "ops/release/finalize_release.py", "tests/test_api.py", "tests/test_publication.py",
+         "tests/test_release_finalize.py"]
 strict = true
 # Surface the file:line on every error and show the error code so
 # `# type: ignore[code]` comments can be written precisely.

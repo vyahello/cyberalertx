@@ -21,6 +21,7 @@ version-controlled; the host runs installed copies:
 | `ops/release/api_json_reads.sh` | `$OPS_TOOLS/c8_api_json_reads.sh` | JSON-only API override (recovery) |
 | `ops/release/o35_units.sh` | run from a checkout | move analytics + held Telegram to `current` (applied) |
 | `ops/release/telegram_activate.sh` | run from `current` | Telegram activate / emergency stop / check (§7) |
+| `ops/release/finalize_release.py` | `$OPS_TOOLS/finalize_release.py` | finalize a built release (staging caches removed, references checked); the switch's reference check |
 | `ops/release/verify_release.py`, `settings_check.py`, `loadenv.sh` | `$OPS_TOOLS/` | provenance check, resolved settings, safe `.env` loader |
 | `server/systemd/*` | `/etc/systemd/system/` | units, timers, the Telegram hold drop-in (installed by `telegram_activate.sh`) |
 | `server/backup.sh` | `/usr/local/bin/cax-backup` (cron 03:00) | daily `data/` archive |
@@ -30,8 +31,22 @@ Host-only (never in Git): `$APP_HOME/.env`, `$OPS_TOOLS/api-json-backend.env`,
 (`c5_*`, `c7_*`, `c9_*`, `d1_switch.sh`, `release_rollback.sh`: superseded,
 kept for the record).
 
-Install or update the host copies from a reviewed checkout of `main`:
-`install -m 0755 ops/release/{release_switch.sh,switch_when_idle.sh,verify_release.py,settings_check.py,loadenv.sh} $OPS_TOOLS/`.
+Install or update the host copies from a reviewed checkout of `main` (no
+service is restarted; the tools only run when an operator starts them):
+
+```bash
+B=$BACKUPS/ops-tools-$(date +%Y%m%d-%H%M); mkdir -p $B && cp -a $OPS_TOOLS/. $B/   # backup first
+install -m 0755 ops/release/{release_switch.sh,switch_when_idle.sh,finalize_release.py,verify_release.py,settings_check.py,loadenv.sh} $OPS_TOOLS/
+for f in release_switch.sh switch_when_idle.sh finalize_release.py verify_release.py settings_check.py loadenv.sh; do
+  cmp ops/release/$f $OPS_TOOLS/$f || echo "DIFFERS $f"; done                       # silent = installed
+```
+
+`release_switch.sh` needs `finalize_release.py` next to it and refuses to
+switch without it. To undo an update, copy the backup back
+(`cp -a $B/. $OPS_TOOLS/`). Releases kept for rollback that were finalized
+before O80 still hold their staging caches and are refused by the new check
+until `python3 -I $OPS_TOOLS/finalize_release.py sanitize $APP_ROOT/releases/<id>`
+removes them (never on the active release).
 
 ## 1. Layout
 
@@ -88,15 +103,40 @@ cp -a $APP_HOME/frontend/.env.production $R/frontend/.env.production
 (cd $R && env -i HOME=$HOME PATH=/usr/bin:/bin venv/bin/python -m pytest -q -p no:cacheprovider | tail -1)
 (cd $R && venv/bin/python -m mypy | tail -1); (cd $R/frontend && npm run -s type-check && npm audit --omit=dev | tail -1)
 # pages on 3190 against the staging API, then stop both (only processes whose cwd is inside $R)
-# link live data, record provenance, protect code
-ln -sfn $APP_HOME/data $R/data.tmp && mv -T $R/data.tmp $R/data
-{ echo "release_id=$ID"; echo "commit=$SHA"; echo "tree=$(git -C $APP_HOME rev-parse $SHA^{tree})"
-  echo "requirements_lock_sha256=$(sha256sum < $R/requirements.lock | cut -d' ' -f1)"
-  echo "package_lock_sha256=$(sha256sum < $R/frontend/package-lock.json | cut -d' ' -f1)"
-  echo "created_utc=$(date -u +%FT%TZ)"; } > $R/RELEASE
-chmod -R a-w $R/cyberalertx $R/frontend/app $R/frontend/lib
-python3 -I $OPS_TOOLS/verify_release.py $R $APP_HOME $SHA
+# finalize: remove staging's runtime caches, link live data, check references, record provenance,
+# protect code, verify. It refuses while anything still runs inside $R; on any failure it leaves
+# no RELEASE file, so the release cannot be switched to.
+python3 -I $OPS_TOOLS/finalize_release.py finalize $R --app-home $APP_HOME --commit $SHA \
+  --ci "<CI run URL> success"                                     # ends with FINALIZED <id>
 ```
+
+**Staging caches never ship (O80).** Exercising the release on staging makes
+`next start` write Next.js's *runtime* caches inside the release:
+`frontend/.next/server/route-cache/` (rendered pages and route bodies, read
+before the build's own prerendered pages) and `frontend/.next/cache/fetch-cache/`
+(fetches of the staging API). On 2 Dec 2026 a page cached on staging named an
+image only the staging snapshot had drawn; production served it until it
+revalidated. `finalize_release.py` removes exactly those two directories and
+keeps the build output (`.next/server/app` prerendered pages, chunks, manifests,
+`.next/static`, the compiler caches `cache/webpack` and `cache/swc`). Its
+reference check then fails the release on:
+
+* a staging address: `127.0.0.1`, `localhost`, `0.0.0.0` or `[::1]` with port
+  8190, 3190 or 3191, or a path under `$APP_ROOT/staging/`, anywhere Next serves
+  or reads at run time (`.next/server`, `.next/static`, a remaining fetch cache,
+  `frontend/.env.production`);
+* an illustration (`/media/<id>/`) the production media store has never
+  recorded. An id production has recorded but cannot serve right now (pending or
+  failed) is listed and allowed: the media pipeline redraws it and the page
+  revalidates.
+
+Source links, Telegram/Threads links and the production API default
+(`localhost:8000`) are ordinary content and pass. The output names the file and
+the reference, never the surrounding text. `release_switch.sh` runs the same
+check (read-only) on every target, so a release finalized another way, or an
+old release with staging caches, is refused before anything is switched; the
+refusal prints the fix (`finalize_release.py sanitize <release dir>` for a
+release that is not active).
 
 The 5 Nov 2026 cutover followed exactly these steps
 ([release record](../release/RELEASE_2026-11-05.md)).
@@ -111,7 +151,7 @@ The 5 Nov 2026 cutover followed exactly these steps
      running; fails closed (exit 3, nothing switched) if they stay busy or their
      state cannot be read; never stops a writer;
    * then `release_switch.sh`: preflight (commit recorded, venv, frontend
-     build, `data` link, units on `current`), lock against concurrent switches,
+     build, `data` link, units on `current`, `finalize_release.py check`), lock against concurrent switches,
      atomic `current` switch, restart api/frontend/run, wait for `/healthz` and
      `/en` = 200. Output names the previous and the new release, both commits,
      the health result and the command to go back. After a healthy switch it
