@@ -69,11 +69,10 @@ How a click is handled:
   request parameter can choose where the redirect goes. Anything else returns
   404.
 - **The redirect.** `302` with `Cache-Control: no-store`, so every click
-  reaches the counter. `robots.txt` disallows `/go/`. The route asks for
-  `Referrer-Policy: no-referrer`, but nginx also adds the site-wide
-  `strict-origin-when-cross-origin`, and browsers apply that one. The
-  destination therefore sees the site origin, never the page path
-  (OPEN_ISSUES O87).
+  reaches the counter. `robots.txt` disallows `/go/`. nginx sends exactly
+  one `Referrer-Policy: no-referrer` on `/go/` (the rest of the site keeps
+  `strict-origin-when-cross-origin`), so the destination receives no
+  referrer at all (OPEN_ISSUES O87, fixed 2 Dec 2026).
 - **What is recorded.** The click is reported server to server, on the loopback
   interface, to the API's `/internal/follow-click`. nginx does not route
   `/internal`, and the API also refuses non-loopback peers. The API adds 1 to
