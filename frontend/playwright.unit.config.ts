@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 /**
@@ -5,6 +7,10 @@ import { defineConfig } from "@playwright/test";
  * browser. For modules that need real sockets or pure logic: the sitemap
  * proxy against misbehaving upstreams, the article snapshot derivation.
  * The browser suite is playwright.config.ts (`npm run test:e2e`).
+ *
+ * Output goes to the system temp directory, not ./test-results: these tests
+ * run inside a release directory before it is finalized, and any file left
+ * in the release fails its verification against the commit.
  */
 export default defineConfig({
   testDir: "./tests/unit",
@@ -13,4 +19,5 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   timeout: 30_000,
+  outputDir: path.join(tmpdir(), "cyberalertx-unit-test-results"),
 });

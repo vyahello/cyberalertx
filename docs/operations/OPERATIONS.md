@@ -146,6 +146,7 @@ cp -a $APP_HOME/frontend/.env.production $R/frontend/.env.production
 # verify inside the release
 (cd $R && env -i HOME=$HOME PATH=/usr/bin:/bin venv/bin/python -m pytest -q -p no:cacheprovider | tail -1)
 (cd $R && venv/bin/python -m mypy | tail -1); (cd $R/frontend && npm run -s type-check && npm audit --omit=dev | tail -1)
+(cd $R/frontend && npm run -s test:unit | tail -1)   # browserless; writes its output to the temp dir, not the release
 # pages on 3190 against the staging API, then stop both (only processes whose cwd is inside $R)
 # finalize: remove staging's runtime caches, link live data, check references, record provenance,
 # protect code, verify. It refuses while anything still runs inside $R; on any failure it leaves
