@@ -99,7 +99,7 @@ export function SiteFooter({ lang }: { lang: Locale }) {
                         className={linkClass}
                       >
                         <ChannelIcon channel={ch} className="text-ink-faint" />
-                        <span>{s.footer_follow_labels[ch]}</span>
+                        <span>{s.follow_labels[ch]}</span>
                         {external && <span className="sr-only"> ({s.new_tab})</span>}
                       </a>
                     </li>

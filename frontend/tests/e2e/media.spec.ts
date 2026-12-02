@@ -71,6 +71,10 @@ test.describe("branded cards", () => {
     for (const path of ["/media/0000000000000000/og.png", "/media/../../etc/og.png", "/media/ZZ/og.png", "/media/0000000000000000/constructor.png"]) {
       expect([400, 404]).toContain((await request.get(path)).status());
     }
+    // A miss on a well-formed id is never cached: the file may be written a moment later.
+    const miss = await request.get("/media/0000000000000000/preview.png");
+    expect(miss.status()).toBe(404);
+    expect(miss.headers()["cache-control"]).toBe("no-store");
   });
 });
 

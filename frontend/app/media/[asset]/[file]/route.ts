@@ -23,6 +23,12 @@ const SIZES: Record<string, { width: number; height: number }> = {
 };
 const TYPES = { png: "image/png", webp: "image/webp", avif: "image/avif" } as const;
 
+// A miss must not be kept by the CDN: the asset id is a content hash, so the
+// same URL can be requested a moment before its file is written (a page that
+// names a new illustration) and must start working as soon as it exists.
+const notFound = () =>
+  new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ asset: string; file: string }> },
@@ -30,10 +36,10 @@ export async function GET(
   const { asset, file } = await params;
   const m = /^([a-z-]+)\.(png|webp|avif)$/.exec(file);
   if (!ASSET_ID_RE.test(asset) || !m || !Object.hasOwn(SIZES, m[1])) {
-    return new Response("Not found", { status: 404 });
+    return notFound();
   }
   const src = await fetchIllustration(asset);
-  if (!src) return new Response("Not found", { status: 404 });
+  if (!src) return notFound();
   const { width, height } = SIZES[m[1]];
   const format = m[2] as keyof typeof TYPES;
   // Thumbnails show a 16:9 region around the subject so it stays legible at

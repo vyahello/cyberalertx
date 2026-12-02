@@ -126,8 +126,6 @@ type StringTable = {
   footer_contact: string;
   footer_note: string;
   footer_rights: string;
-  subscribe_telegram: string;
-  subscribe_rss: string;
 
   // Follow (header, menu, footer, homepage band)
   follow_short: Record<"telegram" | "threads" | "rss", string>;
@@ -136,9 +134,14 @@ type StringTable = {
   follow_band_heading: string;
   follow_band_body: string;
   follow_other_edition: string;
-  /** Visible labels of the homepage follow band and of the footer's Follow column (no handles, no URLs). */
+  /** Visible labels of the homepage follow band (no handles, no URLs). */
   follow_band_labels: Record<"telegram" | "threads" | "rss", string>;
-  footer_follow_labels: Record<"telegram" | "threads" | "rss", string>;
+  /**
+   * The one visible name of each follow channel wherever it is listed with an
+   * icon: the mobile menu and the footer's Follow column. Platform names only,
+   * never an account handle, a t.me address or a feed path; the hrefs carry those.
+   */
+  follow_labels: Record<"telegram" | "threads" | "rss", string>;
   edition_names: Record<Locale, string>;
 
   // Home v2
@@ -427,8 +430,6 @@ const EN: StringTable = {
   footer_contact: "Contact",
   footer_note: "CyberAlertX tracks cyberattacks, vulnerabilities, malware and data breaches. Every brief links to the reporting behind it.",
   footer_rights: "© 2026 CyberAlertX",
-  subscribe_telegram: "Telegram channel",
-  subscribe_rss: "RSS feed",
 
   follow_short: { telegram: "Telegram", threads: "Threads", rss: "RSS" },
   follow_name: {
@@ -440,7 +441,7 @@ const EN: StringTable = {
   follow_band_heading: "Follow CyberAlertX",
   follow_band_body: "Daily briefings on Telegram and Threads. The RSS feed includes every article.",
   follow_band_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
-  footer_follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
+  follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
   follow_other_edition: "Ukrainian edition",
   edition_names: { en: "English", ua: "Українська" },
 
@@ -707,8 +708,6 @@ const UK: StringTable = {
   footer_contact: "Звʼязок",
   footer_note: "CyberAlertX відстежує кібератаки, вразливості, шкідливе ПЗ та витоки даних. Кожен матеріал містить посилання на джерела, на яких він ґрунтується.",
   footer_rights: "© 2026 CyberAlertX",
-  subscribe_telegram: "Канал у Telegram",
-  subscribe_rss: "RSS-стрічка",
 
   follow_short: { telegram: "Telegram", threads: "Threads", rss: "RSS" },
   follow_name: {
@@ -720,7 +719,7 @@ const UK: StringTable = {
   follow_band_heading: "Читайте CyberAlertX у соцмережах",
   follow_band_body: "Щоденні добірки публікуємо в Telegram і Threads. У RSS доступні всі матеріали.",
   follow_band_labels: { telegram: "Telegram-канал", threads: "Threads", rss: "RSS-стрічка" },
-  footer_follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS-стрічка" },
+  follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS-стрічка" },
   follow_other_edition: "Англійська редакція",
   edition_names: { en: "English", ua: "Українська" },
 

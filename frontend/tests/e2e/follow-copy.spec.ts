@@ -110,3 +110,63 @@ for (const lang of ["en", "ua"] as const) {
     });
   });
 }
+
+/**
+ * The mobile menu named the Threads row "Threads @cyberalertx" (2 Dec 2026).
+ * At phone widths the drawer lists the same platform names as the footer, and
+ * on desktop the header icons show no text at all; in every case the hrefs
+ * still go to this edition's accounts and external links still say they open
+ * a new tab.
+ */
+const DRAWER = { en: ["Telegram", "Threads", "RSS feed"], ua: ["Telegram", "Threads", "RSS-стрічка"] } as const;
+const NEW_TAB = { en: /opens in a new tab/, ua: /відкриється в новій вкладці/ } as const;
+
+for (const width of [390, 430]) {
+  for (const lang of ["en", "ua"] as const) {
+    test(`mobile menu at ${width}px: platform names only (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 860 });
+      await page.goto(`/${lang}`);
+      await page.getByTestId("menu-button").click();
+      const secondary = page.getByTestId("menu-secondary");
+      await expect(secondary).toBeVisible();
+      const links = secondary.getByRole("link");
+      expect(await visibleLabels(links)).toEqual([...DRAWER[lang]]);
+      expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
+        TELEGRAM[lang],
+        THREADS[lang],
+        `/${lang}/feed.xml`,
+      ]);
+      expect(await secondary.innerText()).not.toMatch(RAW);
+      for (const i of [0, 1]) {
+        await expect(links.nth(i)).toHaveAttribute("target", "_blank");
+        await expect(links.nth(i)).toHaveAttribute("rel", /noopener/);
+        await expect(links.nth(i)).toHaveAccessibleName(NEW_TAB[lang]);
+      }
+      await expect(links.nth(2)).not.toHaveAttribute("target", "_blank");
+      // Keyboard: the follow rows are reachable and the menu still closes on Escape.
+      await links.nth(1).focus();
+      await expect(links.nth(1)).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(secondary).toBeHidden();
+      // The whole open-able chrome (header, drawer, footer) shows no raw handle or path.
+      await page.getByTestId("menu-button").click();
+      for (const sel of ["header", "body > footer"]) {
+        expect(await page.locator(sel).first().innerText()).not.toMatch(RAW);
+      }
+    });
+  }
+}
+
+for (const lang of ["en", "ua"] as const) {
+  test(`desktop header: follow icons carry names, not handles (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await page.goto(`/${lang}`);
+    const header = page.locator("header").first();
+    expect(await header.innerText()).not.toMatch(RAW);
+    const threads = header.locator('a[data-follow="threads"]');
+    await expect(threads).toHaveAttribute("href", THREADS[lang]);
+    await expect(threads).not.toHaveAttribute("title", RAW);
+    await expect(header.locator('a[data-follow="telegram"]')).toHaveAttribute("href", TELEGRAM[lang]);
+    await expect(header.locator('a[data-follow="rss"]')).toHaveAttribute("href", `/${lang}/feed.xml`);
+  });
+}

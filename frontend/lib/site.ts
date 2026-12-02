@@ -47,11 +47,6 @@ export const THREADS_PROFILES: Record<Locale, string> = {
   ua: "https://www.threads.com/@cyberalertx_ua",
 };
 
-export const THREADS_HANDLES: Record<Locale, string> = {
-  en: "@cyberalertx",
-  ua: "@cyberalertx_ua",
-};
-
 /** Every place a reader can follow one edition, in display order. */
 export type FollowChannel = "telegram" | "threads" | "rss";
 export const FOLLOW_ORDER: readonly FollowChannel[] = ["telegram", "threads", "rss"];

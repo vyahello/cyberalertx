@@ -2,17 +2,19 @@ import { ArrowUpRight } from "lucide-react";
 import { ChannelIcon } from "@/components/brand/SocialIcons";
 import { cn } from "@/lib/cn";
 import { strings } from "@/lib/i18n";
-import { FOLLOW_ORDER, THREADS_HANDLES, followUrl, type FollowChannel } from "@/lib/site";
+import { FOLLOW_ORDER, followUrl, type FollowChannel } from "@/lib/site";
 import type { Locale } from "@/lib/types";
 
 /**
  * Where a reader can follow one edition: Telegram, Threads, RSS — always the
- * accounts of the edition being read (EN → @cyberalertx, UA →
- * @cyberalertx_ua). Three presentations of the same list:
+ * accounts of the edition being read (the hrefs come from `followUrl`).
+ * Visible text is a platform name only (`follow_labels`, `follow_band_labels`,
+ * `follow_name`); handles, t.me addresses and feed paths never appear as text.
+ * Three presentations of the same list:
  *
  *   icons   — header bar: 40px icon buttons; the visible label is the
  *             platform icon, the accessible name the full channel name.
- *   list    — mobile menu: icon and label, 48px rows.
+ *   list    — mobile menu: icon and `follow_labels` name, 48px rows.
  *   buttons — homepage band: outlined buttons named by platform (no handle or URL line).
  *
  * External links open in a new tab and say so to screen readers. Nothing is
@@ -91,12 +93,7 @@ export function FollowLink({
         <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ground-high text-ink" aria-hidden>
           <ChannelIcon channel={channel} />
         </span>
-        <span>
-          {channel === "rss" ? s.subscribe_rss : s.follow_short[channel]}
-          {channel === "threads" && (
-            <span className="ml-2 font-normal text-ink-faint">{THREADS_HANDLES[lang]}</span>
-          )}
-        </span>
+        <span>{s.follow_labels[channel]}</span>
         {newTab}
       </a>
     );
