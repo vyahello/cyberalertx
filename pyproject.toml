@@ -16,7 +16,7 @@ python_version = "3.12"   # production interpreter
 files = ["cyberalertx", "ops/release/finalize_release.py", "ops/release/trust_check.py", "tests/test_api.py", "tests/test_publication.py",
          "tests/test_release_finalize.py", "tests/test_privileged_tools.py", "tests/test_seo_sitemap.py",
          "tests/test_growth_measurement.py", "tests/test_inventory_client.py",
-         "tests/test_nginx_headers.py"]
+         "tests/test_nginx_headers.py", "tests/test_render_backoff.py"]
 strict = true
 # Surface the file:line on every error and show the error code so
 # `# type: ignore[code]` comments can be written precisely.

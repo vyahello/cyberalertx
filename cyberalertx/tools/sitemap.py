@@ -6,9 +6,11 @@
     python -m cyberalertx.tools.sitemap build --allow-drop     accept an intended large drop
     python -m cyberalertx.tools.sitemap verify [--site URL]    served sitemap == paginated inventory
 
-The API rebuilds the sitemap by itself every hour; this is for a first build
-after a deploy, for checking, and for accepting an intended drop. Reads the
-archive and the render cache; never renders or generates anything.
+`build` runs hourly at :20 from cyberalertx-sitemap.timer (after generate), so
+a newly rendered story is listed within the hour. The API also rebuilds a copy
+older than an hour when one is requested, serving the old copy meanwhile. By
+hand: a first build after a deploy, checking, accepting an intended drop.
+Reads the archive and the render cache; never renders or generates anything.
 """
 from __future__ import annotations
 

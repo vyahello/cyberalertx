@@ -24,6 +24,7 @@ version-controlled; root runs only the installed, root-owned copies:
 | `ops/release/api_json_reads.sh`, `api-json-backend.env` | `$OPS_TOOLS/` | JSON-only API override (recovery) and the env file its drop-in loads |
 | `ops/release/telegram_activate.sh` | `$OPS_TOOLS/` | Telegram activate / emergency stop / check (§7) |
 | `ops/release/threads_tokens_timer.sh` | `$OPS_TOOLS/` | Threads token maintenance timer |
+| `ops/release/sitemap_timer.sh` | `$OPS_TOOLS/` | hourly sitemap rebuild timer (§10) |
 | `ops/release/o35_units.sh` | `$OPS_TOOLS/` | analytics + held Telegram on `current` (applied) |
 | `ops/release/verify_release.py`, `settings_check.py`, `loadenv.sh` | `$OPS_TOOLS/` | provenance check, resolved settings, safe `.env` loader |
 | `ops/release/trust_check.py`, `install_tools.sh` | `$OPS_TOOLS/` | ownership guard; the installer |
@@ -84,7 +85,7 @@ sudo bash -c 'set -euo pipefail; SHA=<full commit on main>; T=$(mktemp -d); trap
 ```
 
 Install the tools at the commit of the release being activated before running
-`telegram_activate.sh`, `threads_tokens_timer.sh` or `o35_units.sh`: the unit
+`telegram_activate.sh`, `threads_tokens_timer.sh`, `sitemap_timer.sh` or `o35_units.sh`: the unit
 templates they install come from `$OPS_TOOLS/systemd`.
 `release_switch.sh` needs `finalize_release.py` next to it and refuses to switch
 without it. Releases kept for rollback that were finalized before O80 still hold
@@ -313,10 +314,29 @@ including `review_mode` (production: `flag`):
 | `cyberalertx-api` | yes | FastAPI :8000 |
 | `cyberalertx-frontend` | yes | Next.js :3000 |
 | `cyberalertx-run` | yes | ingest every 30 min |
-| `cyberalertx-generate` | no (timer, hourly) | then the media run (illustrations); next run uses the new `current` |
+| `cyberalertx-generate` | no (timer, hourly) | then the media run (illustrations); next run uses the new `current`. A failing edition backs off (below) |
+| `cyberalertx-sitemap` | no (timer, hourly :20) | `tools.sitemap build` after generate; reads only, never renders or publishes (§10) |
 | `cyberalertx-threads-tokens` | no (timer, daily 04:40) | Threads token verify + refresh, independent of publishing; never posts ([THREADS_SETUP.md](../threads/THREADS_SETUP.md)). Then the daily channel snapshot (§10) |
 | `cyberalertx-analytics` | no (timer, 03:00) | after O35: runs from `current` |
 | `cyberalertx-telegram` | no (timer, 10/day) | runs from `current`; hold marker = on/off switch (§7) |
+
+**Generate backoff.** `generate --limit 1` renders the newest story that still
+lacks an edition. An edition whose AI render fails (validation or provider
+error; nothing is cached) waits before it is tried again, and the hour goes to
+the next story: 6 h after the first failure, 12 h after the second, 24 h after
+the third; after the fourth there is no automatic retry. A success clears it.
+Frequency and the one-story limit are unchanged. State: `$APP_HOME/data/ai_render_backoff.json`
+(fingerprint, locale, counts, times, short reason; entries untried for 14 days
+are dropped). The journal names each failure and its next try:
+
+```bash
+journalctl -u cyberalertx-generate --since today | grep -E "not rendered|backoff_waiting"
+python3 -m json.tool $APP_HOME/data/ai_render_backoff.json
+# retry everything now (after fixing the cause), from current, as cax:
+PYTHONPATH=. venv/bin/python -m cyberalertx.main generate --limit 1 --use-llm --ignore-backoff
+```
+
+Offline runs (no `--use-llm`) and `--refresh` neither read nor write it.
 
 ## 9. Recovery
 
@@ -341,7 +361,17 @@ read the archive at all: archived ids answer 503 until the override is reverted.
 **Sitemap.** Built by the API (`cyberalertx/seo/sitemap.py`), stored in
 `$APP_HOME/data/seo/`, served by the frontend's `/sitemap.xml` route:
 
-- The stored copy is rebuilt in the background when it is older than an hour.
+- `cyberalertx-sitemap.timer` rebuilds it every hour at :20, after generate, so a
+  story rendered this hour is listed 20-30 minutes later. Install or remove:
+  `sudo bash $OPS_TOOLS/sitemap_timer.sh install|uninstall|check`. A refused
+  build fails the unit and keeps the stored copy.
+- Independently, the API rebuilds a stored copy older than an hour in the
+  background when one is requested.
+- `lastmod` of an article URL is the time its own edition last changed: the
+  latest of the story's publication, the edition's AI render (`rendered_at`,
+  recorded since Growth Phase 1.2; older renders have none) and an editor's
+  review, never in the future. The EN and UA editions of a story can differ.
+  Home and topic pages carry the newest article's.
 - A new copy replaces it only if it passes every check:
   - a complete inventory;
   - XML that parses;

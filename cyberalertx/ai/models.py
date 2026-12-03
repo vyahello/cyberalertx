@@ -126,6 +126,11 @@ class ThreatPost:
     quality: Dict[str, Any] = field(default_factory=dict)
     reviewed_by: str = ""
     reviewed_at: str = ""
+    # ----- new in v0.7: when this AI text was written (ISO-8601 UTC, set by
+    # the generator when it caches the render). The sitemap's lastmod for the
+    # edition's URL. Empty on posts cached before it existed: their lastmod
+    # stays the story's publication time.
+    rendered_at: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
@@ -160,6 +165,7 @@ class ThreatPost:
             quality=dict(data["quality"]) if isinstance(data.get("quality"), dict) else {},
             reviewed_by=str(data.get("reviewed_by") or ""),
             reviewed_at=str(data.get("reviewed_at") or ""),
+            rendered_at=str(data.get("rendered_at") or ""),
         )
 
 

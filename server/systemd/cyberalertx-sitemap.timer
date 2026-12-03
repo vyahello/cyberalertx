@@ -1,0 +1,20 @@
+# /etc/systemd/system/cyberalertx-sitemap.timer
+#
+# Fires cyberalertx-sitemap.service once an hour at :20: after the generate run
+# (:00, up to 3 min late, at most 10 min long, its media step included), so the
+# story rendered this hour is in the sitemap 20-30 minutes later.
+#
+# Persistent=true: a fire missed while the VPS was off runs when it is back.
+
+[Unit]
+Description=CyberAlertX sitemap rebuild timer (hourly at :20)
+Requires=cyberalertx-sitemap.service
+
+[Timer]
+OnCalendar=*-*-* *:20:00
+Persistent=true
+RandomizedDelaySec=60
+Unit=cyberalertx-sitemap.service
+
+[Install]
+WantedBy=timers.target

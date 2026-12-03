@@ -1,0 +1,32 @@
+# Installed as /etc/systemd/system/cyberalertx-sitemap.service (source of truth: this file),
+# by `sudo bash $OPS_TOOLS/sitemap_timer.sh install`. Runs from the active immutable
+# release via /home/cax/cyberalertx/current (docs/operations/OPERATIONS.md).
+#
+# Rebuilds the XML sitemap once an hour, after the generate run, so a story that
+# got its AI render is listed within the hour instead of when a crawler next asks
+# (the API only rebuilds a copy older than an hour on request, and the crawler
+# that triggers it is still served the old one).
+#
+# `tools.sitemap build` reads the archive and the render cache, validates the new
+# document and replaces the stored one atomically; a refused build (incomplete
+# inventory, sudden drop, unreadable cache) keeps the last known good copy and
+# fails this unit, which is visible in the journal. It never renders, publishes or
+# notifies anything.
+
+[Unit]
+Description=CyberAlertX sitemap rebuild (one-shot, fired by timer)
+After=network.target cyberalertx-api.service
+
+[Service]
+Type=oneshot
+User=cax
+Group=cax
+WorkingDirectory=/home/cax/cyberalertx/current
+EnvironmentFile=/home/cax/cax/.env
+ExecStart=/home/cax/cyberalertx/current/venv/bin/python -m cyberalertx.tools.sitemap build
+TimeoutStartSec=300
+MemoryMax=600M
+StandardOutput=journal
+StandardError=journal
+
+# No [Install] — this is started by the .timer unit, not on boot.

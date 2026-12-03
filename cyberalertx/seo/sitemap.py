@@ -84,13 +84,19 @@ class SitemapError(RuntimeError):
 
 @dataclass(frozen=True)
 class InventoryEntry:
+    """One story. `lastmod` is the story's (the newest of its editions);
+    `locale_lastmod` holds each edition's own, when it differs."""
     id: str
     locales: tuple[str, ...]
     published_at: datetime
     lastmod: datetime
+    locale_lastmod: tuple[tuple[str, datetime], ...] = ()
 
     def path(self, locale: str) -> str:
         return f"/{locale}/threat/{self.id}"
+
+    def lastmod_for(self, locale: str) -> datetime:
+        return dict(self.locale_lastmod).get(locale, self.lastmod)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -99,6 +105,7 @@ class InventoryEntry:
             "paths": {loc: self.path(loc) for loc in self.locales},
             "published_at": _iso(self.published_at),
             "lastmod": _iso(self.lastmod),
+            "lastmod_by_locale": {loc: _iso(self.lastmod_for(loc)) for loc in self.locales},
         }
 
 
@@ -119,7 +126,8 @@ class Inventory:
     def digest(self) -> str:
         h = hashlib.sha256()
         for e in self.entries:
-            h.update(f"{e.id}:{','.join(e.locales)}:{_iso(e.lastmod)}\n".encode())
+            stamps = ",".join(f"{loc}={_iso(e.lastmod_for(loc))}" for loc in e.locales)
+            h.update(f"{e.id}:{stamps}\n".encode())
         return h.hexdigest()[:16]
 
 
@@ -160,8 +168,8 @@ def _feed_filter(items: Iterable[NewsItem], locale: str) -> list[NewsItem]:
     return [i for i in items if (i.language or "en") in ("en", "ua")]
 
 
-def _reviewed_at(post: Any) -> datetime | None:
-    raw = str(getattr(post, "reviewed_at", "") or "")
+def _post_time(post: Any, attr: str) -> datetime | None:
+    raw = str(getattr(post, attr, "") or "")
     if not raw:
         return None
     try:
@@ -169,6 +177,17 @@ def _reviewed_at(post: Any) -> datetime | None:
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def edition_lastmod(item: NewsItem, post: Any, now: datetime) -> datetime:
+    """When this edition's page last changed in substance: the latest of the
+    story's publication, the edition's AI render (`rendered_at`, so a page
+    that appears or is re-rendered later says so) and an editor's decision
+    (`reviewed_at`). Never in the future. Posts cached before `rendered_at`
+    existed keep the publication time, so nothing changes for them."""
+    stamps = [item.published_at] + [d for a in ("rendered_at", "reviewed_at")
+                                     if (d := _post_time(post, a)) is not None]
+    return min(max(stamps), now)
 
 
 def build_inventory(
@@ -197,10 +216,11 @@ def build_inventory(
         posts = {loc: p for loc in LOCALES if (p := post_for(item, loc)) is not None}
         if not posts:
             continue
-        stamps = [item.published_at] + [d for p in posts.values() if (d := _reviewed_at(p)) is not None]
-        lastmod = min(max(stamps), now)
-        entries.append(InventoryEntry(id=fp, locales=tuple(loc for loc in LOCALES if loc in posts),
-                                      published_at=item.published_at, lastmod=lastmod))
+        per_locale = {loc: edition_lastmod(item, p, now) for loc, p in posts.items()}
+        locales = tuple(loc for loc in LOCALES if loc in posts)
+        entries.append(InventoryEntry(id=fp, locales=locales, published_at=item.published_at,
+                                      lastmod=max(per_locale.values()),
+                                      locale_lastmod=tuple((loc, per_locale[loc]) for loc in locales)))
     entries.sort(key=lambda e: (e.published_at, e.id), reverse=True)
     return Inventory(entries=entries, complete=True, stories_considered=len(items))
 
@@ -225,8 +245,8 @@ def static_paths() -> list[str]:
 
 def build_xml(inv: Inventory, *, base_url: str, now: datetime | None = None) -> bytes:
     """The sitemap document for an inventory. Static pages carry the newest
-    article's date as lastmod (they change when a story is added); articles
-    carry their own."""
+    article's date as lastmod (they change when a story is added); each
+    article URL carries its own edition's (`edition_lastmod`)."""
     base = base_url.rstrip("/")
     now = now or datetime.now(timezone.utc)
     newest = max((e.lastmod for e in inv.entries), default=now)
@@ -250,7 +270,7 @@ def build_xml(inv: Inventory, *, base_url: str, now: datetime | None = None) -> 
         # a single-edition story declares none, matching the page's own head.
         alts = {HREFLANG[loc]: f"{base}{e.path(loc)}" for loc in e.locales} if len(e.locales) > 1 else {}
         for loc in e.locales:
-            parts.append(_url_block(f"{base}{e.path(loc)}", e.lastmod, alts,
+            parts.append(_url_block(f"{base}{e.path(loc)}", e.lastmod_for(loc), alts,
                                     changefreq="weekly", priority="0.7") + "\n")
     parts.append("</urlset>\n")
     return "".join(parts).encode("utf-8")
@@ -593,6 +613,6 @@ class SitemapService:
 
 __all__ = [
     "Inventory", "InventoryEntry", "SitemapError", "SitemapService", "SitemapStore", "Served",
-    "build_inventory", "build_xml", "locale_post", "parse_sitemap", "public_base_url", "render_locales",
+    "build_inventory", "build_xml", "edition_lastmod", "locale_post", "parse_sitemap", "public_base_url", "render_locales",
     "static_paths", "validate",
 ]

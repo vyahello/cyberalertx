@@ -158,6 +158,22 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _record_render_outcomes(backoff: Any, generator: Any, cache: Any, item: NewsItem,
+                            locales: list[str], now: Any) -> None:
+    """After render(): a locale now in the cache succeeded, one still missing
+    failed (its AI text was rejected or the provider failed)."""
+    for locale in locales:
+        if cache.get(item.fingerprint, locale) is not None:
+            backoff.record_success(item.fingerprint, locale)
+            continue
+        reason = getattr(generator, "last_failures", {}).get((item.fingerprint, locale), "not cached")
+        w = backoff.record_failure(item.fingerprint, locale, now, reason)
+        when = (f"next try after {w.retry_at:%Y-%m-%d %H:%M}Z" if w.retry_at is not None
+                else "no automatic retry (generate --ignore-backoff)")
+        print(f"[cyberalertx generate] {item.fingerprint}/{locale} not rendered ({reason}); "
+              f"failure {w.failures}, {when}", file=sys.stderr)
+
+
 def cmd_generate(args: argparse.Namespace) -> int:
     """Render any missing (fingerprint, locale) pairs into the AI cache.
 
@@ -239,21 +255,40 @@ def cmd_generate(args: argparse.Namespace) -> int:
 
     refresh = bool(getattr(args, "refresh", False))
 
+    # Retry backoff (ai/render_backoff.py): an edition whose AI render keeps
+    # failing waits 6/12/24 h, then stops, instead of taking every hourly
+    # slot. Only for real AI runs: an offline run never caches anything, and
+    # `--refresh` re-renders on purpose.
+    from .ai.render_backoff import RenderBackoff
+    from .config import DATA_DIR
+    backoff = (RenderBackoff(DATA_DIR)
+               if getattr(generator, "_provider", None) is not None and not refresh else None)
+    ignore_backoff = bool(getattr(args, "ignore_backoff", False))
+    backoff_waiting = 0
+
     for item in in_window:
         required = _required_locales_for(item, args.language)
         item_missing: list[str] = []
+        item_waiting: list[str] = []
         for locale in required:
             cached = cache is not None and cache.get(item.fingerprint, locale) is not None
             if cached and not refresh:
                 cache_hits += 1
+                continue
+            if backoff is not None and not ignore_backoff and backoff.waiting(item.fingerprint, locale, now):
+                item_waiting.append(locale)
                 continue
             # `--refresh`: treat a cached pair as missing so an improved
             # prompt actually re-runs. The cache key has no prompt version
             # in it, so without this a contract change can never reach a
             # post that already exists.
             item_missing.append(locale)
+        backoff_waiting += len(item_waiting)
         if not item_missing:
             continue
+        # render() tries every missing locale of the story, so one that is
+        # still waiting is attempted with it; its outcome is recorded too.
+        item_missing += item_waiting
         # This item needs at least one new render.
         items_to_render.append(item)
         for locale in item_missing:
@@ -271,7 +306,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
         f"                       cache_hits={cache_hits}  "
         f"missing_keys={len(missing_pairs)}  "
         f"items_to_render={len(missing_items)}  "
-        f"duplicate_stories_skipped={duplicates_skipped}",
+        f"duplicate_stories_skipped={duplicates_skipped}  "
+        f"backoff_waiting={backoff_waiting}",
         file=sys.stderr,
     )
 
@@ -339,12 +375,18 @@ def cmd_generate(args: argparse.Namespace) -> int:
             payload = svc.render(item)
         except Exception as exc:
             print(f"  render failed for {item.fingerprint}: {exc}", file=sys.stderr)
+            if backoff is not None and cache is not None:
+                _record_render_outcomes(backoff, generator, cache, item,
+                                        locales_by_item.get(item.fingerprint, []), now)
             if cache is not None:
                 for locale, old in previous.items():
                     if old is not None and (old.review_status or "auto") == "approved" \
                             and cache.get(item.fingerprint, locale) is None:
                         cache.set(item.fingerprint, locale, old)
             continue
+        if backoff is not None and cache is not None:
+            _record_render_outcomes(backoff, generator, cache, item,
+                                    locales_by_item.get(item.fingerprint, []), now)
         if previous and cache is not None:
             from .ai.review import carry_review_decision
             for locale, old in previous.items():
@@ -361,6 +403,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
         rendered.append(payload)
         prov = payload.get("generated_by", "?")
         by_provenance[prov] = by_provenance.get(prov, 0) + 1
+
+    if backoff is not None:
+        backoff.prune(now)
+        backoff.save()
 
     if args.print_only:
         json.dump(rendered, sys.stdout, indent=2, ensure_ascii=False)
@@ -608,6 +654,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--dry-run", action="store_true",
         help="Report what would be rendered without calling any API. "
              "Use this before every real run to confirm the token budget.",
+    )
+    gen_p.add_argument(
+        "--ignore-backoff", action="store_true",
+        help="Also try editions whose AI render failed recently "
+             "(data/ai_render_backoff.json); a success clears their backoff.",
     )
     gen_p.add_argument(
         "--refresh", action="store_true",

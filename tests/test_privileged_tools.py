@@ -21,9 +21,9 @@ REPO = Path(__file__).resolve().parents[1]
 REL = REPO / "ops" / "release"
 TOOLS = ["release_switch.sh", "switch_when_idle.sh", "finalize_release.py", "verify_release.py", "settings_check.py",
          "loadenv.sh", "trust_check.py", "install_tools.sh", "api_json_reads.sh", "telegram_activate.sh",
-         "threads_tokens_timer.sh", "o35_units.sh"]
+         "threads_tokens_timer.sh", "o35_units.sh", "sitemap_timer.sh"]
 ROOT_RUN = ["release_switch.sh", "switch_when_idle.sh", "api_json_reads.sh", "telegram_activate.sh",
-            "threads_tokens_timer.sh", "o35_units.sh"]
+            "threads_tokens_timer.sh", "o35_units.sh", "sitemap_timer.sh"]
 UID = os.getuid()
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None or shutil.which("bash") is None or UID == 0,
@@ -316,7 +316,7 @@ def test_the_lock_is_no_longer_in_a_user_writable_directory() -> None:
     body = (REL / "release_switch.sh").read_text()
     assert "LOCKDIR=/run/cyberalertx-release; LOCK=$LOCKDIR/release-switch.lock" in body
     assert 'install -d -m 0700 -o root -g root "$LOCKDIR"' in body
-    for script in ("telegram_activate.sh", "threads_tokens_timer.sh"):
+    for script in ("telegram_activate.sh", "threads_tokens_timer.sh", "sitemap_timer.sh"):
         assert "UNITS_SRC=$HERE/systemd" in (REL / script).read_text()
 
 

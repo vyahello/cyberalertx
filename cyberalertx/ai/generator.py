@@ -28,6 +28,7 @@ To wire a different provider, pass an instance that implements the
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Iterable, List
 
 from ..models import NewsItem
@@ -52,6 +53,10 @@ if TYPE_CHECKING:
     from ..storage.dual_write import ThreatPostStore
 
 logger = logging.getLogger(__name__)
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 class ContentGenerator:
@@ -79,6 +84,10 @@ class ContentGenerator:
         self._fact_sheets = fact_sheets
         self._use_fact_sheet = use_fact_sheet
         self._sheet_memo: dict[str, FactSheet | None] = {}
+        # Why the last AI attempt for (fingerprint, locale) fell back to the
+        # rule-based text, for the generate command's retry backoff
+        # (ai/render_backoff.py). Short, never provider output.
+        self.last_failures: dict[tuple[str, str], str] = {}
 
     # ----------------------- public API ------------------------------
 
@@ -124,6 +133,7 @@ class ContentGenerator:
                     "falling back to rule-based",
                     item.fingerprint, effective_lang, exc,
                 )
+                self.last_failures[(item.fingerprint, effective_lang)] = f"validation: {str(exc)[:160]}"
                 if metrics is not None:
                     metrics.record_validation_rejection(str(exc))
                     metrics.bump("ai_fallback_count")
@@ -132,10 +142,18 @@ class ContentGenerator:
                     "AI generation failed for %s/%s (%s); falling back to rule-based",
                     item.fingerprint, effective_lang, exc,
                 )
+                # The exception type only: provider messages can carry
+                # whole CLI output.
+                self.last_failures[(item.fingerprint, effective_lang)] = f"provider: {type(exc).__name__}"
                 if metrics is not None:
                     metrics.bump("ai_provider_errors")
                     metrics.bump("ai_fallback_count")
             else:
+                # When this edition's text was written: the sitemap's lastmod
+                # for its URL (seo/sitemap.py). Not one of the localized
+                # fields, so it never reaches the publishers' edition hash.
+                post.rendered_at = _utc_now_iso()
+                self.last_failures.pop((item.fingerprint, effective_lang), None)
                 if self._cache is not None:
                     self._cache.set(item.fingerprint, effective_lang, post)
                 if metrics is not None:

@@ -214,6 +214,16 @@ _UA_APOSTROPHE_MODIFIERS = frozenset({
     0x02BC,  # ʼ modifier letter apostrophe — the orthographic one
 })
 
+# Letterlike symbols Ukrainian text uses in its own right. "№" (U+2116) is
+# the standard numero sign ("постанова № 1234", "№ 1"), but it sits in the
+# Letterlike Symbols block (U+2100-U+214F), outside every range below. Between
+# 26 Nov and 2 Dec 2026 it rejected one correctly written Ukrainian brief 13
+# hours in a row (e886e3341b3e3f53/ua), each time costing a render and the
+# hour's generate slot. Allowed narrowly; the rest of the block is not prose.
+_UA_LETTERLIKE = frozenset({
+    0x2116,  # № numero sign
+})
+
 
 def _is_allowed_in_ua(ch: str) -> bool:
     cp = ord(ch)
@@ -221,6 +231,7 @@ def _is_allowed_in_ua(ch: str) -> bool:
         cp < 0x0080                          # ASCII
         or 0x00A0 <= cp <= 0x024F            # Latin-1 + Extended-A/B
         or cp in _UA_APOSTROPHE_MODIFIERS    # ʼ in п'ять, об'єкт, комп'ютер
+        or cp in _UA_LETTERLIKE              # № in "постанова № 1234"
         or 0x0300 <= cp <= 0x036F            # Combining diacritics
         or 0x0400 <= cp <= 0x04FF            # Cyrillic
         or 0x2000 <= cp <= 0x206F            # General Punctuation

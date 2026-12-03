@@ -11,7 +11,7 @@
 #   /usr/local/lib/cyberalertx/tools/<commit-12>/   one immutable copy per approved commit
 #       release_switch.sh switch_when_idle.sh finalize_release.py verify_release.py
 #       settings_check.py loadenv.sh trust_check.py install_tools.sh api_json_reads.sh
-#       telegram_activate.sh threads_tokens_timer.sh o35_units.sh   (0755)
+#       telegram_activate.sh threads_tokens_timer.sh o35_units.sh sitemap_timer.sh   (0755)
 #       api-json-backend.env  the API's JSON-only override, loaded by api_json_reads.sh (0644)
 #       systemd/        unit templates of that commit (server/systemd, 0644)
 #       MANIFEST        commit, source, install time, sha256 of every file (0644)
@@ -35,7 +35,8 @@ set -Eeuo pipefail
 MODE=${1:-}; ARG=${2:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOLS="release_switch.sh switch_when_idle.sh finalize_release.py verify_release.py settings_check.py loadenv.sh
-trust_check.py install_tools.sh api_json_reads.sh telegram_activate.sh threads_tokens_timer.sh o35_units.sh"
+trust_check.py install_tools.sh api_json_reads.sh telegram_activate.sh threads_tokens_timer.sh o35_units.sh
+sitemap_timer.sh"
 DATA_FILES="api-json-backend.env"
 if [ "${IT_TEST:-0}" = 1 ]; then
   BASE=${IT_BASE:?}; OWNER=${IT_UID:?}; TOP=${IT_TOP:?}; SOURCE=${IT_SOURCE:?}; CHOWN=:
