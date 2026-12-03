@@ -86,7 +86,9 @@ sudo bash -c 'set -euo pipefail; SHA=<full commit on main>; T=$(mktemp -d); trap
 
 Install the tools at the commit of the release being activated before running
 `telegram_activate.sh`, `threads_tokens_timer.sh`, `sitemap_timer.sh` or `o35_units.sh`: the unit
-templates they install come from `$OPS_TOOLS/systemd`.
+templates they install come from `$OPS_TOOLS/systemd`. A version holds the tools
+its own commit's `install_tools.sh` lists, so a commit that adds a tool installs
+it even when an older installer runs (since O93; the 07e08eb installer did not).
 `release_switch.sh` needs `finalize_release.py` next to it and refuses to switch
 without it. Releases kept for rollback that were finalized before O80 still hold
 their staging caches and are refused by the reference check until

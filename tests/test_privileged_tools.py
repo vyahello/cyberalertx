@@ -157,6 +157,45 @@ def test_update_and_rollback_switch_the_link_atomically(host: Host) -> None:
     assert host.run("verify").returncode == 0
 
 
+def test_a_tool_added_by_the_commit_is_installed_by_an_older_installer(host: Host) -> None:
+    """O93: the running installer installed only the tools on its own list, so
+    installing a commit that adds a tool (sitemap_timer.sh) left it out and the
+    new version failed `verify`. The commit's own list is used now; a rollback
+    verifies the older version against its own, shorter list."""
+    a = host.commits["A"][:12]
+    assert host.install("A").returncode == 0
+    src = host.source / "ops/release"
+    (src / "extra_timer.sh").write_text("#!/bin/bash\necho extra\n")
+    text = (src / "install_tools.sh").read_text()
+    head, rest = text.split('TOOLS="', 1)
+    (src / "install_tools.sh").write_text(head + 'TOOLS="extra_timer.sh ' + rest)
+    _git(host.source, "add", "-A")
+    _git(host.source, "commit", "-qm", "E adds a tool")
+    e = _git(host.source, "rev-parse", "HEAD")
+    r = host.run("install", e)                         # this checkout's installer does not list it
+    assert r.returncode == 0, r.stdout + r.stderr
+    v = host.active.resolve()
+    assert v.name == e[:12] and (v / "extra_timer.sh").read_text().endswith("echo extra\n")
+    assert oct(os.stat(v / "extra_timer.sh").st_mode & 0o777) == "0o755"
+    assert "extra_timer.sh" in (v / "MANIFEST").read_text()
+    r = host.run("verify")
+    assert r.returncode == 0 and "TOOLS VERIFIED" in r.stdout, r.stdout
+    r = host.run("rollback", a)
+    assert r.returncode == 0 and os.readlink(host.active) == f"tools/{a}", r.stdout
+    assert host.run("verify").returncode == 0
+
+
+def test_a_commit_whose_tool_list_cannot_be_read_is_refused(host: Host) -> None:
+    assert host.install("A").returncode == 0
+    before = _digest(host.base)
+    src = host.source / "ops/release/install_tools.sh"
+    src.write_text(src.read_text().replace('TOOLS="', 'TOOLS="../../etc/evil.sh ', 1))
+    _git(host.source, "commit", "-qam", "F bad list")
+    r = host.run("install", _git(host.source, "rev-parse", "HEAD"))
+    assert r.returncode == 1 and "no readable tool list" in r.stdout
+    assert _digest(host.base) == before
+
+
 @pytest.mark.parametrize("bad", ["C", "D", "0" * 40, "abc"])
 def test_a_failed_install_leaves_the_active_tools_usable(host: Host, bad: str) -> None:
     assert host.install("A").returncode == 0

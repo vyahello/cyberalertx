@@ -48,9 +48,24 @@ fail() { trap - ERR; echo "TOOLS ${MODE^^} FAILED: $*"; echo "  active tools: $(
 trap 'fail "unexpected error (line $LINENO): $BASH_COMMAND"' ERR
 need_root() { [ "${IT_TEST:-0}" = 1 ] || [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }; }
 
+# The tools of a version are the ones its own installer lists (its copy of TOOLS above). So an
+# older installer installing a commit that adds a tool installs it too, and verify/rollback check
+# each version against its own list. Before Phase 1.2 the running installer's list was used:
+# installing 47a6e9a with 07e08eb's installer left out the new sitemap_timer.sh (O93).
+# Names only (letters, digits, _ . -, ending .sh or .py); the list must name install_tools.sh.
+tools_of() {
+  local list f
+  list=$(awk '/^TOOLS="/ { on = 1; sub(/^TOOLS="/, "") }
+              on { if (sub(/".*$/, "")) { print; exit } print }' "$1" 2>/dev/null | tr -s ' \t\n' ' ') || return 1
+  [ -n "${list// /}" ] || return 1
+  for f in $list; do [[ "$f" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(sh|py)$ ]] || return 1; done
+  case " $list " in *" install_tools.sh "*) ;; *) return 1;; esac
+  echo $list
+}
+
 # Checks one installed version directory; prints problems, returns non-zero on any.
 verify_version() {
-  local v=$1 tc=$1/trust_check.py bad=0 f want got
+  local v=$1 tc=$1/trust_check.py bad=0 f want got tools
   [ -f "$tc" ] || { echo "  $v has no trust_check.py"; return 1; }
   python3 -I "$tc" --uid "$OWNER" --top "$TOP" --tree "$v" || bad=1
   [ -f "$v/MANIFEST" ] || { echo "  $v has no MANIFEST"; return 1; }
@@ -63,7 +78,8 @@ verify_version() {
     grep -qxF "sha256 $(sha256sum < "$v/$f" | cut -d' ' -f1) $f" "$v/MANIFEST" || { echo "  $f is not in MANIFEST"; bad=1; }
   done < <(cd "$v" && find . -type f ! -name MANIFEST -printf '%P\n' | sort)
   for f in $DATA_FILES; do [ -f "$v/$f" ] || { echo "  $f missing"; bad=1; }; done
-  for f in $TOOLS; do
+  tools=$(tools_of "$v/install_tools.sh") || { echo "  $v: no readable tool list in its install_tools.sh"; return 1; }
+  for f in $tools; do
     [ -f "$v/$f" ] || { echo "  $f missing"; bad=1; continue; }
     [ -x "$v/$f" ] || { echo "  $f not executable"; bad=1; }
     case "$f" in
@@ -123,6 +139,8 @@ git clone -q --bare "$SOURCE" "$T/src.git" || fail "cannot fetch $SOURCE"
 git --git-dir="$T/src.git" cat-file -e "$ARG^{commit}" 2>/dev/null || fail "commit $ARG is not in $SOURCE"
 git --git-dir="$T/src.git" merge-base --is-ancestor "$ARG" refs/heads/main || fail "commit $ARG is not on main"
 mkdir "$T/x" && git --git-dir="$T/src.git" archive "$ARG" ops/release server/systemd | tar -x -C "$T/x" --no-same-owner
+# install the tools this commit's installer lists, not this installer's (tools_of)
+TOOLS=$(tools_of "$T/x/ops/release/install_tools.sh") || fail "commit $ARG: no readable tool list in its install_tools.sh"
 
 # the parents of the install location must already be root's alone
 python3 -I "$T/x/ops/release/trust_check.py" --uid "$OWNER" --top "$TOP" "$(dirname "$BASE")" \
