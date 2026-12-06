@@ -488,8 +488,10 @@ def test_telegram_is_unaffected_by_a_threads_writer_outage(tmp_path: Path) -> No
     assert any(status == "published" and attempts == 1 for _, status, attempts, _, _ in down)
 
 
-def test_telegram_waiting_keeps_its_20_minute_delay(tmp_path: Path) -> None:
-    """The WAITING delay now honours a destination's retry_after; Telegram gives none."""
+def test_telegram_post_without_its_image_is_left_queued(tmp_path: Path) -> None:
+    """A Telegram post whose image is missing is not claimed (O95): no attempt,
+    no delay set, nothing sent. (Before O95 it was claimed and retried after the
+    20-minute WAITING delay at every run, holding its channel's slot.)"""
     from tests.test_publication import item
     bot, it = Bot(), item(1)
     s = settings(require_illustration=True)
@@ -501,8 +503,7 @@ def test_telegram_waiting_keeps_its_20_minute_delay(tmp_path: Path) -> None:
     plan(src, store, now=NOW, settings=s, destinations=d, view=view(it), policy=PublishPolicy())
     run(src, store, d, now=NOW, clock=lambda: NOW, rng=lambda: 0.5)
     tg = [j for j in store.all() if j.destination == "telegram"]
-    assert tg and all(j.status == "retrying" and j.attempts == 0 for j in tg)
-    assert {j.next_attempt_at for j in tg} == {(NOW + timedelta(minutes=20)).isoformat()}
+    assert tg and all(j.status == "scheduled" and j.attempts == 0 and not j.next_attempt_at for j in tg)
     assert bot.sent() == []
 
 

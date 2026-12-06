@@ -105,6 +105,16 @@ FIXTURES = [
     ("hpc", "Japan takes Fugaku supercomputer offline after cyberattack",
      "RIKEN took the Fugaku supercomputer offline after a cyberattack on the machine hall systems.", "other",
      "hpc_hall"),
+    # O95 (6 Dec 2026): the live stories whose UA editions had no image
+    ("sites_one", "G.SKILL website hacked to distribute malware in software downloads",
+     "The official website of computer accessory manufacturer G.SKILL has been hacked, and threat actors have "
+     "modified software download links to distribute malware.", "malware", "compromised_sites"),
+    ("ai_audit", "Google and Anthropic AI Found an 18-Year-Old UEFI Flaw That Can Bypass Secure Boot",
+     "AI models at Google and Anthropic independently found a critical flaw in EDK II's network-boot code months "
+     "before its October disclosure.", "vulnerability", "ai_code_audit"),
+    ("telecom_ops", "Switzerland Confirms AI-Assisted Cyberattacks Breached Critical Infrastructure Operators",
+     "Attackers broke into the networks of Swiss telecom operators; the operators harden the network.", "breach",
+     "telecom"),
 ]
 
 
@@ -120,6 +130,8 @@ def labels(b: B.EditorialBrief) -> list[str]:
 
 
 IDS = [f[0] for f in FIXTURES]
+#: Fixtures whose scene sets no type at all.
+TEXT_FREE = {"ai_audit", "telecom_ops"}
 
 
 # ---------------------------------------------------------------- one story, two editions
@@ -163,6 +175,8 @@ EN_SVG = {
     "cloud": "a20c618e7ca14c96", "court_years": "d916bc1513aceb3b", "court_upto": "f8343edcbbf4ae33",
     "court_gavel": "a5718c864947f084", "creds": "2047e4cbc1e94227", "eos": "b1051d5a3787c68c",
     "recap": "bd44fe3162101f11", "hpc": "bd0be244b4d8ad40", "dev_ext": "ae344c4af655852c",
+    # O95, drawn by release 47a6e9a (sites_one = the stored G.SKILL image, 0a4875474b68db2a…)
+    "sites_one": "0a4875474b68db2a", "ai_audit": "203636beb41356d3", "telecom_ops": "27596869c69e51e7",
 }
 
 
@@ -311,6 +325,9 @@ def test_translated_text_never_overlaps_other_text(name: str, monkeypatch: pytes
                 and a[0] < c[1] - 2 and c[0] < a[1] - 2 and a[2] < c[3] - 2 and c[2] < a[3] - 2}
     b = build(name)
     en, ua = runs_of(b), runs_of(b.for_locale("ua"))
+    if name in TEXT_FREE:
+        assert en == ua == []                                           # no text in either edition
+        return
     assert en and len(ua) == len(en)                                    # same composition, same text runs
     assert overlaps(ua) <= overlaps(en)
 
@@ -441,6 +458,18 @@ def test_a_newly_localized_scene_reads_ukrainian(name: str, ua: list[str]) -> No
 def test_a_scene_without_renderer_words_draws_one_file_for_both_editions() -> None:
     b = build("cloud")
     assert render_v4(b) == render_v4(b.for_locale("ua"))               # content-addressed: one shared file
+
+
+@pytest.mark.parametrize("name", ["sites_one", "ai_audit", "telecom_ops"])
+def test_scenes_without_renderer_words_are_localized_as_one_shared_file(name: str) -> None:
+    """O95: compromised_sites, ai_code_audit and telecom draw no renderer words,
+    so the UA edition shows the same file with its Ukrainian alt text. Before
+    they were listed, the UA edition had no image at all."""
+    b = build(name)
+    assert b.scene in L.LOCALIZED_SCENES
+    assert render_v4(b) == render_v4(b.for_locale("ua"))
+    ua_alt = B.alt_text(b.for_locale("ua"))["ua"]
+    assert re.search(r"[А-Яа-яІіЇїЄєҐґ]", ua_alt) and ua_alt != B.alt_text(b)["en"]
 
 
 # ---------------------------------------------------------------- final corrections (26 Nov 2026)

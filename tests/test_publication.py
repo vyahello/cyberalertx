@@ -687,8 +687,8 @@ def test_telegram_waits_for_the_story_illustration_then_posts_it(tmp_path: Path)
     rep = go(store, src, d)
     assert not bot.sent("sendPhoto") and not bot.sent("sendMessage")       # nothing posted without the image
     waiting = store.get("s:0001:en:telegram:initial")
-    assert waiting and waiting.status == "retrying" and waiting.attempts == 0   # no attempt spent
-    assert "illustration" in waiting.last_error and any("illustration" in x["reason"] for x in rep.deferred)
+    assert waiting and waiting.status == "scheduled" and waiting.attempts == 0  # not claimed, no attempt spent
+    assert any(x["job_id"] == waiting.job_id and "illustration" in x["reason"] for x in rep.deferred)
     assert statuses(store)["s:0001:en:website:initial"] == "published"      # the website never waits
 
     _with_illustration(src, it)
@@ -697,6 +697,59 @@ def test_telegram_waits_for_the_story_illustration_then_posts_it(tmp_path: Path)
     assert set(photos) == {"@fake_en", "@fake_ua"} and not bot.sent("sendMessage")
     # Both channels get the SAME canonical asset (the website's image), Telegram derivative.
     assert photos["@fake_en"]["photo"] == photos["@fake_ua"]["photo"] == f"{BASE}/media/ab12cd34ef56ab78/telegram.png"
+
+
+def test_a_post_waiting_for_its_image_does_not_hold_the_channel(tmp_path: Path) -> None:
+    """O95 (5-6 Dec 2026): with one post per run, the newest UA story had no
+    Ukrainian image; it was claimed, refused and retried at every run, and six
+    ready UA posts behind it never went. Now it is not claimed: the next ready
+    post takes the slot, and the waiting one goes once its image exists."""
+    no_image, ready = item(1, hours_ago=1), item(2, hours_ago=5)        # newest first: no_image leads
+    store, src, d, bot = setup(tmp_path, no_image, ready,
+                               s=settings(require_illustration=True, channels={"ua": "@fake_ua"}))
+    _with_illustration(src, ready)
+    rep = go(store, src, d, limit=1)
+    assert [b["chat_id"] for b in bot.sent("sendPhoto")] == ["@fake_ua"]
+    assert statuses(store)["s:0002:ua:telegram:initial"] == "published"      # the ready post went
+    held = store.get("s:0001:ua:telegram:initial")
+    assert held and held.status == "scheduled" and held.attempts == 0 and held.history == []
+    assert any(x["job_id"] == held.job_id and "illustration" in x["reason"] for x in rep.deferred)
+
+    _with_illustration(src, no_image)
+    go(store, src, d, now=NOW + timedelta(hours=2), limit=1)
+    assert statuses(store)["s:0001:ua:telegram:initial"] == "published"
+    assert len(bot.sent("sendPhoto")) == 2                                 # still one post per run
+
+
+def test_a_lane_with_only_image_less_posts_sends_nothing_and_spends_nothing(tmp_path: Path) -> None:
+    store, src, d, bot = setup(tmp_path, item(1), item(2, hours_ago=3),
+                               s=settings(require_illustration=True, channels={"ua": "@fake_ua"}))
+    go(store, src, d, limit=1)
+    assert not bot.calls
+    tg = [j for j in store.all() if j.destination == "telegram"]
+    assert tg and all(j.status == "scheduled" and j.attempts == 0 for j in tg)
+
+
+def test_threads_jobs_without_an_image_are_not_claimed_either() -> None:
+    from types import SimpleNamespace
+    from cyberalertx.publish.jobs import PublicationJob
+    from cyberalertx.publish.orchestrator import _waiting_for_illustration
+    it, other = item(1), item(2)
+    src = source_for(it, other)
+    _with_illustration(src, other)
+
+    def job(n: int, fp: str, dest: str) -> PublicationJob:
+        return PublicationJob(job_id=f"s:{n:04d}:ua:{dest}:initial", fingerprint=fp, destination=dest,
+                              locale="ua", story_key=f"s:{n:04d}", publication_type="initial",
+                              scheduled_at=NOW.isoformat(), created_at=NOW.isoformat())
+    jobs = [job(1, it.fingerprint, "threads@ua"), job(2, other.fingerprint, "threads@ua"),
+            job(1, it.fingerprint, "website"), job(1, it.fingerprint, "telegram")]
+    by_fp = {i.fingerprint: i for i in (it, other)}
+    off = {"telegram": SimpleNamespace(settings=SimpleNamespace(require_illustration=False))}
+    assert _waiting_for_illustration(jobs, NOW, src, by_fp, off) == {"s:0001:ua:threads@ua:initial"}
+    on = {"telegram": SimpleNamespace(settings=SimpleNamespace(require_illustration=True))}
+    assert _waiting_for_illustration(jobs, NOW, src, by_fp, on) == {"s:0001:ua:threads@ua:initial",
+                                                                     "s:0001:ua:telegram:initial"}
 
 
 def test_required_photo_refused_is_retried_never_posted_as_text(tmp_path: Path) -> None:

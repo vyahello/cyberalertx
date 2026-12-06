@@ -305,6 +305,17 @@ asset as the website) with a caption and one inline button to the article.
 Structure, accuracy rules and a measured before/after comparison:
 [editorial/TELEGRAM_FORMAT.md](../editorial/TELEGRAM_FORMAT.md).
 
+**A post without its image waits without blocking.** Telegram and Threads post
+only with the story's own illustration (for a UA edition, its Ukrainian image).
+A post whose image does not exist yet is not claimed: it stays queued, spends no
+attempt, and the run's slot goes to the next ready post of that channel. It goes
+once its image exists, or expires with the publication window (48 h). The run
+report lists it under `deferred` ("waiting for the story's illustration (not
+claimed)"). A UA image exists only for scenes in `LOCALIZED_SCENES`
+(`cyberalertx/media/v4/labels.py`); after adding a scene, give live stories their
+UA image: `PYTHONPATH=. venv/bin/python -m cyberalertx.tools.media localize`
+(dry run), then `--apply`.
+
 **Threads** is off until authorized: `THREADS_ENABLED=0` (setup and switch: [THREADS_SETUP.md](../threads/THREADS_SETUP.md)). Resolved flags,
 including `review_mode` (production: `flag`):
 `cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && PYTHONPATH=. venv/bin/python ops/release/settings_check.py`.

@@ -25,7 +25,7 @@ import socket
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, time as dtime, timedelta, timezone
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Collection, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
 from ..models import NewsItem
@@ -516,7 +516,8 @@ class RunReport:
 
 def _selector(destinations: Mapping[str, Any], policy: PublishPolicy, limit: int | None, *,
               now: datetime | None = None,
-              ready: Mapping[str, bool] | None = None) -> Callable[[list[PublicationJob]], list[PublicationJob]]:
+              ready: Mapping[str, bool] | None = None,
+              skip: Collection[str] = ()) -> Callable[[list[PublicationJob]], list[PublicationJob]]:
     def select(due: list[PublicationJob]) -> list[PublicationJob]:
         # Highest (effective) priority first; within a priority the NEWEST
         # article first, as the legacy publisher does — with more qualifying
@@ -539,6 +540,8 @@ def _selector(destinations: Mapping[str, Any], policy: PublishPolicy, limit: int
             dest = destinations.get(j.destination)
             if dest is None or not dest.enabled(j.locale):
                 continue
+            if j.job_id in skip:
+                continue                       # cannot be sent yet: leaves the slot to the next post
             if j.destination == "website":
                 cap = policy.website_per_run
             elif j.destination.startswith("threads@"):
@@ -552,6 +555,37 @@ def _selector(destinations: Mapping[str, Any], policy: PublishPolicy, limit: int
             out.append(j)
         return out
     return select
+
+
+def _waiting_for_illustration(jobs: Iterable[PublicationJob], now: datetime, source: EditionSource,
+                              by_fp: Mapping[str, NewsItem], destinations: Mapping[str, Any]) -> set[str]:
+    """Due social jobs whose edition has no illustration yet where the
+    destination requires one (Threads always, Telegram with
+    `require_illustration`). They are not claimed this run, so they cannot take
+    the per-run slot of their channel: the next ready post goes instead (O95).
+
+    Before, such a job was claimed, refused in `prepare` ("waiting for the
+    story's illustration") and retried 20 minutes later. With one post per run
+    it was the first choice again at every run, so on 5-6 Dec 2026 one UA
+    story whose image type had no Ukrainian labels (G.SKILL, scene "web") held
+    Telegram UA and Threads UA for a day and a half while six ready posts
+    waited. The job itself is unchanged: it stays queued and goes as soon as
+    its image exists, until it leaves the publication window as before.
+    Jobs whose article or edition is missing take the usual path (cancel or
+    defer), so only the image check is made here."""
+    tg = destinations.get("telegram")
+    tg_needs = bool(getattr(getattr(tg, "settings", None), "require_illustration", False))
+    out: set[str] = set()
+    for j in jobs:
+        if not j.due(now) or j.destination == "website":
+            continue
+        if not (j.destination.startswith("threads@") or (j.destination == "telegram" and tg_needs)):
+            continue
+        item = by_fp.get(j.fingerprint)
+        payload = source.payload(item, j.locale) if item is not None else None
+        if payload is not None and not edition_illustration(payload, j.locale).get("asset_id"):
+            out.add(j.job_id)
+    return out
 
 
 def _guard_readiness(jobs: Iterable[PublicationJob], now: datetime, policy: PublishPolicy, source: EditionSource,
@@ -614,7 +648,10 @@ def run(
     by_fp = {i.fingerprint: i for i in source.items()}
     stale_before = now - timedelta(hours=policy.window_hours)
     ready = _guard_readiness(store.all(), now, policy, source, by_fp, destinations, report)
-    select = _selector(destinations, policy, limit, now=now, ready=ready)
+    no_image = _waiting_for_illustration(store.all(), now, source, by_fp, destinations)
+    for jid in sorted(no_image):
+        report.deferred.append({"job_id": jid, "reason": "waiting for the story's illustration (not claimed)"})
+    select = _selector(destinations, policy, limit, now=now, ready=ready, skip=no_image)
 
     if dry_run:
         for j in select([j for j in store.all() if j.due(now)]):

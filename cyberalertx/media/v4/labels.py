@@ -23,7 +23,11 @@ LOCALIZED_SCENES = frozenset({"vuln_advisory", "dossier", "breach_notice", "malw
                               "credential_phish", "ransomware_impact", "third_party_script", "governance",
                               "mfa_policy", "police_takedown", "ai_offensive_tool", "cloud_breach", "court_case",
                               "credential_exposure", "end_of_support", "weekly_recap", "hpc_hall",
-                              "dev_supply_chain", "ai_assisted_attack"})
+                              "dev_supply_chain", "ai_assisted_attack",
+                              # O95 (6 Dec 2026): these draw no renderer words (only names from the
+                              # story), so both editions share one file. Unlisted, their UA editions
+                              # had no image and their Telegram/Threads UA posts waited for one.
+                              "compromised_sites", "ai_code_audit", "telecom"})
 
 #: English label -> Ukrainian. Uppercase labels stay uppercase (compact badges);
 #: sentence-case labels stay sentence case.
