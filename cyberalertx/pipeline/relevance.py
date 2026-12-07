@@ -586,11 +586,17 @@ _SECURITY_TITLE_RE = re.compile(
     r"|supply[- ]chain|compromis\w*|leak(?:s|ed)?|stolen|steal\w*|apt\d*|threat\s+actors?"
     r"|bootkit|rootkit|wiper|extortion|credential\w*|account\s+takeover|spoof\w*"
     r"|secure\s+boot|authentication\s+bypass|rce|remote\s+code|privilege\s+escalation"
-    r"|attackers?|sandbox\s+escape|side-?channel)\b"
+    r"|attackers?|sandbox\s+escape|side-?channel|reverse[- ]shells?"
+    # Cryptography counts only as a weakness, never the bare word: crypto-market
+    # stories ("AI may break wallet cryptography") must not become in scope (O97).
+    r"|cryptograph\w*\s+(?:weakness\w*|flaws?|vulnerabilit\w*|concerns?|warnings?|attacks?)"
+    r"|(?:weakness\w*|flaws?|attacks?)\s+(?:in|on)\s+(?:the\s+)?cryptograph\w*"
+    r"|post-quantum|certificate\s+authorit\w*|CA\s+(?:keys?|certs?|certificates?))\b"
     r"|вразлив|уразлив|хакер|злам|кібератак|кіберзлоч|кіберзагроз|кібербезпек|кіберзахист"
     r"|кібершпигун|кіберпартизан|кібервійськ|кіберполіц|витік|витоку|шкідлив|фішинг|шахра"
     r"|вимагач|бекдор|експлойт|ddos|троян|стілер|ботнет|шпигунськ|викрад|кібер-атак"
-    r"|cert-ua|ncsc|cisa\b|обійти\s+захист|обход\w*\s+ізоляц|пісочниц",
+    r"|cert-ua|ncsc|cisa\b|обійти\s+захист|обход\w*\s+ізоляц|пісочниц"
+    r"|слабк\w*\s+місц\w*\s+[ву]\s+криптограф",
     re.IGNORECASE,
 )
 
@@ -628,6 +634,8 @@ _OFF_TOPIC_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"\bкупил[аи]\b|\bпридба\w*|\bінвестує\b|\bраунд\b|\bacquires?\b|\bacquisition\b"
         r"|\braises?\s+\$|\bIPO\b", re.IGNORECASE)),
 )
+
+WEAK_SIGNAL_REASON = "weak security signal (no security subject in headline)"
 
 # A multi-story security bulletin: in scope, but one item stands for many.
 _SECURITY_DIGEST_RE = re.compile(
@@ -698,8 +706,26 @@ def classify_scope(
         return "out_of_scope", "gray zone: AI classifier rejected"
     score = decision.score if decision is not None else relevance_score(item)
     if body_hits or score >= DETERMINISTIC_THRESHOLD:
-        return "needs_review", "weak security signal (no security subject in headline)"
+        return "needs_review", WEAK_SIGNAL_REASON
     return "out_of_scope", "no security signal"
+
+
+def is_weak_signal(item: NewsItem) -> bool:
+    """needs_review only because of a weak security signal (O96).
+
+    Generation skips these: "Kyivstar launches 5G" carries a security word in
+    the body and nothing in the headline. The other needs_review shapes stay
+    renderable: an off-topic subject whose headline names a security event
+    ("game studio hit by cyberattack") and multi-story security digests. A
+    manual override always wins, so an editor can still let one through.
+    """
+    if (getattr(item, "relevance_override", "") or "").strip() in RELEVANCE_STATUSES:
+        return False
+    status = (getattr(item, "relevance_status", "") or "").strip()
+    reason = getattr(item, "relevance_reason", "") or ""
+    if status not in RELEVANCE_STATUSES:
+        status, reason = classify_scope(item)
+    return status == "needs_review" and reason.startswith(WEAK_SIGNAL_REASON)
 
 
 def effective_relevance(item: NewsItem) -> str:

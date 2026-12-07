@@ -16,6 +16,7 @@ import logging
 import os
 import signal
 import sys
+from datetime import datetime
 from typing import Any, Callable, Sequence
 
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -174,6 +175,22 @@ def _record_render_outcomes(backoff: Any, generator: Any, cache: Any, item: News
               f"failure {w.failures}, {when}", file=sys.stderr)
 
 
+def _render_priority(now: datetime) -> Callable[[NewsItem], tuple[bool, float, float, datetime]]:
+    """Sort key (use reverse=True) for the order generate renders in (O96).
+
+    Stories still inside the publish window (48 h by default) come first,
+    since only they can still be posted; within each group the most important
+    story goes first (threat, then actionability, then recency, the feed's
+    order). With `--limit 1` an hourly run used to take the newest story, so
+    a celebrity crypto sale was rendered while a critical Apache flaw waited.
+    """
+    from datetime import timedelta
+
+    from .publish.orchestrator import PublishPolicy
+    cutoff = now - timedelta(hours=PublishPolicy.from_env().window_hours)
+    return lambda i: (i.published_at >= cutoff, i.threat_score, i.actionability_score, i.published_at)
+
+
 def cmd_generate(args: argparse.Namespace) -> int:
     """Render any missing (fingerprint, locale) pairs into the AI cache.
 
@@ -189,9 +206,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
       * `--dry-run` reports what would be rendered without touching the
         API. Use this before every real run to confirm the budget.
 
-    Default scope is the WHOLE store. `--limit N` narrows to the top-N
-    items by `_homepage_score` (useful when you only want the homepage
-    warm and don't care about the long tail).
+    Scope is the homepage window, minus duplicates, out_of_scope and
+    weak-signal needs_review items. `--limit N` caps how many stories get a
+    new render, taken in `_render_priority` order: postable stories first,
+    then the most important (O96).
 
     MVP default is offline — rule-based, no API calls. Pass `--use-llm`
     to enable the configured provider. The default engine is the local
@@ -199,7 +217,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     ANTHROPIC_API_KEY). Set CYBERALERTX_AI_PROVIDER=anthropic to switch
     back to the Haiku 4.5 API path (requires `ANTHROPIC_API_KEY`).
     """
-    from datetime import datetime, timezone
+    from datetime import timezone
 
     from .ai.generator import build_default_generator, describe_mode
     from .api.app import _PostService, _within_homepage_window
@@ -223,20 +241,24 @@ def cmd_generate(args: argparse.Namespace) -> int:
     # (product launches, game trailers, weekly digests). The item stays in the
     # store with its classification; an editor can override it with
     # `python -m cyberalertx.tools.stories relevance-override`.
-    from .pipeline.relevance import is_renderable
+    from .pipeline.relevance import is_renderable, is_weak_signal
     out_of_scope_skipped = sum(1 for i in in_window if not is_renderable(i))
     in_window = [i for i in in_window if is_renderable(i)]
     if out_of_scope_skipped:
         print(f"[generate] skipped {out_of_scope_skipped} out_of_scope item(s)")
-    # Reverse-chronological — matches the homepage sort order so the
-    # AI-warm set is exactly the set the reader sees.
-    in_window.sort(key=lambda i: i.published_at, reverse=True)
+    # needs_review only for a weak signal (no security subject in the
+    # headline, e.g. a 5G launch): not worth an hourly render slot (O96).
+    weak_skipped = sum(1 for i in in_window if is_weak_signal(i))
+    in_window = [i for i in in_window if not is_weak_signal(i)]
+    if weak_skipped:
+        print(f"[generate] skipped {weak_skipped} weak-signal needs_review item(s)")
+    in_window.sort(key=_render_priority(now), reverse=True)
 
     if not in_window:
         print("no items in store — run `once` first", file=sys.stderr)
         return 1
 
-    # Build the "missing manifest" by walking items newest-first and
+    # Build the "missing manifest" by walking items in render-priority order and
     # accumulating only those with at least one un-cached locale. `--limit`
     # then caps the number of *new* items we render, not the number of
     # items we scan. This lets `generate --limit 5` always produce 5 fresh

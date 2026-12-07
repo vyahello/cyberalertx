@@ -90,6 +90,13 @@ STRONG_CYBER_TOKENS: frozenset[str] = frozenset({
     "fake invoice", "invoice fraud", "wire fraud",
     "crypto drainer", "wallet drainer", "rug pull",
     "fake browser update", "fake captcha",
+    # Missed on 2026-12-05 (O97): "GL.iNet admits using reverse shells on
+    # routers during breach response"; "Fake Google Play and App Store pages
+    # push casino scams".
+    "reverse shell", "reverse-shell",
+    "casino scam", "investment scam", "crypto scam",
+    "scam ads", "scam pages", "scam sites", "scam websites",
+    "fake app store", "fake google play", "fake play store",
     # --- Ukrainian (stems for Slavic inflection) ---
     "кібер*",                # кіберзагроза, кіберзлочин, кіберпростір, кібератака, кібербезпек*
     "фішинг*", "смішинг*", "вішинг*",
@@ -133,11 +140,17 @@ MEDIUM_CYBER_TOKENS: frozenset[str] = frozenset({
     "advisory", "advisories",
     "scam", "scams", "scammer", "fraud", "fraudulent",
     "patch", "patched", "out-of-band patch",
-    "vulnerability", "vulnerabilities", "vuln", "flaw",  # mostly clean in EN
+    "vulnerability", "vulnerabilities", "vuln", "flaw", "flaws",  # mostly clean in EN
     "attacker", "attackers", "threat actor", "threat actors",
     "encryption", "decryption", "decrypt",
     "social engineering", "pretexting", "impersonation",
     "business email compromise", "bec",
+    # Cryptography and the web PKI (O97): "Anthropic, OpenAI confirm flaws in
+    # cryptography securing the internet"; "Google Chrome to Distrust P-256 CA
+    # Keys". `cryptograph*` cannot match "cryptocurrency".
+    "cryptograph*", "post-quantum",
+    "certificate authority", "certificate authorities",
+    "ca certificate", "ca certs",
     # --- Ukrainian ---
     "хакер*", "хакерськ*",
     "злам*",
@@ -151,6 +164,7 @@ MEDIUM_CYBER_TOKENS: frozenset[str] = frozenset({
     "крадіжк*",              # крадіжка даних / коштів
     "виманюва*", "виманили", # виманити кошти — classic UA scam coverage
     "фейков*",               # general "fake" stem — usually paired with cyber context
+    "криптограф*",           # криптографія / криптографічний (O97)
 })
 
 
@@ -162,6 +176,7 @@ WEAK_CYBER_TOKENS: frozenset[str] = frozenset({
     "password", "passwords", "credentials",
     "two-factor", "2fa", "mfa", "multi-factor",
     "session token", "auth token",
+    "fake", "weakness", "weaknesses", "distrust",
     # --- Ukrainian ---
     "пароль", "паролі", "паролів",
     # `вразлив*` ALSO means physically fragile in everyday Ukrainian
@@ -170,6 +185,7 @@ WEAK_CYBER_TOKENS: frozenset[str] = frozenset({
     "вразлив*", "уразлив*",
     "захист даних", "захищеність",
     "шифрування",
+    "слабкі місця", "слабке місце",
 })
 
 

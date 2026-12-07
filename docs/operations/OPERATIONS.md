@@ -333,8 +333,15 @@ including `review_mode` (production: `flag`):
 | `cyberalertx-analytics` | no (timer, 03:00) | after O35: runs from `current` |
 | `cyberalertx-telegram` | no (timer, 10/day) | runs from `current`; hold marker = on/off switch (§7) |
 
-**Generate backoff.** `generate --limit 1` renders the newest story that still
-lacks an edition. An edition whose AI render fails (validation or provider
+**Generate order.** `generate --limit 1` renders one story per run: of the
+stories that still lack an edition, those inside the publish window (48 h,
+`CYBERALERTX_PUBLISH_WINDOW_HOURS`) come first, and within each group the most
+important (threat, then actionability, then recency). Duplicates, out_of_scope
+stories and needs_review stories with only a weak security signal are not
+rendered; a `relevance-override` to in_scope lets one through. The journal
+counts them (`skipped N out_of_scope`, `skipped N weak-signal needs_review`).
+
+**Generate backoff.** An edition whose AI render fails (validation or provider
 error; nothing is cached) waits before it is tried again, and the hour goes to
 the next story: 6 h after the first failure, 12 h after the second, 24 h after
 the third; after the fourth there is no automatic retry. A success clears it.
