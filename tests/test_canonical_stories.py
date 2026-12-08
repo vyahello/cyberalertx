@@ -161,3 +161,50 @@ def test_duplicate_audit_reports_posts_and_changes_nothing(tmp_path: Path) -> No
     assert len(ev["duplicate_posts"]["telegram:ua"]) == 2 and ev["pending_jobs"] == ["s:thn:ua:telegram:initial"]
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before     # read-only
     json.dumps(audit)                                                                   # serialisable
+
+
+# ------------------------------------------------------------------ 8 Dec 2026: WhatsApp Scam Alert
+
+WA_THN = item("https://thehackernews.test/whatsapp-scam", "The Hacker News",
+              "WhatsApp Rolls Out On-Device Scam Detection With End-to-End Encryption Preserved",
+              "Meta-owned WhatsApp has begun to roll out Scam Alert, an optional feature that warns users when "
+              "they receive a message from someone that's likely a scam. Scam Alert \"warns you when a message "
+              "from someone you don't know might be a scam,\" WhatsApp said in a blog post.",
+              hours=1.2, category="scam")
+WA_DEV = item("https://dev.test/whatsapp-scam-alert", "dev.ua",
+              "WhatsApp запускає функцію Scam Alert для виявлення шахрайських повідомлень",
+              "Компанія Meta почала впроваджувати у WhatsApp нову функцію Scam Alert («Сповіщення про "
+              "шахрайство»), яка попереджає користувачів про потенційно шахрайські повідомлення від невідомих "
+              "відправників. Для аналізу використовується локальна модель, що працює безпосередньо на пристрої.",
+              lang="ua", category="scam")
+WA_ITC = item("https://itc.test/whatsapp-scam", "itc.ua",
+              "WhatsApp попереджатиме про шахрайські повідомлення від незнайомців: для чого",
+              "У WhatsApp з’явилася функція Scam Alert, яка попереджає, якщо повідомлення від незнайомого "
+              "відправника схоже на шахрайське. Аналіз відбувається прямо на смартфоні, тож листування "
+              "лишається зашифрованим.", hours=2.5, lang="ua", category="scam")
+
+
+def test_whatsapp_scam_alert_from_three_outlets_is_one_story() -> None:
+    clusters = cluster_items([WA_THN, WA_DEV, WA_ITC])
+    assert len(clusters) == 1
+    for a, b in ((WA_THN, WA_DEV), (WA_THN, WA_ITC), (WA_DEV, WA_ITC)):
+        d = match_story(F(a), F(b))
+        assert d is not None and d.confidence in ("high", "medium"), (a.source, b.source, d)
+
+
+def test_a_different_whatsapp_scam_story_the_same_day_stays_separate() -> None:
+    # Same name, same scam vocabulary, a warning: but a fraud campaign, not the feature.
+    other = item("https://police.test/whatsapp-relatives", "itc.ua",
+                 "Шахраї в WhatsApp видають себе за родичів: кіберполіція попереджає",
+                 "Кіберполіція попереджає про нову схему: шахраї пишуть у WhatsApp від імені родичів і просять "
+                 "терміново переказати гроші.", hours=4, lang="ua", category="scam")
+    for wa in (WA_THN, WA_DEV, WA_ITC):
+        d = match_story(F(wa), F(other))
+        assert d is None or d.confidence == "low", (wa.source, d)
+    assert len(cluster_items([WA_THN, WA_DEV, WA_ITC, other])) == 2
+
+
+def test_the_two_forms_of_a_nn_noun_share_a_stem() -> None:
+    from cyberalertx.pipeline.dedup import _norm_token
+    assert _norm_token("повідомлення") == _norm_token("повідомлень") == _norm_token("повідомленням")
+    assert _norm_token("ганна") == "ганн"                       # short words are left alone

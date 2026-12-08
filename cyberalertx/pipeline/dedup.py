@@ -421,6 +421,10 @@ def _stem_cyrillic(word: str) -> str:
         if w.endswith(ending) and len(w) - len(ending) >= _MIN_CYRILLIC_STEM:
             w = w[: -len(ending)]
             break
+    # "повідомлення" / "повідомлень": the doubled consonant of -ння nouns is
+    # single in the genitive plural, so fold it.
+    if len(w) >= _MIN_CYRILLIC_STEM + 2 and w.endswith("нн"):
+        w = w[:-1]
     if len(w) >= _MIN_CYRILLIC_STEM + 1 and w.endswith("ок"):
         w = w[:-2] + "к"
     elif len(w) >= _MIN_CYRILLIC_STEM + 1 and w.endswith("ец"):
@@ -1264,6 +1268,14 @@ _SPECIFIC_CONCEPTS: dict[str, tuple[str, ...]] = {
     "phishing": ("phishing", "фішинг"),
     "botnet": ("botnet", "ботнет"),
     "zero_day": ("zero-day", "0-day", "нульового дня"),
+    # A product's anti-scam feature (8 Dec 2026: WhatsApp Scam Alert reported
+    # by The Hacker News, dev.ua and itc.ua stayed three stories).
+    "scam": ("scam", "шахрай"),
+    "user_warning": ("warns you", "warns users", "warn users", "попереджа", "сповіщення про"),
+    "on_device": ("on-device", "on device", "на пристрої", "на смартфоні", "на телефоні"),
+    "unknown_sender": ("unknown sender", "someone you don't know", "someone you do not know",
+                       "незнайом", "невідомих відправник", "невідомого відправник",
+                       "невідомий відправник"),
 }
 _GENERIC_CONCEPTS: dict[str, tuple[str, ...]] = {
     "ai": ("ai", "artificial intelligence", "llm", "ші", "штучн"),
