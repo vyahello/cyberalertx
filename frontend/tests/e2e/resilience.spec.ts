@@ -86,7 +86,7 @@ test("homepage: a genuine empty answer renders the empty state; recovery restore
     body = await (await request.get("/ua")).text();
   }
   expect(storyLinks(body, "ua")).toBe(0);
-  expect(body).toContain("Зведення оновлюється."); // the existing empty state
+  expect(body).toContain("Огляд оновлюється."); // the existing empty state
   await arm(request, "pass");
   let restored = 0;
   for (let i = 0; i < 30 && restored === 0; i++) {

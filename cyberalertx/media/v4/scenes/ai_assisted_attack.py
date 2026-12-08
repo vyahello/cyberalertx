@@ -154,6 +154,6 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
           + (f" and '{name}'" if name else "") + ".")
     ua = ("Ілюстрація: будівля державної установи та її онлайн-сервіс"
           + (" з позначкою злому" if hit else "")
-          + f", поруч — блідий мотив ШІ, з'єднаний пунктиром, напис «{tr(_KICKER, loc)}»"
+          + f", поруч — ледь помітний символ ШІ, з'єднаний пунктиром, напис «{tr(_KICKER, loc)}»"
           + (f" і «{name}»" if name else "") + ".")
     return en, ua

@@ -402,7 +402,7 @@ _STATUS = {
         "compromise:confirmed": "витік підтверджено",
         "campaign:active": "кампанія триває",
         "campaign:disrupted": "кампанію припинено",
-        "campaign:declined": "активність спала",
+        "campaign:declined": "активність знизилася",
     },
 }
 _UNKNOWN = {

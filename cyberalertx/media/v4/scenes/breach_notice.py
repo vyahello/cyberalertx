@@ -484,12 +484,12 @@ def _alt(pl: _Plan, *, denied_ua: str, alleged_ua: str, cloud_ua: str) -> tuple[
         ua = f"Ілюстрація: темна хмара з написом «{cloud_ua}»"
         if pl.opened:
             en += f", {k_en} record cards falling from a tear in it"
-            ua += f", з розриву в ній випадають картки записів {k_ua}"
+            ua += f", з розриву в ній випадають записи {k_ua}"
         lab = " ".join(x for x in (pl.sender, pl.noun) if x)
         return (f"{en}; beside it: '{lab}'.", f"{ua}; поруч напис «{lab}».")
     if pl.opened:
         en = f"Illustration: an opened envelope with {k_en} record cards rising out of it"
-        ua = f"Ілюстрація: відкритий конверт, з якого виходять картки записів {k_ua}"
+        ua = f"Ілюстрація: відкритий конверт, з якого виходять записи {k_ua}"
     else:
         en, ua = "Illustration: a sealed envelope", "Ілюстрація: запечатаний конверт"
     if pl.figure:

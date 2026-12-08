@@ -27,7 +27,7 @@ from .. import library
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, f
-from ..labels import figure
+from ..labels import bare, figure
 from . import SCENES, scene
 from ._hpc import (account_count, account_label, fit_size, legend, mode, state_type, token_field, token_scale,
                    type_column)
@@ -79,10 +79,10 @@ def _bleed(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(0, 0, W, H, doc.lin([(0, "#040912", 0.92), (0.34, "#040912", 0.55), (0.55, "#040912", 0.0)]))
     doc.rect(0, 0, W, H, doc.lin([(0, "#040912", 0.55), (0.45, "#040912", 0.0)], 0, 0, 1, 0))
     if m == "accounts":
-        label = figure(account_label(brief), doc.locale) or doc.t("accounts")
+        label = figure(account_label(brief), doc.locale) or bare("accounts", doc.locale)
         sz = fit_size(label, 760, 190)
         doc.text(label, 56, 50 + sz * 0.7, sz, "#FFFFFF", "display")
-        if label != doc.t("accounts"):
+        if label != bare("accounts", doc.locale):
             doc.text(doc.n("accounts", label), 74 + T.measure(T.supported(label, "display"), sz, "display"),
                      50 + sz * 0.7, 52, "#C9D3E3", "ui")
         tokens, unit = token_scale(account_count(brief))
@@ -122,7 +122,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str] | None:
     if what == "offline":
         return ("Illustration: a drawn supercomputer machine hall, marked 'OFFLINE' after a security breach.",
                 f"Ілюстрація: намальована зала суперкомп'ютера з написом «{tr('OFFLINE', brief.locale)}» після "
-                "порушення безпеки.")
+                "зламу.")
     if what == "breach":
         return ("Illustration: a drawn supercomputer machine hall, marked 'BREACH'.",
                 f"Ілюстрація: намальована зала суперкомп'ютера з написом «{tr('BREACH', brief.locale)}».")

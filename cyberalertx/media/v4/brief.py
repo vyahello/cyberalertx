@@ -69,7 +69,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "several unrelated products, each with its own new flaw", "a roundup of the week's vulnerabilities",
        "a board of product tiles", "one marker per product named in the roundup",
        "Illustration: a lightning bolt splitting four product tiles, each flagged with a new vulnerability.",
-       "Ілюстрація: блискавка між чотирма плитками продуктів, на кожній позначено нову вразливість."),
+       "Ілюстрація: блискавка між чотирма картками продуктів, на кожній позначено нову вразливість."),
     _s("hpc_hall", [(r"supercomput|суперкомп|супер-?ПК|\bHPC\b|Fugaku|Фугаку|top500", 6)], "midnight",
        "a national supercomputer installation", "unauthorised access and stolen user accounts",
        "a high-performance computing machine hall", "account compromise (no technical detail published)",
@@ -82,8 +82,8 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "mutable tag vs immutable commit SHA; an impostor commit reachable by reference",
        "Illustration: a version tag that can be moved, and a pinned commit that still points at look-alike "
        "code instead of the official action.",
-       "Ілюстрація: тег версії, який можна перемістити, і закріплений коміт, що все одно вказує на код-"
-       "підробку замість офіційної дії."),
+       "Ілюстрація: тег версії, який можна перемістити, і закріплений коміт, що все одно вказує на підроблений "
+       "код замість офіційного."),
     _s("session_theft", [(r"session|токен|token|cookie|AiTM|adversary-in-the-middle|\bM365\b|Microsoft 365|"
                           r"Office 365|\bOAuth\b", 5), (r"phishing kit|фішинг", 3)], "glacier",
        "a cloud office sign-in page cloned by a phishing kit",
@@ -112,7 +112,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a code-review workspace", "patch diffing -> vulnerable function -> generated exploit",
        "Illustration: a software fix projected into the teeth of a key: automated agents turning a patch "
        "into an exploit.",
-       "Ілюстрація: виправлення коду проєктується на зубці ключа: автоматизовані агенти перетворюють патч на"
+       "Ілюстрація: виправлення коду, що перетворюється на зубці ключа, — автоматизовані агенти роблять із патча"
        " експлойт.",
        # The picture asserts a patch turned into an exploit: the sources must say both.
        requires=r"(?=[\s\S]*(?:\bAI\b|ШІ|штучн|agent))(?=[\s\S]*(?:patch|патч|виправлен|\bfix))"),
@@ -133,7 +133,8 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a government building and its digital public service", "no technical detail published",
        "Illustration: a government building and its online public service, with a faint AI motif linked by a dashed "
        "line.",
-       "Ілюстрація: будівля державної установи та її онлайн-сервіс, поруч — блідий мотив ШІ, з'єднаний пунктиром.",
+       "Ілюстрація: будівля державної установи та її онлайн-сервіс, поруч — ледь помітний символ ШІ, з'єднаний "
+       "пунктиром.",
        # The headline hedges the AI part (the kicker says SUSPECTED, so a stated or confirmed AI attack is
        # not this scene) and names a public body as the target (the picture is that institution).
        head_requires=r"\b(?:suspected|likely|possibl[ey]|probes?|investigat\w*|ймовірн\w*|можлив\w*)\b"
@@ -167,7 +168,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a criminal case against an alleged cybercriminal", "the case reaches a court decision",
        "a court docket", "legal proceedings (no technical detail)",
        "Illustration: the court case's outcome with its key figure, as reported.",
-       "Ілюстрація: рішення в судовій справі з ключовою цифрою, як повідомляється.",
+       "Ілюстрація: рішення суду в справі та ключова цифра з повідомлень.",
        head_requires=r"sentenc|convict|plead|guilty|\bplea\b|indict|charged (?:with|over|for)|charges? (?:against|filed|dropped)|"
                      r"extradit|acquit|\bclears?\b|cleared|court (?:rules|ruled|orders|ordered|clears|dismiss|approv|"
                      r"blocks|finds)|\btrial\b|\bjudge|prison|\bjail|lawsuit|\bsues?\b|\bsued\b|засуд|вирок|"
@@ -180,7 +181,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "police expose, arrest or take down the group, as the headline states",
        "the group's seized or exposed operation", "law-enforcement action (only what the sources state)",
        "Illustration: a law-enforcement action, with evidence tags naming what the story reports.",
-       "Ілюстрація: дія правоохоронців з бирками-доказами того, про що повідомляє новина.",
+       "Ілюстрація: операція правоохоронців; на бирках для доказів — те, про що повідомляє новина.",
        actor=r"\bpolice\b|\bFBI\b|Europol|Interpol|law enforcement|\bDOJ\b|Justice Department|prosecutors?|"
              r"\bNCA\b|Operation \w+|поліці\w*|Нацполіц\w*|кіберполіц\w*|ФБР|правоохорон\w*|СБУ|прокурату\w*|"
              r"Європол"),
@@ -190,7 +191,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "cryptocurrency taken from its owner", "funds move out of a wallet or exchange",
        "a wallet or exchange balance", "theft of cryptocurrency (amount only as reported)",
        "Illustration: the reported stolen amount set in large hollow figures that are draining empty.",
-       "Ілюстрація: заявлена викрадена сума великими порожнистими цифрами, з яких витікає вміст.",
+       "Ілюстрація: сума, яку, за повідомленнями, викрадено, — великими порожніми цифрами, з яких витікає вміст.",
        requires=r"crypto|bitcoin|ethereum|binance|bybit|wallet|крипто|гаманц|блокчейн",
        # a court decision or a deepfake method is the story's subject, not the theft
        excludes=r"\bcourt\b|charges|acquit\w*|plead\w*|sentenc\w*|convicted|\bсуд\w*|deepfake|діпфейк"),
@@ -267,15 +268,15 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a code editor and extension marketplace", "leaked credential -> publishing access -> malicious update",
        "Illustration: a stolen key turned in the lock of a code-editor extension listing marked trojanized; "
        "its contents are not described.",
-       "Ілюстрація: викрадений ключ у замку сторінки розширення редактора коду з позначкою «троян»; його "
-       "вміст не описано.",
+       "Ілюстрація: сторінка розширення для редактора коду з позначкою «троян» і викраденим ключем у замку; "
+       "що саме змінено, не описано.",
        head_requires=r"extension|marketplace|VS Code|plugin|add-?on|розширен"),
     _s("ransomware_impact", [(r"ransomware|програм\w*-?вимагач|вимагач|encrypt\w* (files|servers)|"
                               r"зашифрува", 7)], "ember",
        "systems encrypted by ransomware", "files and servers are made unavailable",
        "the affected organisation's systems", "encryption of files and servers",
        "Illustration: the affected systems bound in chains and locked with a large padlock.",
-       "Ілюстрація: уражені системи, скуті ланцюгами й замкнені великим замком."),
+       "Ілюстрація: уражені системи в ланцюгах і під великим замком."),
     _s("telecom", [(r"telecom|телеком|\b5G\b|mobile network|operator|оператор|base station|зв'язку", 6)],
        "midnight", "telecommunications infrastructure", "operators harden the network against disruption",
        "a mobile network site", "network resilience (analysis, no incident)",
@@ -348,7 +349,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "self-hosted infrastructure versus a SaaS subscription", "a business weighs control against convenience",
        "a server cabinet and a cloud service", "comparison (analysis, no incident)",
        "Illustration: a balance weighing a self-hosted server cabinet against a SaaS cloud.",
-       "Ілюстрація: терези, на яких власна серверна шафа зважується проти SaaS-хмари."),
+       "Ілюстрація: терези: на одній шальці власна серверна шафа, на другій — SaaS-хмара."),
     _s("ai_code_audit", [(r"\b(AI|LLM|model|agent)s?\W+(?:\w+\W+){0,3}(found|finds|discover\w*|spot\w*|"
                           r"audit\w*|hunt\w*|uncover\w*)|vulnerability (discovery|research)|bug[- ]hunting|"
                           r"(ШІ|модель)\W+(?:\w+\W+){0,3}(знайш|виявил|виявив)", 6),
@@ -356,7 +357,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "violet", "AI-assisted analysis of source code", "a model inspects code and flags a weakness",
        "a code-review workspace", "static analysis assisted by a model",
        "Illustration: abstract source code under a scan line, with a magnifying lens over one flagged line.",
-       "Ілюстрація: абстрактний вихідний код під лінією сканування, лупа над однією позначеною рядком.",
+       "Ілюстрація: абстрактний вихідний код під лінією сканування, лупа над одним позначеним рядком.",
        requires=r"\bAI\b|ШІ|LLM|machine learning"),
     _s("end_of_support", [(r"end[- ]of[- ](?:life|support)|\bEOL\b|won.t (?:get|receive) (?:any )?(?:more )?"
                            r"(?:security )?(?:patches|updates|fixes)|no longer (?:be )?(?:supported|receive|get)|"
@@ -366,7 +367,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a product line that no longer receives fixes", "the vendor ends support; no further patches",
        "a retired device", "end of support (no incident)",
        "Illustration: a retired device stamped as out of support.",
-       "Ілюстрація: виведений з обігу пристрій зі штампом про завершення підтримки.",
+       "Ілюстрація: виведений з експлуатації пристрій зі штампом про завершення підтримки.",
        head_requires=r"end[- ]of[- ](?:life|support)|\bEOL\b|won.t (?:get|receive) (?:any )?(?:more )?"
                      r"(?:security )?(?:patches|updates|fixes)|no longer (?:be )?(?:supported|receive|get)|"
                      r"(?:support|updates?) (?:ends|ended|will end)|без підтримки|не отримуватим"),
@@ -377,7 +378,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a malware family named by the sources", "the malware is delivered to and runs on a victim's computer",
        "a delivery channel and a victim's laptop", "delivery as stated by the sources (else none drawn)",
        "Illustration: a malicious payload travelling to a laptop.",
-       "Ілюстрація: шкідливе навантаження на шляху до ноутбука.",
+       "Ілюстрація: шкідливий код на шляху до ноутбука.",
        head_requires=r"\bRAT\b|trojan|stealer|loader|backdoor|malware|шкідлив|троян|стилер|бекдор",
        excludes=r"ransomware|\bUSB\b|worm|cryptomin|\bminer|PyPI|\bnpm\b|extension|розширен|"
                 r"cloud service|хмарн\w* сервіс|Google Drive|OneDrive|Dropbox|"
@@ -402,7 +403,7 @@ SPECS = {s.id: s for s in CATALOGUE}
 FALLBACK = _s("dossier", [], "midnight", "the story's named subject", "reported without technical detail",
               "an editorial dossier", "insufficient detail for a scene",
               "Illustration: an editorial dossier card with the story's identifiers.",
-              "Ілюстрація: редакційна картка справи з ідентифікаторами історії.")
+              "Ілюстрація: редакційна картка справи з ідентифікаторами з новини.")
 SPECS[FALLBACK.id] = FALLBACK
 
 _TEXT_WEIGHTS = {"main": 3.0, "title": 2.0, "post": 1.0, "excerpt": 1.0}
@@ -993,11 +994,11 @@ def alt_text(brief: EditorialBrief) -> dict[str, str]:
         if a is not None:
             # Mirrors the annotation scenes/hpc_hall.py draws.
             if brief.facts.get("accounts") or re.search(r"accounts|обліков", brief.text):
-                what_en, what_ua = "the compromised accounts", "скомпрометованих облікових записів"
+                what_en, what_ua = "the compromised accounts", "про скомпрометовані облікові записи"
             elif re.search(r"offline|offlline|shut down|вимкн|відключ", brief.text):
-                what_en, what_ua = "the machine taken offline", "вимкнення машини"
+                what_en, what_ua = "the machine taken offline", "про вимкнення системи"
             else:
-                what_en, what_ua = "the security breach", "інциденту безпеки"
+                what_en, what_ua = "the security breach", "про інцидент безпеки"
             en = f"Photograph: {a.subject}, with an annotation of {what_en}. {a.credit}."
             ua = f"Фото: {a.subject_ua}, з позначкою {what_ua}. {a.credit_ua}."
     return {"en": en, "ua": ua}

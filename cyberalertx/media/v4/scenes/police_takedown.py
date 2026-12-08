@@ -434,7 +434,14 @@ def _shown_action(brief: EditorialBrief, locale: str) -> str:
     word = _action(brief)
     if word == "ARRESTED" and locale != "en":
         word = arrest_key(brief.text or "")
+    if word == "CHARGED" and locale != "en" and _SUSPICION.search(_head(brief)) \
+            and not re.search(r"charg(?:ed|es)\b", _head(brief)):
+        word = "SUSPICION NOTIFIED"         # a notice of suspicion is not an indictment: ПІДОЗРА
     return tr(word, locale)
+
+
+#: A Ukrainian notice of suspicion (повідомлення про підозру): never drawn as ОБВИНУВАЧЕНО.
+_SUSPICION = re.compile(r"повідомили про підозру|повідомлено про підозру|повідомлення про підозру")
 
 
 def _action(brief: EditorialBrief) -> str:

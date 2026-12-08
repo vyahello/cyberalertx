@@ -172,13 +172,13 @@ UA: dict[str, str] = {
     # weekly_recap tiles and flags
     "Server": "Сервер", "Browser": "Браузер", "Fridge": "Холодильник", "Robots": "Роботи", "Websites": "Сайти",
     "Update": "Оновлення", "Password": "Пароль", "OS": "ОС",
-    "EXPLOITED FLAG": "ЕКСПЛУАТУЄТЬСЯ", "TAKEOVER": "ЗАХОПЛЕННЯ", "HACKED": "ЗЛАМАНО",
+    "EXPLOITED FLAG": "ВЖЕ АТАКУЮТЬ", "TAKEOVER": "ЗАХОПЛЕННЯ", "HACKED": "ЗЛАМАНО",
     "TROJANIZED": "ТРОЯНІЗОВАНО",                # a status: modified to carry a Trojan (never generic "infected")
     "TROJANIZED ADJ": "ТРОЯНІЗОВАНИЙ",           # the same, before a noun
     "BLANK": "ПОРОЖНІЙ", "DEFAULT": "ЗА ЗАМОВЧУВАННЯМ", "OPEN": "ВІДКРИТО", "FLAW": "ВРАЗЛИВІСТЬ",
     # hpc_hall (and the drawn hall it falls back to)
     "OFFLINE": "ВИМКНЕНО",
-    "after a security breach": "після порушення безпеки",
+    "after a security breach": "після зламу",
     # credential_exposure
     "LOGINS AND PASSWORDS": "ЛОГІНІВ І ПАРОЛІВ",
     "AMONG THEM": "СЕРЕД НИХ",
@@ -207,6 +207,7 @@ UA: dict[str, str] = {
     "ARRESTED": "ЗАТРИМАНО",                              # police took suspects into custody
     "ARRESTED FORMAL": "ЗААРЕШТОВАНО",                    # only a formal (court-ordered) arrest: see arrest_key()
     "CHARGED": "ОБВИНУВАЧЕНО",
+    "SUSPICION NOTIFIED": "ПІДОЗРА",                     # a Ukrainian notice of suspicion, not an indictment
     "EXPOSED": "ВИКРИТО",
     "RANSOMWARE GANG": "УГРУПОВАННЯ ВИМАГАЧІВ",
     "RANSOMWARE SUSPECTS": "ПІДОЗРЮВАНІ У ВИМАГАННІ",
@@ -247,7 +248,7 @@ UA: dict[str, str] = {
     "ACQUITTED": "ВИПРАВДАНО",
     "CLEARED": "ЗНЯТО ОБВИНУВАЧЕННЯ",
     "EXTRADITED": "ЕКСТРАДОВАНО",
-    "GUILTY PLEA": "ВИЗНАННЯ ПРОВИНИ",
+    "GUILTY PLEA": "ВИЗНАННЯ ВИНИ",
     "SENTENCED": "ЗАСУДЖЕНО",
     "CONVICTED": "ОБВИНУВАЛЬНИЙ ВИРОК",
     "LAWSUIT": "ПОЗОВ",
@@ -257,7 +258,7 @@ UA: dict[str, str] = {
     "crypto theft charges": "обвинувачення в крадіжці криптовалюти",
     "CHARGES": "ОБВИНУВАЧЕННЯ",
     "LEAKED": "ЗЛИТО",
-    "PRISON SENTENCE": "ТЕРМІН УВ'ЯЗНЕННЯ",
+    "PRISON SENTENCE": "СТРОК УВ'ЯЗНЕННЯ",
     "FACES UP TO": "ЗАГРОЖУЄ ДО",
     "sentenced to": "засуджено до",
     "faces up to": "загрожує до",
@@ -301,7 +302,7 @@ FORMS: dict[str, tuple[str, str, str, str]] = {
     "councils": ("рада", "ради", "рад", "ради"),
     "municipalities": ("громада", "громади", "громад", "громади"),
     "agencies": ("агентство", "агентства", "агентств", "агентства"),
-    "retailers": ("рітейлер", "рітейлери", "рітейлерів", "рітейлера"),
+    "retailers": ("ритейлер", "ритейлери", "ритейлерів", "ритейлера"),
     "insurers": ("страховик", "страховики", "страховиків", "страховика"),
     "clinics": ("клініка", "клініки", "клінік", "клініки"),
     "pharmacies": ("аптека", "аптеки", "аптек", "аптеки"),
@@ -452,6 +453,17 @@ def count(noun: str, value: str, locale: str) -> str:
     return FORMS[noun][plural(value)]
 
 
+def bare(noun: str, locale: str) -> str:
+    """A counted noun drawn with no figure before it (a heading in its own right):
+    English unchanged; Ukrainian in the nominative plural ("акаунти"), never the
+    genitive a number would take ("акаунтів")."""
+    if locale != "ua":
+        return noun
+    if noun in FORMS:
+        return FORMS[noun][1]
+    return tr(noun, locale)
+
+
 def fixed_in(next_text: str, locale: str) -> str:
     """The "FIXED IN" heading before the version it introduces: Ukrainian
     "ВИПРАВЛЕНО В" (after a vowel), "ВИПРАВЛЕНО У" when the next word starts
@@ -477,7 +489,7 @@ def tr(label: str, locale: str) -> str:
         return label
     m = _MORE.match(label)
     if m:
-        return f"+{m.group(1)} ще"
+        return f"і ще {m.group(1)}"
     raise MissingLabel(label)
 
 
@@ -547,5 +559,5 @@ def english_words(labels: Iterable[str], allowed: Iterable[str]) -> list[str]:
 
 
 __all__ = ["AGENCIES", "FORMS", "GENDER", "KEEP", "LOCALIZED_SCENES", "MissingLabel", "NBSP", "QUALIFIERS", "UA",
-           "arrest_key", "count", "english_words", "figure", "fixed_in", "is_localized", "more", "name", "plural",
-           "qualified", "tr"]
+           "arrest_key", "bare", "count", "english_words", "figure", "fixed_in", "is_localized", "more", "name",
+           "plural", "qualified", "tr"]

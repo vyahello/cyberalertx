@@ -19,7 +19,7 @@ import re
 from ..brief import EditorialBrief
 from ..kit import H, Doc, f, icon
 from .. import type as T
-from ..labels import figure
+from ..labels import bare, figure
 
 _OFFLINE = re.compile(r"offline|offlline|shut down|вимкн|відключ")
 _ACCOUNTS = re.compile(r"accounts|обліков")
@@ -129,11 +129,11 @@ def type_column(doc: Doc, brief: EditorialBrief, what: str, col: float) -> None:
     doc.rect(col - 6, 0, 6, H, p.danger)          # the only red edge in the frame
     x0, inner = 64.0, col - 120
     if what == "accounts":
-        label = figure(account_label(brief), doc.locale) or doc.t("accounts")
+        label = figure(account_label(brief), doc.locale) or bare("accounts", doc.locale)
         sz = fit_size(label, inner, 168)
         y = 92 + sz * 0.7
         doc.text(label, x0 - 6, y, sz, "#FFFFFF", "display")
-        if label != doc.t("accounts"):
+        if label != bare("accounts", doc.locale):
             doc.text(doc.n("accounts", label), x0, y + 70, 48, "#C9D3E3", "ui")
         tokens, unit = token_scale(account_count(brief))
         if tokens:

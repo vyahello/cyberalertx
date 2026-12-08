@@ -70,8 +70,8 @@ const OG_BY_LOCALE: Record<
   ua: {
     image: "/brand/og-image-ua.png",
     ogLocale: "uk_UA",
-    description: "Які вразливості вже використовують в атаках, які витоки важливі і що з цим робити.",
-    alt: "CyberAlertX — зведення кіберзагроз",
+    description: "Які вразливості вже використовують в атаках, які витоки важливі й що з цим робити.",
+    alt: "CyberAlertX — огляд кіберзагроз",
   },
 };
 

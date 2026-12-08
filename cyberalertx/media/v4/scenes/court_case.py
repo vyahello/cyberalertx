@@ -27,7 +27,7 @@ from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, f
 from ..labels import count as count_noun
-from ..labels import arrest_key, figure, tr
+from ..labels import arrest_key, figure, plural, tr
 from . import scene
 from ._camera import V3, Camera, path_of
 
@@ -395,7 +395,7 @@ def _leak_b(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     # the count
     tx = 860.0
     doc.rect(tx, 110, 56, 7, p.danger)
-    doc.text("LEAKED", tx, 150, 26, "#AEB6C4", "ui_bold", tracking=3)
+    doc.text(doc.t("LEAKED"), tx, 150, 26, "#AEB6C4", "ui_bold", tracking=3)
     size = _fit(count, 330, 700)
     doc.text(count, tx - 8, 170 + T.cap_height(size, "display"), size, "#F4F6FA", "display")
     doc.text(doc.n("videos", count), tx + T.measure(count, size, "display") + 30,
@@ -535,6 +535,16 @@ def court_case(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _SELECTED[_kind(brief)](doc, brief, rng)
 
 
+#: Ukrainian alt nouns after a number (1, 2-4, 5+, a fraction): see labels.plural.
+_STROKES = ("риска", "риски", "рисок", "риски")
+_LEAKED_VIDEOS = ("злите відео", "злиті відео", "злитих відео", "злитого відео")
+
+
+def _ua_count(n: str, forms: tuple[str, str, str, str]) -> str:
+    """'3 риски', '5 рисок'; with no figure, the plural alone ('злиті відео')."""
+    return f"{n} {forms[plural(n)]}" if n else forms[1]
+
+
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     """Alt text for the variant this scene draws (see _kind)."""
     k = _kind(brief)
@@ -542,7 +552,7 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
         n = str(brief.facts.get("videos", ""))
         return (f"Illustration: a wall of blank video tiles, {n + ' ' if n else ''}leaked videos, with the court "
                 "outcome as a secondary note.",
-                f"Ілюстрація: стіна порожніх відеокадрів, {n + ' ' if n else ''}злитих відео, з рішенням суду як "
+                f"Ілюстрація: стіна порожніх відеокадрів, {_ua_count(n, _LEAKED_VIDEOS)}, з рішенням суду як "
                 "другорядною позначкою.")
     loc = brief.locale
     if k == "crypto":
@@ -557,10 +567,10 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
         if _handed_down(brief):
             return (f"Illustration: {y} tally strokes for the {y}-year prison sentence handed down, marked "
                     f"'{_verdict(brief.text or '')[0]}'.",
-                    f"Ілюстрація: {y} рисок-позначок — призначене покарання: {y} {count_noun('years', y, 'ua')} "
+                    f"Ілюстрація: {_ua_count(y, _STROKES)} — призначене покарання: {y} {count_noun('years', y, 'ua')} "
                     f"ув'язнення, позначка «{tr(_verdict_key(_verdict(brief.text or '')[0], brief, loc), loc)}».")
         return (f"Illustration: {y} tally strokes for the maximum sentence of {y} years the defendant faces.",
-                f"Ілюстрація: {y} рисок-позначок — обвинуваченому загрожує до {y} "
+                f"Ілюстрація: {_ua_count(y, _STROKES)} — обвинуваченому загрожує до {y} "
                 f"{count_noun('years after up to', y, 'ua')} ув'язнення.")
     return ("Illustration: a judge's gavel with the stage the court case has reached.",
             "Ілюстрація: суддівський молоток і стадія, якої досягла судова справа.")

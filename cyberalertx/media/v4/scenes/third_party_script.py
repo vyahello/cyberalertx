@@ -169,5 +169,5 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str] | None:
         ua += ", серед них " + ", ".join(named)
     if visitors:
         en += ", passing a malicious payload to their visitors"
-        ua += ", що передає шкідливе навантаження відвідувачам"
+        ua += ", що передає шкідливий код відвідувачам"
     return en + ".", ua + "."

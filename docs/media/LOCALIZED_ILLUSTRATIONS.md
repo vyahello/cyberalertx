@@ -104,6 +104,8 @@ Context decides some words (never one blanket replacement):
 - ARRESTED: ЗАТРИМАНО (police took suspects into custody); ЗААРЕШТОВАНО only
   when the sources describe a formal arrest (remand, a court's custody order,
   "заарештував", "запобіжний захід") (`labels.arrest_key`).
+- NOTICE OF SUSPICION (Ukrainian «повідомлення про підозру»): ПІДОЗРА on the
+  UA image, never ОБВИНУВАЧЕНО, which stays for a real indictment (O100).
 - Source qualifiers are never dropped: "40 Irish credit unions" -> "40
   ірландських кредитних спілок", the adjective agreeing with the noun and the
   number (`labels.qualified`). A qualifier not in `labels.QUALIFIERS` raises

@@ -131,20 +131,20 @@ AVOID = (
 _SCENE = {
     "android": ("a modern smartphone", "сучасний смартфон"),
     "ios": ("a modern smartphone", "сучасний смартфон"),
-    "telegram": ("a messaging app conversation on a smartphone, shown abstractly", "розмова в месенджері на смартфоні, абстрактно"),
+    "telegram": ("a messaging app conversation on a smartphone, shown abstractly", "схематична розмова в месенджері на смартфоні"),
     "linux": ("a rack of servers in a data centre", "стійка серверів у дата-центрі"),
     "windows": ("a desktop workstation", "робоча станція"),
     "wordpress": ("a website publishing system on a web server", "система публікації сайту на вебсервері"),
     "cisco": ("enterprise network appliances: routers and VPN gateways at the network edge", "мережеве обладнання: маршрутизатори й VPN-шлюзи на межі мережі"),
-    "chrome": ("a web browser window frame without readable content", "вікно браузера без читабельного вмісту"),
-    "safari": ("a web browser window frame without readable content", "вікно браузера без читабельного вмісту"),
+    "chrome": ("a web browser window frame without readable content", "вікно браузера без розбірливого тексту"),
+    "safari": ("a web browser window frame without readable content", "вікно браузера без розбірливого тексту"),
     "outlook": ("a workplace email and collaboration system", "корпоративна пошта й робочі застосунки"),
     "microsoft 365": ("a workplace email and collaboration system", "корпоративна пошта й робочі застосунки"),
     "slack": ("a workplace collaboration system", "робочий застосунок для спільної роботи"),
     "vmware": ("a virtualised data-centre host running many virtual machines", "сервер віртуалізації з багатьма віртуальними машинами"),
     "kubernetes": ("a cluster of containerised services", "кластер контейнерних сервісів"),
     "banking": ("a mobile banking and payment flow", "мобільний банкінг і платежі"),
-    "crypto_users": ("a cryptocurrency wallet and its keys, represented abstractly", "криптогаманець і його ключі, абстрактно"),
+    "crypto_users": ("a cryptocurrency wallet and its keys, represented abstractly", "схематичне зображення криптогаманця та його ключів"),
     "developers": ("a software build pipeline with packages flowing between stages", "конвеєр збирання ПЗ з пакетами між етапами"),
     "sysadmins": ("a server room", "серверна"),
     "enterprise": ("a corporate network connecting offices and servers", "корпоративна мережа офісів і серверів"),
@@ -163,7 +163,7 @@ _ACTION = {
     "breach_confirmed": ("records leaving a breached archive through one opening",
                          "records leaving a breached archive", "записи, що залишають зламаний архів"),
     "breach_unconfirmed": ("an intact archive under inspection, one section highlighted for review; nothing leaving it",
-                           "an archive under inspection, no data shown leaving", "архів під перевіркою, без витоку даних"),
+                           "an archive under inspection, no data shown leaving", "архів, який перевіряють; витоку даних не зображено"),
     "phishing": ("a deceptive message shape leading toward a counterfeit gateway that mimics a genuine one",
                  "a deceptive message leading to a counterfeit gateway", "оманливе повідомлення, що веде до підробленого входу"),
     "scam": ("a counterfeit storefront and payment path beside the genuine one, subtly wrong",
@@ -173,7 +173,7 @@ _ACTION = {
     "botnet": ("many small connected devices pulsing in unison, directed by one hidden node",
                "many devices directed by one hidden node", "багато пристроїв під керуванням одного прихованого вузла"),
     "disrupted": ("dismantled infrastructure: severed links and powered-down nodes",
-                  "dismantled attacker infrastructure", "демонтована інфраструктура зловмисників"),
+                  "dismantled attacker infrastructure", "ліквідована інфраструктура зловмисників"),
     "script_injection": ("a tampered third-party script inside a website, carried out to visitors' phones and laptops",
                          "a tampered third-party script spreading from a website to visitors' devices",
                          "підмінений сторонній скрипт, що поширюється із сайту на пристрої відвідувачів"),
@@ -350,7 +350,7 @@ _CATEGORY_SCENE = {"ransomware": "server_room", "breach": "corporate", "data lea
 _KIND_ALT = {
     "phone": ("a smartphone", "смартфон"), "rack": ("server racks", "серверні стійки"),
     "server_room": ("a server room", "серверна"), "workstation": ("a desktop computer", "настільний комп'ютер"),
-    "web": ("a web server and a site", "вебсервер і сайт"), "network_edge": ("network edge appliances", "мережеве обладнання на межі мережі"),
+    "web": ("a web server and a site", "вебсервер і сайт"), "network_edge": ("network edge appliances", "периметрове мережеве обладнання"),
     "browser": ("a web browser", "браузер"), "mail": ("an email and collaboration system", "пошта й робочі застосунки"),
     "vm": ("a virtualisation host", "сервер віртуалізації"), "containers": ("containerised services", "контейнерні сервіси"),
     "payments": ("a payment flow", "платіжний процес"), "wallet": ("a cryptocurrency wallet", "криптогаманець"),
@@ -407,7 +407,7 @@ def visual_brief(story: Any) -> tuple[Any, dict[str, str], str]:
     # Only the primary scene is drawn (svg_art.render_svg), so only it is described.
     where = [_KIND_ALT[brief.scene]] if brief.scene != "core" and brief.scene in _KIND_ALT else []
     alt = {"en": f"Illustration: {alt_en}" + (f", with {' and '.join(w[0] for w in where)}" if where else "") + ".",
-           "ua": f"Ілюстрація: {alt_ua}" + (f"; {', '.join(w[1] for w in where)}" if where else "") + "."}
+           "ua": f"Ілюстрація: {alt_ua}" + (f"; на тлі — {', '.join(w[1] for w in where)}" if where else "") + "."}
     return brief, alt, h
 
 

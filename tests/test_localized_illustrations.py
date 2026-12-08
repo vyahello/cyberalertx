@@ -193,7 +193,7 @@ def test_the_drupal_image_reads_ukrainian() -> None:
 
 def test_kev_catalogue_rows_and_more_row() -> None:
     ua = labels(build("adv_kev").for_locale("ua"))
-    assert "Каталог вразливостей, які вже експлуатують" in ua and "+6 ще" in ua and ua.count("додано") == 4
+    assert "Каталог вразливостей, які вже експлуатують" in ua and "і ще 6" in ua and ua.count("додано") == 4
     assert "CISA KEV" in ua
 
 
@@ -435,7 +435,7 @@ def test_the_nine_remaining_scenes_are_localized() -> None:
     ("police_case", ["УГРУПОВАННЯ ВИМАГАЧІВ", "ЗАТРИМАНО", "Влада України + ФБР", "ПОНАД 40,5\u00a0млн\u00a0дол.",
                      "викупу"]),
     ("police_seize", ["ВИЛУЧЕНО", "LummaStealer", "6,4 млн", "викрадених логінів"]),
-    ("court_years", ["ТЕРМІН УВ'ЯЗНЕННЯ", "6 років", "ЗАСУДЖЕНО"]),
+    ("court_years", ["СТРОК УВ'ЯЗНЕННЯ", "6 років", "ЗАСУДЖЕНО"]),
     ("court_upto", ["ЗАГРОЖУЄ ДО", "21 року", "ЕКСТРАДОВАНО"]),
     ("court_gavel", ["У СУДІ", "ОБВИНУВАЧЕНО"]),
     ("eos", ["ПІДТРИМКУ ПРИПИНЕНО", "SonicWall", "Брандмауери Gen 6", "без оновлень безпеки", "списати й замінити"]),
@@ -444,7 +444,7 @@ def test_the_nine_remaining_scenes_are_localized() -> None:
     ("ai_tool", ["ПЕНТЕСТ", "ARTEX", "ПОПЕРЕДЖЕННЯ ФБР", "ШІ-інструмент для пентестів", "використовують для зламу",
                  "корпоративних мереж"]),
     ("recap", ["Chrome", "0-DAY", "Сайти", "ЗЛАМАНО", "Пароль", "ЗА ЗАМОВЧУВАННЯМ", "Роботи", "ЗА ЗАМОВЧУВАННЯМ"]),
-    ("hpc", ["ВИМКНЕНО", "після порушення безпеки"]),
+    ("hpc", ["ВИМКНЕНО", "після зламу"]),
     ("mfa", ["Microsoft", "пароль + MFA"]),
     ("dev_ext", ["МАРКЕТПЛЕЙС OPENVSX", "Claude Code", "розширення", "ТРОЯНІЗОВАНО", "вміст у повідомленнях не описано",
                  "ВИДАНО", "Anthropic"]),
@@ -605,7 +605,37 @@ def test_a_missing_label_fails_loudly() -> None:
     with pytest.raises(L.MissingLabel):
         L.tr("SOMETHING NEW", "ua")
     assert L.tr("SOMETHING NEW", "en") == "SOMETHING NEW"
-    assert L.tr("+3 more", "ua") == "+3 ще" and L.tr("SSO", "ua") == "SSO"
+    assert L.tr("+3 more", "ua") == "і ще 3" and L.tr("SSO", "ua") == "SSO"
+
+
+def test_a_notice_of_suspicion_is_never_drawn_as_charged() -> None:
+    """A Ukrainian повідомлення про підозру is not an indictment: the UA tape reads ПІДОЗРА
+    (the English image keeps its word)."""
+    b = B.build(story("Кіберполіція та СБУ повідомили про підозру учасникам хакерського угруповання",
+                      "Кіберполіція та СБУ повідомили про підозру трьом учасникам хакерського угруповання.",
+                      key="s:suspicion", category="other"))
+    assert b.scene == "police_takedown" and "CHARGED" in labels(b)
+    ua = labels(b.for_locale("ua"))
+    assert "ПІДОЗРА" in ua and "ОБВИНУВАЧЕНО" not in ua
+    assert "«підозра»" in B.alt_text(b.for_locale("ua"))["ua"]
+    assert "ОБВИНУВАЧЕНО" in labels(build("court_gavel").for_locale("ua"))     # a real indictment stays
+
+
+def test_a_counted_noun_without_a_figure_is_nominative() -> None:
+    assert L.bare("accounts", "ua") == "акаунти" and L.bare("accounts", "en") == "accounts"
+    assert L.count("accounts", "5", "ua") == "акаунтів"                        # after a number: genitive
+
+
+def test_court_alt_strokes_agree_with_the_number() -> None:
+    from cyberalertx.media.v4.scenes.court_case import _LEAKED_VIDEOS, _STROKES, _ua_count
+    assert [_ua_count(n, _STROKES) for n in ("1", "3", "6", "21")] == ["1 риска", "3 риски", "6 рисок", "21 риска"]
+    assert _ua_count("", _LEAKED_VIDEOS) == "злиті відео" and _ua_count("2", _LEAKED_VIDEOS) == "2 злиті відео"
+
+
+def test_reviewed_wording_dec_2026() -> None:
+    assert L.tr("EXPLOITED FLAG", "ua") == "ВЖЕ АТАКУЮТЬ" and L.tr("GUILTY PLEA", "ua") == "ВИЗНАННЯ ВИНИ"
+    assert L.tr("PRISON SENTENCE", "ua") == "СТРОК УВ'ЯЗНЕННЯ" and L.tr("after a security breach", "ua") == "після зламу"
+    assert L.count("retailers", "5", "ua") == "ритейлерів"
 
 
 def test_figures_keep_their_number_and_change_only_the_unit() -> None:
