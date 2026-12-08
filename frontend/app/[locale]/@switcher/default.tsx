@@ -1,4 +1,5 @@
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { SwitcherSlot } from "@/components/layout/SwitcherSlot";
 import { isLocale } from "@/lib/types";
 
 /**
@@ -11,5 +12,9 @@ import { isLocale } from "@/lib/types";
  */
 export default async function SwitcherDefault({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  return isLocale(locale) ? <LanguageSwitcher lang={locale} /> : null;
+  return isLocale(locale) ? (
+    <SwitcherSlot>
+      <LanguageSwitcher lang={locale} />
+    </SwitcherSlot>
+  ) : null;
 }

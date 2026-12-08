@@ -46,7 +46,8 @@ export function Header({ lang, switcher }: { lang: Locale; switcher?: React.Reac
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-line lg:block" />
           {/* From the layout's `@switcher` slot: on an article it knows which
               editions exist. Falls back to the plain switcher. */}
-          {switcher ?? <LanguageSwitcher lang={lang} />}
+          {/* Alone in a box-less wrapper so the slot has no sibling: see SwitcherSlot. */}
+          <div className="contents">{switcher ?? <LanguageSwitcher lang={lang} />}</div>
           <MobileMenu lang={lang} />
         </div>
       </div>

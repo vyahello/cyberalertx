@@ -1,4 +1,5 @@
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { SwitcherSlot } from "@/components/layout/SwitcherSlot";
 import { articleView, getArticle } from "@/lib/article";
 import { isLocale, type Locale } from "@/lib/types";
 
@@ -37,5 +38,9 @@ export default async function ArticleSwitcher({
   } catch {
     // The page itself reports the failure.
   }
-  return <LanguageSwitcher lang={locale} available={available} forPath={`/${locale}/threat/${id}`} />;
+  return (
+    <SwitcherSlot>
+      <LanguageSwitcher lang={locale} available={available} forPath={`/${locale}/threat/${id}`} />
+    </SwitcherSlot>
+  );
 }
