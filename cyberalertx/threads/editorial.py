@@ -337,7 +337,10 @@ _UA_FORMS = {
     "British": "британськ", "UK": "Британ", "US": "США", "USA": "США", "United States": "США",
     "America": "Америк", "American": "американськ", "Europe": "Європ", "European": "європейськ",
     "Netherlands": "Нідерланд", "Dutch": "нідерландськ", "Poland": "Польщ", "Canada": "Канад",
-    "Australia": "Австралі", "Asia": "Азі", "Taiwan": "Тайван", "Taiwanese": "тайванськ", "Korea": "Коре", "North": "Північн", "South": "Півден", "DPRK": "КНДР",
+    "Australia": "Австралі", "Australian": "австралійськ", "Canadian": "канадськ", "Polish": "польськ",
+    "Spanish": "іспанськ", "Italian": "італійськ", "Indian": "індійськ", "Israeli": "ізраїльськ",
+    "Iranian": "іранськ", "Korean": "корейськ", "South Korea": "Південн", "South Korean": "південнокорейськ",
+    "Singaporean": "сінгапурськ", "Belarus": "Білорус", "Belarusian": "білоруськ", "Asia": "Азі", "Taiwan": "Тайван", "Taiwanese": "тайванськ", "Korea": "Коре", "North": "Північн", "South": "Півден", "DPRK": "КНДР",
     "North Korea": "Північн", "North Korean": "північнокорейськ", "Iran": "Іран", "Israel": "Ізраїл",
     "India": "Інді", "Singapore": "Сінгапур", "Spain": "Іспані", "Italy": "Італі",
     "FBI": "ФБР", "Europol": "Європол", "Interpol": "Інтерпол", "EU": "ЄС", "NATO": "НАТО",
@@ -468,8 +471,9 @@ _LABEL_WORDS = {"SECURITY", "ADVISORY", "EXPLOITED", "PATCH", "PATCHED", "PATCHI
 
 
 #: A catalogue image's overflow row, as its alt text quotes it: "a row reading '+6 more'" /
-#: "рядок «+6 more»" (media/v4/scenes/vuln_advisory.py: the source's total minus the rows drawn).
-_OVERFLOW = re.compile(r"['«]\+(\d+) more['»]")
+#: "рядок «+6 more»", or «і ще 6» on a UA-drawn image (media/v4/labels.py) - the source's
+#: total minus the rows drawn (media/v4/scenes/vuln_advisory.py).
+_OVERFLOW = re.compile(r"['«](?:\+(\d+) more|і ще (\d+))['»]")
 
 
 def _without_overflow(alt: str, allowed: set[str], source_cves: int) -> str:
@@ -480,9 +484,32 @@ def _without_overflow(alt: str, allowed: set[str], source_cves: int) -> str:
     listed = len(_cves(alt))
 
     def strip(m: re.Match[str]) -> str:
-        total = int(m.group(1)) + listed
+        total = int(m.group(1) or m.group(2)) + listed
         return "''" if listed and (str(total) in allowed or total == source_cves) else m.group(0)
     return _OVERFLOW.sub(strip, alt)
+
+
+#: Places in the shared plain-word list (media/v4/consistency.py): plain for the
+#: image's own checks, but an image that names a place the source does not is refused.
+_PLACES = {"EU", "UAE", "UK", "UN", "US", "USA"}
+
+_ABBREVIATED = re.compile(r"^\s*([^()]+?)\s*\(([^()]+)\)\s*$")
+
+
+def _declared_pairs(names: Any) -> list[tuple[str, str]]:
+    """The writer's EN/UA name pairs. A pair written as "short (full)" on both
+    sides - 'CISA (US Cybersecurity and Infrastructure Security Agency)' /
+    'CISA (Агентство з кібербезпеки та безпеки інфраструктури США)' - also
+    stands for its two halves, because the post writes them apart ("CISA, the
+    US Cybersecurity ... Agency" / "CISA, Агентство ... США"). Each half is
+    still compared with its own counterpart, never with the other half."""
+    out: list[tuple[str, str]] = []
+    for n in names:
+        out.append((n.en, n.ua))
+        me, mu = _ABBREVIATED.match(n.en), _ABBREVIATED.match(n.ua)
+        if me and mu:
+            out += [(me.group(1), mu.group(1)), (me.group(2), mu.group(2))]
+    return out
 
 
 def image_problems(ev: Evidence) -> list[str]:
@@ -499,8 +526,10 @@ def image_problems(ev: Evidence) -> list[str]:
             continue                      # names are checked on the EN alt (UA keeps Latin names identical)
         # The renderer's own quoted labels ('EXPLOITATION', 'COMPROMISE CONFIRMED') are not names.
         from ..media.v4.alt_labels import without_labels
+        from ..media.v4.consistency import PLAIN_WORDS   # what a scene draws ("a DIN rail"), not a name
         for name in sorted(_latin_names(without_labels(re.sub(r"^\S+:\s*", "", alt)))):
-            if name.upper() in _LABEL_WORDS or all(w in _LABEL_WORDS for w in name.upper().split()):
+            if name.upper() in _LABEL_WORDS or all(w in _LABEL_WORDS for w in name.upper().split()) \
+                    or (name in PLAIN_WORDS and name not in _PLACES):
                 continue
             if _norm_text(name) not in ref_l:
                 out.append(f"{loc} image alt text names '{name}', which the source does not")
@@ -644,7 +673,7 @@ def check(draft: DraftResponse, ev: Evidence, *, url: str = SAMPLE_URL) -> Revie
         p["equivalence"].append(f"numbers differ: EN {sorted(ne)} vs UA {sorted(nu)}")
     if _cves(texts["en"]) != _cves(texts["ua"]):
         p["equivalence"].append("CVE ids differ between EN and UA")
-    pairs = [(n.en, n.ua) for n in draft.names]
+    pairs = _declared_pairs(draft.names)
     for name in _latin_names(texts["en"]):
         declared = [u for e, u in pairs if _norm_text(name) in _norm_text(e)]
         ua_forms = [name] + ([_UA_FORMS[name]] if name in _UA_FORMS else [])

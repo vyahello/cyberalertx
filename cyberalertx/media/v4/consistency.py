@@ -33,8 +33,9 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _NAME = re.compile(r"(?<![\w'])[A-Z][A-Za-z0-9]*(?:[.+-][A-Za-z0-9]+)*")
 _COUNT_CLAIM = re.compile(r"\bnumbers? of\b|\bcounts?\b|\bfigures?\b|\btotal\b|кількіст|цифр", re.I)
 #: Capitalised words that describe, not name ("Illustration: ...", "a USB
-#: flash drive", "a DIN rail"). The O54 generic terms can never be names.
-_PLAIN = {"Illustration", "Ілюстрація", "Photograph", "Фотографія", "DIN"} | set(GENERIC_TERMS)
+#: flash drive", "a DIN rail"). The O54 generic terms can never be names. The
+#: Threads image gate (`threads.editorial.image_problems`) reads the same set.
+PLAIN_WORDS = {"Illustration", "Ілюстрація", "Photograph", "Фотографія", "DIN"} | set(GENERIC_TERMS)
 #: The photo credit of a library image names its author and licence, not
 #: something in the picture.
 _CREDIT = re.compile(r"\s(?:Photo|Фото):.*$", re.S)
@@ -76,7 +77,7 @@ def check(alt: Mapping[str, str], labels: Iterable[str], subjects: Iterable[str]
                 problems.append(f"{loc}: quoted label '{label}' is not drawn")
         for m in _NAME.finditer(body):
             name = m.group(0)
-            if name in _PLAIN or (loc == "en" and m.start() == 0):
+            if name in PLAIN_WORDS or (loc == "en" and m.start() == 0):
                 continue
             if not re.search(r"(?<!\w)" + re.escape(name.lower()) + r"(?!\w)", visible) \
                     and name.lower() not in allowed:

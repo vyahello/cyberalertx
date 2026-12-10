@@ -1,0 +1,403 @@
+{
+ "s:c91bdca57005f2": {
+  "evidence": {
+   "article_id": "e0730224fe35111a",
+   "outlet": "BleepingComputer",
+   "headline": "Monash IVF data breach exposes fertility, patient data",
+   "text": "Australian healthcare company Monash IVF Group said hackers breached its network and stole health and fertility treatment information about some of its patients. [...]",
+   "url": "https://www.bleepingcomputer.com/news/security/monash-ivf-data-breach-exposes-fertility-patient-data/",
+   "published_at": "2026-12-06T13:13:25+00:00",
+   "edition_titles": [
+    "Hackers stole fertility treatment records from Australia's Monash IVF",
+    "Monash IVF повідомила, що хакери викрали дані пацієнтів про лікування безпліддя"
+   ],
+   "image_alt": {
+    "en": "Illustration: an opened envelope with customer record cards rising out of it, addressed from Monash IVF, 'customer data'.",
+    "ua": "Ілюстрація: відкритий конверт, з якого виходять картки записів клієнтів від Monash IVF, «дані клієнтів»."
+   },
+   "signals": {
+    "exploitation": "attacks_observed",
+    "compromise": "confirmed"
+   }
+  },
+  "draft": {
+   "status": "reported_incident",
+   "en": {
+    "hook": "Health and fertility treatment data was stolen from an Australian healthcare company's network.",
+    "what": "Monash IVF Group says hackers breached its network and stole patient information.",
+    "why": "Monash IVF Group says the stolen information concerns some of its patients, not all of them.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "Дані про здоров'я та лікування безпліддя викрали з мережі австралійської медичної компанії.",
+    "what": "Monash IVF Group заявила, що зловмисники проникли в її мережу й викрали дані пацієнтів.",
+    "why": "За словами Monash IVF Group, ідеться про частину пацієнтів, а не про всіх.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "Monash IVF Group is an Australian healthcare company.",
+     "claim_ua": "Monash IVF Group — австралійська медична компанія.",
+     "quote": "Australian healthcare company Monash IVF Group"
+    },
+    {
+     "claim_en": "Monash IVF Group says hackers breached its network.",
+     "claim_ua": "Monash IVF Group заявила, що зловмисники проникли в її мережу.",
+     "quote": "Monash IVF Group said hackers breached its network"
+    },
+    {
+     "claim_en": "According to the company, the attackers stole health and fertility treatment information.",
+     "claim_ua": "За словами компанії, зловмисники викрали дані про здоров'я та лікування безпліддя.",
+     "quote": "stole health and fertility treatment information"
+    },
+    {
+     "claim_en": "The company says the stolen information concerns some of its patients.",
+     "claim_ua": "Компанія заявила, що йдеться про частину її пацієнтів.",
+     "quote": "about some of its patients"
+    }
+   ],
+   "names": [
+    {
+     "en": "Monash IVF Group",
+     "ua": "Monash IVF Group"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "What notification and support obligations apply under Australian rules when fertility treatment records are stolen?",
+    "ua": "Які зобов'язання щодо сповіщення та підтримки пацієнтів діють за австралійськими правилами, коли викрадено дані про лікування безпліддя?"
+   },
+   "omitted": "The source text is cut off. It gives no number of affected patients, no intrusion method, no attacker identity, no breach dates and no steps for patients, so the post does not include them. The word 'confirmed' was removed: the source reports only what the company said."
+  },
+  "digest": "b3614ab6ef9bf9aa"
+ },
+ "s:fb4ee85fdeed34": {
+  "evidence": {
+   "article_id": "c37e32ce8003f8e2",
+   "outlet": "BleepingComputer",
+   "headline": "CISA orders feds to mitigate exploited Exchange flaw by Thursday",
+   "text": "The US Cybersecurity and Infrastructure Security Agency (CISA) ordered government agencies on Monday to mitigate an actively exploited Exchange Server flaw. [...]",
+   "url": "https://www.bleepingcomputer.com/news/security/cisa-orders-feds-to-mitigate-exploited-exchange-flaw-by-thursday/",
+   "published_at": "2026-12-08T09:35:20+00:00",
+   "edition_titles": [
+    "Microsoft Exchange Server flaw under attack, US agencies told to fix by Thursday",
+    "Сервери Microsoft Exchange атакують, CISA вимагає від відомств США захисту до четверга"
+   ],
+   "image_alt": {
+    "en": "Illustration: a security advisory for Exchange, marked 'EXPLOITED'.",
+    "ua": "Ілюстрація: попередження про безпеку для Exchange з позначкою «ЕКСПЛУАТАЦІЮ ПІДТВЕРДЖЕНО»."
+   },
+   "signals": {
+    "exploitation": "confirmed",
+    "compromise": ""
+   }
+  },
+  "draft": {
+   "status": "exploited_in_the_wild",
+   "en": {
+    "hook": "Attackers are already exploiting an Exchange Server flaw, and CISA has set a short deadline.",
+    "what": "CISA, the US Cybersecurity and Infrastructure Security Agency, ordered government agencies on Monday to mitigate the Exchange Server flaw.",
+    "why": "US federal agencies must complete the Exchange Server mitigation by Thursday.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "Зловмисники вже використовують вразливість в Exchange Server, і CISA дала відомствам мало часу.",
+    "what": "CISA, Агентство з кібербезпеки та безпеки інфраструктури США, у понеділок наказало державним відомствам захистити Exchange Server від цієї вразливості.",
+    "why": "Федеральні відомства США мають завершити захист Exchange Server до четверга.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "CISA ordered US government agencies on Monday to mitigate an Exchange Server flaw.",
+     "claim_ua": "CISA у понеділок наказала державним відомствам США захистити Exchange Server від вразливості.",
+     "quote": "The US Cybersecurity and Infrastructure Security Agency (CISA) ordered government agencies on Monday to mitigate an actively exploited Exchange Server flaw."
+    },
+    {
+     "claim_en": "The Exchange Server flaw is actively exploited.",
+     "claim_ua": "Зловмисники активно використовують вразливість в Exchange Server.",
+     "quote": "an actively exploited Exchange Server flaw"
+    },
+    {
+     "claim_en": "Federal agencies must mitigate the flaw by Thursday.",
+     "claim_ua": "Федеральні відомства мають усунути загрозу до четверга.",
+     "quote": "CISA orders feds to mitigate exploited Exchange flaw by Thursday"
+    }
+   ],
+   "names": [
+    {
+     "en": "CISA (US Cybersecurity and Infrastructure Security Agency)",
+     "ua": "CISA (Агентство з кібербезпеки та безпеки інфраструктури США)"
+    },
+    {
+     "en": "Exchange Server",
+     "ua": "Exchange Server"
+    },
+    {
+     "en": "US",
+     "ua": "США"
+    },
+    {
+     "en": "Monday",
+     "ua": "понеділок"
+    },
+    {
+     "en": "Thursday",
+     "ua": "четвер"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "For on-premises Exchange deployments, which interim mitigations can teams apply quickly when a flaw is already exploited and the deadline is short?",
+    "ua": "Які тимчасові заходи захисту можна швидко застосувати до локальних розгортань Exchange, коли вразливість уже використовують, а часу мало?"
+   },
+   "omitted": "The available source text is truncated. It gives no CVE id, affected versions, attack method, fix or mitigation steps, and it does not say who is exploiting the flaw. All of these were left out."
+  },
+  "digest": "08581e4bc3c2268a"
+ },
+ "s:7ae9d90ca72382": {
+  "evidence": {
+   "article_id": "30859d0c96536c9a",
+   "outlet": "CISA Alerts",
+   "headline": "Siemens Industrial Edge",
+   "text": "View CSAF Summary Siemens is currently assessing the impact of NGINX2Root (CVE-2026-123007, CVE-2026-123633, CVE-2026-123634, CVE-2026-121810, CVE-2026-113425) on Industrial Edge. Siemens is preparing fixes and recommends specific mitigations for products where fixes are not or not yet available. The following versions of Siemens Industrial Edge are affected: Industrial Edge Cloud Device (IECD) vers:all/* (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634) Industrial Edge Device Kit - arm64 vers:all/* (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634) Industrial Edge Device Kit - x86-64 vers:all/* (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634) Industrial Edge Hub vers:all/* () Industrial Edge Management Cloud vers:all/* () Industrial Edge Management Pro V1 vers:all/* () Industrial Edge Management Pro V2 vers:all/* () Industrial Edge Management Virtual vers:all/* () Industrial Edge Own Device (IEOD) vers:all/* (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634) Industrial Edge Virtual Device (IEVD) vers:all/* (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634) CVSS Vendor Equipment v3 8.1 Siemens Industrial Edge Cloud Device (IECD) 2 Vulnerabilities Use After Free, Integer Underflow (Wrap or Wraparound) Background Critical Infrastructure Sectors: Critical Manufacturing Countries/Areas Deployed: Worldwide Company Headquarters Location: Germany Vulnerabilities Expand All + CVE-2026-113425 When NGINX Plus or NGINX Open Source is configured as a mail proxy, undisclosed traffic can cause a use-after-free in an nginx worker process. Additionally, attackers can execute code on systems with Address Space Layout Randomization (ASLR) disabled or when the attacker can bypass ASLR. Impact: A remote unauthenticated attacker may crash an nginx worker process or corrupt its memory, disrupting service. Remote code execution is a potential impact. There is no control plane exposure; this is a data plane issue only. Note: Software versions which have reached End of Technical Support (EoTS) are not evaluated. Read More 5 Affected Products Industrial Edge Cloud Device (IECD) Product Status: known_affected, known_not_affected Remediations None available Currently no fix is available Industrial Edge Virtual Device (IEVD) Product Status: known_affected, known_not_affected Remediations None available Currently no fix is available Industrial Edge Device Kit - arm64 Product Status: known_affected, known_not_affected Remediations None available Currently no fix is available Industrial Edge Device Kit - x86-64 Product Status: known_affected, known_not_affected Remediations None available Currently no fix is available Industrial Edge Own Device (IEOD) Product Status: known_affected, known_not_affected Remediations None available Currently no fix is available Additional Metrics Relevant CWE: CWE-416 Use ",
+   "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-342-06",
+   "published_at": "2026-12-08T10:00:00+00:00",
+   "edition_titles": [
+    "Siemens factory edge devices exposed to NGINX flaws with no fix yet",
+    "Siemens попередила про вразливості nginx у пристроях Industrial Edge, виправлень ще немає"
+   ],
+   "image_alt": {
+    "en": "Illustration: industrial controller hardware on a DIN rail, with the advisory's identifier CVE-2026-113425."
+   },
+   "signals": {
+    "exploitation": "not_reported",
+    "compromise": ""
+   }
+  },
+  "draft": {
+   "status": "vulnerability_disclosed",
+   "en": {
+    "hook": "NGINX2Root: 5 nginx CVEs affect all versions of 5 Siemens Industrial Edge device products.",
+    "what": "Siemens is still assessing the impact on Industrial Edge. No fix is available yet; Siemens is preparing fixes.",
+    "why": "CVE-2026-113425 applies when nginx is configured as a mail proxy. A remote unauthenticated attacker may crash an nginx worker, and run code if ASLR is disabled or bypassed.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "NGINX2Root: 5 CVE у nginx зачіпають усі версії 5 продуктів Siemens Industrial Edge.",
+    "what": "Siemens ще оцінює наслідки для Industrial Edge і готує виправлення. Поки що виправлень немає.",
+    "why": "CVE-2026-113425 стосується nginx, налаштованого як поштовий проксі. Віддалений зловмисник без автентифікації може аварійно завершити робочий процес nginx. Якщо ASLR вимкнено або обійдено, він може виконати код.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "Siemens is assessing the impact of NGINX2Root, which covers 5 CVEs, on Industrial Edge.",
+     "claim_ua": "Siemens оцінює, як NGINX2Root (5 CVE) впливає на Industrial Edge.",
+     "quote": "Siemens is currently assessing the impact of NGINX2Root (CVE-2026-123007, CVE-2026-123633, CVE-2026-123634, CVE-2026-121810, CVE-2026-113425) on Industrial Edge."
+    },
+    {
+     "claim_en": "Siemens is preparing fixes.",
+     "claim_ua": "Siemens готує виправлення.",
+     "quote": "Siemens is preparing fixes and recommends specific mitigations for products where fixes are not or not yet available."
+    },
+    {
+     "claim_en": "All versions of 5 device products are affected by all 5 CVEs: IECD, IEVD, IEOD and the arm64 and x86-64 Device Kits.",
+     "claim_ua": "Усі версії 5 продуктів (IECD, IEVD, IEOD, Device Kit для arm64 і x86-64) мають усі 5 вразливостей.",
+     "quote": "Industrial Edge Cloud Device (IECD) vers:all/* (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634)"
+    },
+    {
+     "claim_en": "No fix is currently available.",
+     "claim_ua": "Виправлень поки немає.",
+     "quote": "Currently no fix is available"
+    },
+    {
+     "claim_en": "CVE-2026-113425 applies when nginx is configured as a mail proxy and causes a use-after-free.",
+     "claim_ua": "CVE-2026-113425 стосується nginx, налаштованого як поштовий проксі, і спричиняє use-after-free.",
+     "quote": "When NGINX Plus or NGINX Open Source is configured as a mail proxy, undisclosed traffic can cause a use-after-free in an nginx worker process."
+    },
+    {
+     "claim_en": "A remote unauthenticated attacker may crash an nginx worker process.",
+     "claim_ua": "Віддалений зловмисник без автентифікації може аварійно завершити робочий процес nginx.",
+     "quote": "A remote unauthenticated attacker may crash an nginx worker process or corrupt its memory, disrupting service."
+    },
+    {
+     "claim_en": "Code execution is possible if ASLR is disabled or bypassed.",
+     "claim_ua": "Якщо ASLR вимкнено або обійдено, можливе виконання коду.",
+     "quote": "attackers can execute code on systems with Address Space Layout Randomization (ASLR) disabled or when the attacker can bypass ASLR"
+    }
+   ],
+   "names": [
+    {
+     "en": "Siemens",
+     "ua": "Siemens"
+    },
+    {
+     "en": "Industrial Edge",
+     "ua": "Industrial Edge"
+    },
+    {
+     "en": "NGINX2Root",
+     "ua": "NGINX2Root"
+    },
+    {
+     "en": "nginx",
+     "ua": "nginx"
+    },
+    {
+     "en": "Industrial Edge Cloud Device (IECD)",
+     "ua": "Industrial Edge Cloud Device (IECD)"
+    },
+    {
+     "en": "Industrial Edge Virtual Device (IEVD)",
+     "ua": "Industrial Edge Virtual Device (IEVD)"
+    },
+    {
+     "en": "Industrial Edge Own Device (IEOD)",
+     "ua": "Industrial Edge Own Device (IEOD)"
+    },
+    {
+     "en": "Industrial Edge Device Kit",
+     "ua": "Industrial Edge Device Kit"
+    },
+    {
+     "en": "CISA",
+     "ua": "CISA"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "How many Industrial Edge deployments actually run nginx as a mail proxy, the condition CVE-2026-113425 requires?",
+    "ua": "У скількох розгортаннях Industrial Edge nginx справді працює як поштовий проксі, тобто в умовах, яких потребує CVE-2026-113425?"
+   },
+   "omitted": "CVSS v3 score 8.1 listed for IECD (2 vulnerabilities: use-after-free and integer underflow); the specific mitigations Siemens recommends are not detailed in the source text, so no advice is given; Industrial Edge Hub, Management Cloud, Management Pro V1/V2 and Management Virtual are listed with no CVEs attached; CVE-2026-113425 is a data plane issue only with no control plane exposure; deployed worldwide in the Critical Manufacturing sector; the source does not report exploitation; details of the other 4 CVEs are not in the excerpt."
+  },
+  "digest": "532bd9426f8fb25a"
+ },
+ "s:53ac84f652fb05": {
+  "evidence": {
+   "article_id": "c7da010ead1f8a49",
+   "outlet": "CISA Alerts",
+   "headline": "CISA Adds Six Known Exploited Vulnerabilities to Catalog",
+   "text": "CISA has added six new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog , based on evidence of active exploitation. CVE-2026-23871 Meta Platforms WhatsApp Improper Input Validation Vulnerability CVE-2026-52910 Linux Kernel BPF Reuseport Race Condition Vulnerability CVE-2026-131530 Cisco Secure Email Gateway Improper Neutralization of Directives in Dynamically Evaluated Code Vulnerability CVE-2026-142748 Microsoft .NET Framework Code Injection Vulnerability CVE-2026-144435 F5 AI Guardrails and Red Team Server-Side Request Forgery Vulnerability CVE-2026-145717 F5 BIG-IP APM Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection') Vulnerability These types of vulnerabilities are a frequent attack vector for malicious cyber actors and pose significant risks to the federal enterprise. Binding Operational Directive (BOD) 26-04: Prioritizing Security Updates Based on Risk establishes vulnerability management requirements for Federal Civilian Executive Branch (FCEB) agencies. BOD 26-04 reinforces the importance of the KEV Catalog and requires federal agencies to prioritize rapid remediation of high-risk vulnerabilities, specifically those identified by Common Vulnerabilities and Exposures (CVEs) listed in CISA’s KEV Catalog on publicly exposed assets that grant total control of the asset post-exploitation, while deferring action for lower-risk vulnerabilities. BOD 26-04 further establishes basic expectations for when agencies must check whether threat actors compromised the system before the patch was applied. While BOD 26-04 applies only to FCEB agencies, CISA encourages all organizations to adopt risk-based vulnerability management and prioritize remediation of KEV Catalog vulnerabilities . CISA will continue to add vulnerabilities to the catalog that meet the specified criteria . Aware of an exploited vulnerability not currently listed in the KEV Catalog? Submit it for potential addition through CISA’s KEV Nomination Form . Potential KEV additions must have a CVE ID, evidence of exploitation, and clear mitigation guidance.",
+   "url": "https://www.cisa.gov/news-events/alerts/2026/12/09/cisa-adds-six-known-exploited-vulnerabilities-catalog",
+   "published_at": "2026-12-09T10:00:00+00:00",
+   "edition_titles": [
+    "WhatsApp, Cisco and F5 flaws are being used in real attacks, CISA says",
+    "Шість уразливостей у WhatsApp, Linux, Cisco та F5 уже використовують в атаках"
+   ],
+   "image_alt": {
+    "en": "Illustration: the CISA KEV catalogue marked 'EXPLOITED', listing CVE-2026-131530, CVE-2026-142748, CVE-2026-144435, CVE-2026-145717, and a row reading '+2 more'.",
+    "ua": "Ілюстрація: каталог CISA KEV із позначкою «ЕКСПЛУАТАЦІЮ ПІДТВЕРДЖЕНО», у ньому CVE-2026-131530, CVE-2026-142748, CVE-2026-144435, CVE-2026-145717 і рядок «і ще 2»."
+   },
+   "signals": {
+    "exploitation": "confirmed",
+    "compromise": ""
+   }
+  },
+  "draft": {
+   "status": "exploited_in_the_wild",
+   "en": {
+    "hook": "CISA has evidence that a vulnerability in F5 BIG-IP APM is being actively exploited.",
+    "what": "The KEV Catalog also gains vulnerabilities in WhatsApp, the Linux kernel, Cisco Secure Email Gateway, Microsoft .NET Framework and F5 AI Guardrails and Red Team.",
+    "why": "BOD 26-04 sets when federal civilian agencies must check whether attackers compromised a system before patching.",
+    "advice": ""
+   },
+   "ua": {
+    "hook": "CISA має докази активного використання вразливості в F5 BIG-IP APM.",
+    "what": "До каталогу KEV також додали вразливості у WhatsApp, ядрі Linux, Cisco Secure Email Gateway, Microsoft .NET Framework та F5 AI Guardrails and Red Team.",
+    "why": "BOD 26-04 визначає, коли федеральні цивільні відомства мають перевіряти, чи не зламали систему до виправлення.",
+    "advice": ""
+   },
+   "facts": [
+    {
+     "claim_en": "CISA added the vulnerabilities to the KEV Catalog based on evidence of active exploitation.",
+     "claim_ua": "CISA додала вразливості до каталогу KEV на підставі доказів активного використання.",
+     "quote": "CISA has added six new vulnerabilities to its Known Exploited Vulnerabilities (KEV) Catalog , based on evidence of active exploitation."
+    },
+    {
+     "claim_en": "F5 BIG-IP APM has an actively exploited vulnerability.",
+     "claim_ua": "Вразливість у F5 BIG-IP APM активно використовують.",
+     "quote": "CVE-2026-145717 F5 BIG-IP APM Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection') Vulnerability"
+    },
+    {
+     "claim_en": "WhatsApp has a vulnerability added to the catalog.",
+     "claim_ua": "До каталогу додали вразливість у WhatsApp.",
+     "quote": "CVE-2026-23871 Meta Platforms WhatsApp Improper Input Validation Vulnerability"
+    },
+    {
+     "claim_en": "The Linux kernel has a vulnerability added to the catalog.",
+     "claim_ua": "До каталогу додали вразливість у ядрі Linux.",
+     "quote": "CVE-2026-52910 Linux Kernel BPF Reuseport Race Condition Vulnerability"
+    },
+    {
+     "claim_en": "Cisco Secure Email Gateway has a vulnerability added to the catalog.",
+     "claim_ua": "До каталогу додали вразливість у Cisco Secure Email Gateway.",
+     "quote": "CVE-2026-131530 Cisco Secure Email Gateway Improper Neutralization of Directives in Dynamically Evaluated Code Vulnerability"
+    },
+    {
+     "claim_en": "Microsoft .NET Framework has a vulnerability added to the catalog.",
+     "claim_ua": "До каталогу додали вразливість у Microsoft .NET Framework.",
+     "quote": "CVE-2026-142748 Microsoft .NET Framework Code Injection Vulnerability"
+    },
+    {
+     "claim_en": "F5 AI Guardrails and Red Team has a vulnerability added to the catalog.",
+     "claim_ua": "До каталогу додали вразливість у F5 AI Guardrails and Red Team.",
+     "quote": "CVE-2026-144435 F5 AI Guardrails and Red Team Server-Side Request Forgery Vulnerability"
+    },
+    {
+     "claim_en": "BOD 26-04 sets when federal civilian agencies must check whether attackers compromised a system before patching.",
+     "claim_ua": "BOD 26-04 визначає, коли федеральні цивільні відомства мають перевіряти, чи не зламали систему до виправлення.",
+     "quote": "BOD 26-04 further establishes basic expectations for when agencies must check whether threat actors compromised the system before the patch was applied."
+    }
+   ],
+   "names": [
+    {
+     "en": "CISA",
+     "ua": "CISA"
+    },
+    {
+     "en": "KEV Catalog",
+     "ua": "каталог KEV"
+    },
+    {
+     "en": "F5 BIG-IP APM",
+     "ua": "F5 BIG-IP APM"
+    },
+    {
+     "en": "WhatsApp",
+     "ua": "WhatsApp"
+    },
+    {
+     "en": "Linux kernel",
+     "ua": "ядро Linux"
+    },
+    {
+     "en": "Cisco Secure Email Gateway",
+     "ua": "Cisco Secure Email Gateway"
+    },
+    {
+     "en": "Microsoft .NET Framework",
+     "ua": "Microsoft .NET Framework"
+    },
+    {
+     "en": "F5 AI Guardrails and Red Team",
+     "ua": "F5 AI Guardrails and Red Team"
+    },
+    {
+     "en": "BOD 26-04",
+     "ua": "BOD 26-04"
+    }
+   ],
+   "audience": "",
+   "advice_quote": "",
+   "discussion_prompt": {
+    "en": "BOD 26-04 asks agencies to check for compromise that happened before a patch. How do you decide when a KEV-listed flaw on an exposed asset needs a compromise assessment, not just a patch?",
+    "ua": "BOD 26-04 вимагає перевіряти, чи не зламали систему до виправлення. За якими ознаками ви вирішуєте, що вразливість із KEV на доступному ззовні активі потребує не лише оновлення, а й перевірки на злам?"
+   },
+   "omitted": "The total count of additions and all CVE ids; the vulnerability types (improper input validation in WhatsApp, BPF reuseport race condition in the Linux kernel, dynamically evaluated code in Cisco Secure Email Gateway, code injection in .NET Framework, server-side request forgery in F5 AI Guardrails and Red Team, eval injection in F5 BIG-IP APM); BOD 26-04's focus on KEV CVEs on publicly exposed assets that grant total control after exploitation, and deferring action on lower-risk vulnerabilities; CISA's encouragement for all organizations to prioritize remediation of KEV vulnerabilities (left out for length); the KEV nomination form and its criteria."
+  },
+  "digest": "295dd9c2758424fa"
+ }
+}
