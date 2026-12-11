@@ -8,7 +8,7 @@ nothing in the code posts or edits a profile.
 (84–752 views a day on `@cyberalertx_ua`, 20–220 on `@cyberalertx`), but
 followers stayed at 0 and 4. Telegram only reaches its members (9 EN, 4 UA)
 and has no discovery. So the profiles do the converting: a reader who likes a
-post opens the profile, sees what the account is, and gets one link to the
+post opens the profile, sees what the account is, and gets a link to the
 other channel. Per-post cross-links were rejected: only about 30% of stories
 go to both channels, either channel can post first, and the link would repeat
 the same story ([MEASUREMENT.md](MEASUREMENT.md) has the counters).
@@ -16,6 +16,12 @@ the same story ([MEASUREMENT.md](MEASUREMENT.md) has the counters).
 Every link goes through the site's counted redirect with `from=profile`, so
 `/go/telegram … from=profile` can only be a click from a Threads bio or pinned
 post, and `/go/threads … from=profile` only one from a Telegram description.
+
+A Threads profile holds up to five links (since May 2025). Telegram comes
+first: every Threads post already ends with a link to its article, so the
+site is one tap away anyway, while the profile is the only way from Threads
+to Telegram. The site is the second link; it is not counted by `/go`, and
+its visits show in Umami with Threads as the referrer.
 
 Limits: Threads bio 150 characters, Telegram channel description 255,
 Threads post 500. Every text below fits.
@@ -25,10 +31,13 @@ Threads post 500. Every text below fits.
 **Bio**
 
 ```
-Cyber threats that matter, in plain words: what happened, who is affected, what is confirmed. Every post links to its source.
+Cyber threats that matter, in plain words: what happened, who is affected, what is confirmed. Every post links to its source. More on Telegram ↓
 ```
 
-**Link:** `https://cyberalertx.com/go/telegram?ed=en&from=profile`
+**Links**, in this order:
+
+1. `https://cyberalertx.com/go/telegram?ed=en&from=profile`
+2. `https://cyberalertx.com/en`
 
 **Pinned post**
 
@@ -46,10 +55,13 @@ Ukrainian edition: @cyberalertx_ua
 **Bio**
 
 ```
-Кіберзагрози, які справді важливі, простими словами: що сталося, кого це стосується, що підтверджено. Кожен допис — з посиланням на джерело.
+Важливі кіберзагрози простими словами: що сталося, кого це стосується, що підтверджено. Кожен допис — з посиланням на джерело. Більше в Telegram ↓
 ```
 
-**Link:** `https://cyberalertx.com/go/telegram?ed=ua&from=profile`
+**Links**, in this order:
+
+1. `https://cyberalertx.com/go/telegram?ed=ua&from=profile`
+2. `https://cyberalertx.com/ua`
 
 **Pinned post**
 
