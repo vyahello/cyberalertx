@@ -21,7 +21,8 @@ A Threads profile holds up to five links (since May 2025). Telegram comes
 first: every Threads post already ends with a link to its article, so the
 site is one tap away anyway, while the profile is the only way from Threads
 to Telegram. The site is the second link; it is not counted by `/go`, and
-its visits show in Umami with Threads as the referrer.
+its visits show in Umami with Threads as the referrer. Each link has a title,
+so readers see a name instead of the `/go/...?from=profile` address.
 
 Limits: Threads bio 150 characters, Telegram channel description 255,
 Threads post 500. Every text below fits.
@@ -36,8 +37,8 @@ Cyber threats that matter, in plain words: what happened, who is affected, what 
 
 **Links**, in this order:
 
-1. `https://cyberalertx.com/go/telegram?ed=en&from=profile`
-2. `https://cyberalertx.com/en`
+1. `https://cyberalertx.com/go/telegram?ed=en&from=profile`, title `Telegram channel`
+2. `https://cyberalertx.com/en`, title `CyberAlertX website`
 
 **Pinned post**
 
@@ -60,8 +61,8 @@ Ukrainian edition: @cyberalertx_ua
 
 **Links**, in this order:
 
-1. `https://cyberalertx.com/go/telegram?ed=ua&from=profile`
-2. `https://cyberalertx.com/ua`
+1. `https://cyberalertx.com/go/telegram?ed=ua&from=profile`, title `Telegram-канал`
+2. `https://cyberalertx.com/ua`, title `Сайт CyberAlertX`
 
 **Pinned post**
 
