@@ -40,7 +40,7 @@ from zoneinfo import ZoneInfo
 KYIV = ZoneInfo("Europe/Kyiv")
 PLATFORMS = frozenset({"telegram", "threads"})
 EDITIONS = frozenset({"en", "ua"})
-PLACEMENTS = frozenset({"header", "menu", "footer", "homepage", "article"})
+PLACEMENTS = frozenset({"header", "menu", "footer", "homepage", "article", "profile"})
 CLASSES = ("likely_human", "unverified", "crawler", "prefetch")
 RETENTION_DAYS = 400
 _STORY = re.compile(r"^[0-9a-f]{16}$")

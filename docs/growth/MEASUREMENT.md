@@ -60,7 +60,8 @@ unchanged. RSS links stay direct.
 | `menu` | mobile menu rows |
 | `footer` | footer follow column and the other edition's line (`ed` is then the other edition) |
 | `homepage` | the homepage follow band |
-| `article` | reserved for an article-end call to action (not in this release) |
+| `article` | the follow prompt at the end of every article, with the article's id (`story`) |
+| `profile` | the links in our own Threads bios, pinned posts and Telegram channel descriptions ([CHANNEL_PROFILES.md](CHANNEL_PROFILES.md)) |
 
 How a click is handled:
 

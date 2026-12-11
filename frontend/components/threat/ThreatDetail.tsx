@@ -5,6 +5,7 @@ import { ArticleMarks } from "@/components/article/ArticleMarks";
 import { InlineText, RichText } from "@/components/article/RichText";
 import { CategoryKicker } from "@/components/marks/CategoryKicker";
 import { StatusMarks } from "@/components/marks/FieldMarks";
+import { ArticleFollow } from "@/components/threat/ArticleFollow";
 import { ShareBar } from "@/components/share/ShareBar";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { ReportProblem } from "./ReportProblem";
@@ -379,6 +380,7 @@ export function ThreatDetail({ post, lang }: Props) {
           </div>
 
           <div className="mt-14 max-w-prose space-y-8 border-t border-line pt-8 font-sans">
+            <ArticleFollow lang={lang} postId={post.id} />
             <ShareBar title={c.title} lang={lang} />
             <FeedbackWidget postId={post.id} lang={lang} />
             <ReportProblem postId={post.id} lang={lang} />

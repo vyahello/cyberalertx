@@ -20,6 +20,11 @@ const COPY = {
     other: "Ukrainian edition:",
     band: { heading: "Follow CyberAlertX", body: "Daily briefings on Telegram and Threads. The RSS feed includes every article.", labels: ["Telegram", "Threads", "RSS feed"] },
     method: { sources: "Sources in this edition", editions: "Languages", cadence: "Update frequency" },
+    article: {
+      heading: "Don't miss the next threat",
+      body: "We post the threats that matter on Telegram and Threads, each with a link to its source.",
+      labels: ["Telegram", "Threads"],
+    },
   },
   ua: {
     footer: ["Telegram", "Threads", "RSS-стрічка"],
@@ -30,6 +35,11 @@ const COPY = {
       labels: ["Telegram-канал", "Threads", "RSS-стрічка"],
     },
     method: { sources: "Джерел у випуску", editions: "Мови", cadence: "Частота оновлення" },
+    article: {
+      heading: "Не пропустіть наступну загрозу",
+      body: "Важливі загрози публікуємо в Telegram і Threads, кожну з посиланням на джерело.",
+      labels: ["Telegram-канал", "Threads"],
+    },
   },
 } as const;
 
@@ -90,6 +100,29 @@ for (const lang of ["en", "ua"] as const) {
         `/${lang}/feed.xml`,
       ]);
       expect(await band.innerText()).not.toMatch(RAW);
+      for (const a of await links.all()) {
+        const b = await a.boundingBox();
+        expect(b && b.height).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test("article end: follow prompt for this edition, counted with the story", async ({ page }) => {
+      await page.goto(`/${lang}`);
+      const first = page.locator(`#feed article a[href^="/${lang}/threat/"]`).first();
+      test.skip((await first.count()) === 0, "feed has no articles in this environment");
+      const href = (await first.getAttribute("href"))!;
+      const story = href.split("/").pop()!;
+      await page.goto(href);
+      const box = page.getByTestId("article-follow");
+      await expect(box.locator("#article-follow-heading")).toHaveText(COPY[lang].article.heading);
+      await expect(box.locator("p").first()).toHaveText(COPY[lang].article.body);
+      const links = box.getByRole("link");
+      expect(await visibleLabels(links)).toEqual([...COPY[lang].article.labels]);
+      expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
+        goHref("telegram", lang, "article", story),
+        goHref("threads", lang, "article", story),
+      ]);
+      expect(await box.innerText()).not.toMatch(RAW);
       for (const a of await links.all()) {
         const b = await a.boundingBox();
         expect(b && b.height).toBeGreaterThanOrEqual(44);

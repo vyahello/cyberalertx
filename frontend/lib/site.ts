@@ -57,9 +57,11 @@ export function followUrl(channel: FollowChannel, locale: Locale): string {
   return `/${locale}/feed.xml`;
 }
 
-/** Where on the page a follow link sits (recorded with each /go click). */
-export type FollowPlacement = "header" | "menu" | "footer" | "homepage" | "article";
-export const FOLLOW_PLACEMENTS: readonly FollowPlacement[] = ["header", "menu", "footer", "homepage", "article"];
+/** Where a follow link sits (recorded with each /go click): a place on the
+ *  page, or `profile` for the links in our own Threads bio and Telegram
+ *  channel description (docs/growth/CHANNEL_PROFILES.md). */
+export type FollowPlacement = "header" | "menu" | "footer" | "homepage" | "article" | "profile";
+export const FOLLOW_PLACEMENTS: readonly FollowPlacement[] = ["header", "menu", "footer", "homepage", "article", "profile"];
 
 /** Platforms the /go redirect serves. The destination always comes from
  *  TELEGRAM_CHANNELS / THREADS_PROFILES above, never from the request. */
@@ -72,9 +74,17 @@ export const GO_PLATFORMS: readonly GoPlatform[] = ["telegram", "threads"];
  * cookie, no identifier; see app/go/[platform]/route.ts) and forwards to
  * `followUrl`. RSS is a page on this site and is linked directly.
  */
-export function followHref(channel: FollowChannel, locale: Locale, placement: FollowPlacement): string {
+export function followHref(
+  channel: FollowChannel,
+  locale: Locale,
+  placement: FollowPlacement,
+  story?: string,
+): string {
   if (channel === "rss") return followUrl(channel, locale);
-  return `/go/${channel}?ed=${locale}&from=${placement}`;
+  // The story a reader was on when they followed (the article-end prompt);
+  // the /go route and the API accept only a 16-hex article id.
+  const ofStory = story && /^[0-9a-f]{16}$/.test(story) ? `&story=${story}` : "";
+  return `/go/${channel}?ed=${locale}&from=${placement}${ofStory}`;
 }
 
 /** Absolute URL for a path that already starts with "/". */

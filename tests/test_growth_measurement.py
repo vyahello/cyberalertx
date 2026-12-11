@@ -139,6 +139,16 @@ def test_click_fields_are_allowlisted(bad: dict[str, str]) -> None:
         Click.parse({"platform": "telegram", "edition": "en", "placement": "footer", **bad})
 
 
+@pytest.mark.parametrize("platform", ["telegram", "threads"])
+def test_profile_and_article_clicks_are_counted(platform: str) -> None:
+    """`profile`: the links in our own Threads bio and Telegram description
+    (docs/growth/CHANNEL_PROFILES.md); `article`: the article-end prompt, with its story."""
+    assert Click.parse({"platform": platform, "edition": "ua", "placement": "profile"}).key() == \
+        f"{platform}|ua|profile|"
+    assert Click.parse({"platform": platform, "edition": "en", "placement": "article",
+                        "story": "65410d09bff03b02"}).key() == f"{platform}|en|article|65410d09bff03b02"
+
+
 def test_store_keeps_only_aggregate_counts(tmp_path: Path) -> None:
     store = FollowStore(tmp_path)
     c = Click("telegram", "ua", "footer")

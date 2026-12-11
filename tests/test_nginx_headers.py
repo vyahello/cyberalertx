@@ -130,9 +130,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _get(url: str, method: str = "GET") -> tuple[int, list[tuple[str, str]]]:
+def _get(url: str, method: str = "GET", host: str = "cyberalertx.com") -> tuple[int, list[tuple[str, str]]]:
     opener = urllib.request.build_opener(_NoRedirect)
-    req = urllib.request.Request(url, method=method, headers={"Host": "cyberalertx.com"})
+    req = urllib.request.Request(url, method=method, headers={"Host": host})
     try:
         with opener.open(req, timeout=10) as resp:
             return resp.status, [(k.lower(), v) for k, v in resp.headers.items()]
@@ -172,3 +172,17 @@ def test_other_paths_keep_the_site_policy_once(site: str, path: str) -> None:
 def test_an_upstream_policy_never_adds_a_second_header(site: str) -> None:
     _, headers = _get(site + "/leaky")
     assert _values(headers, "referrer-policy") == ["strict-origin-when-cross-origin"]
+
+
+@pytest.mark.parametrize("path", ["/", "/en", "/ua/threat/0123456789abcdef?utm_source=x", "/sitemap.xml",
+                                  "/go/telegram?ed=en&from=header"])
+def test_www_redirects_permanently_to_the_bare_domain(site: str, path: str) -> None:
+    for method in ("GET", "HEAD"):
+        status, headers = _get(site + path, method, host="www.cyberalertx.com")
+        assert status == 301
+        assert _values(headers, "location") == ["https://cyberalertx.com" + path]
+
+
+def test_the_bare_domain_is_not_redirected(site: str) -> None:
+    status, _ = _get(site + "/en")
+    assert status == 200

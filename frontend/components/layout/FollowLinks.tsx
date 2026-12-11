@@ -28,6 +28,8 @@ export function FollowLinks({
   className,
   itemClassName,
   placement,
+  story,
+  channels = FOLLOW_ORDER,
 }: {
   lang: Locale;
   variant: "icons" | "list" | "buttons";
@@ -36,12 +38,23 @@ export function FollowLinks({
   /** Recorded with the click; defaults by variant (icons → header,
    *  list → menu, buttons → homepage). */
   placement?: FollowPlacement;
+  /** The article the links sit on, recorded with the click. */
+  story?: string;
+  /** Which channels to list, in display order (all three by default). */
+  channels?: readonly FollowChannel[];
 }) {
   return (
     <ul className={className}>
-      {FOLLOW_ORDER.map((ch) => (
+      {channels.map((ch) => (
         <li key={ch}>
-          <FollowLink lang={lang} channel={ch} variant={variant} className={itemClassName} placement={placement} />
+          <FollowLink
+            lang={lang}
+            channel={ch}
+            variant={variant}
+            className={itemClassName}
+            placement={placement}
+            story={story}
+          />
         </li>
       ))}
     </ul>
@@ -60,16 +73,18 @@ export function FollowLink({
   variant,
   className,
   placement,
+  story,
 }: {
   lang: Locale;
   channel: FollowChannel;
   variant: "icons" | "list" | "buttons";
   className?: string;
   placement?: FollowPlacement;
+  story?: string;
 }) {
   const s = strings(lang);
   const where = placement ?? DEFAULT_PLACEMENT[variant];
-  const href = followHref(channel, lang, where);
+  const href = followHref(channel, lang, where, story);
   const external = channel !== "rss";
   const ext = external ? { target: "_blank", rel: "noopener noreferrer" } : {};
   const newTab = external ? <span className="sr-only"> ({s.new_tab})</span> : null;

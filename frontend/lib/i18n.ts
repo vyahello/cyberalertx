@@ -133,6 +133,9 @@ type StringTable = {
   new_tab: string;
   follow_band_heading: string;
   follow_band_body: string;
+  /** The follow prompt at the end of every article (placement `article`). */
+  article_follow_heading: string;
+  article_follow_body: string;
   follow_other_edition: string;
   /** Visible labels of the homepage follow band (no handles, no URLs). */
   follow_band_labels: Record<"telegram" | "threads" | "rss", string>;
@@ -446,6 +449,8 @@ const EN: StringTable = {
   new_tab: "opens in a new tab",
   follow_band_heading: "Follow CyberAlertX",
   follow_band_body: "Daily briefings on Telegram and Threads. The RSS feed includes every article.",
+  article_follow_heading: "Don't miss the next threat",
+  article_follow_body: "We post the threats that matter on Telegram and Threads, each with a link to its source.",
   follow_band_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
   follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS feed" },
   follow_other_edition: "Ukrainian edition",
@@ -728,6 +733,8 @@ const UK: StringTable = {
   new_tab: "відкриється в новій вкладці",
   follow_band_heading: "Стежте за CyberAlertX",
   follow_band_body: "Щоденні добірки публікуємо в Telegram і Threads. У RSS доступні всі матеріали.",
+  article_follow_heading: "Не пропустіть наступну загрозу",
+  article_follow_body: "Важливі загрози публікуємо в Telegram і Threads, кожну з посиланням на джерело.",
   follow_band_labels: { telegram: "Telegram-канал", threads: "Threads", rss: "RSS-стрічка" },
   follow_labels: { telegram: "Telegram", threads: "Threads", rss: "RSS-стрічка" },
   follow_other_edition: "Англійська редакція",

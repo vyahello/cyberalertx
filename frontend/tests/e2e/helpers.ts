@@ -47,9 +47,9 @@ export function badStatuses(
  * (app/go/[platform]/route.ts), which counts the click in aggregate and
  * forwards to the edition's account. `GO_DESTINATION` is where it must land.
  */
-export type GoPlacement = "header" | "menu" | "footer" | "homepage" | "article";
-export function goHref(platform: "telegram" | "threads", ed: "en" | "ua", from: GoPlacement): string {
-  return `/go/${platform}?ed=${ed}&from=${from}`;
+export type GoPlacement = "header" | "menu" | "footer" | "homepage" | "article" | "profile";
+export function goHref(platform: "telegram" | "threads", ed: "en" | "ua", from: GoPlacement, story?: string): string {
+  return `/go/${platform}?ed=${ed}&from=${from}${story ? `&story=${story}` : ""}`;
 }
 export const GO_DESTINATION = {
   telegram: { en: "https://t.me/cyberalertx_en", ua: "https://t.me/cyberalertx_ua" },
