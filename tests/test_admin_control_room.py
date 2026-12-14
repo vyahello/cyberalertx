@@ -244,7 +244,10 @@ def test_publication_actions_use_the_engine_and_are_audited(room: dict[str, Any]
     c.post("/admin/publishing/action", headers=auth("alice"), data={"csrf": token, "job": "s:aaaa:en:threads@en:initial",
                                                                     "action": "cancel", "confirm": "yes"})
     assert store.get("s:aaaa:en:threads@en:initial").status == "cancelled"          # type: ignore[union-attr]
-    log = AuditLog(room["tmp"] / "admin_audit.jsonl").recent()
+    entries = AuditLog(room["tmp"] / "admin_audit.jsonl").recent()
+    log = [e for e in entries if e["action"] != "sign-in"]
+    # one sign-in for the one address, however many requests it made today
+    assert [(e["action"], e["address"]) for e in entries if e["action"] == "sign-in"] == [("sign-in", "198.51.100.7")]
     assert [(e["action"], e["result"]) for e in reversed(log)] == [
         ("publication.retry", "ok"), ("publication.retry", "refused"), ("publication.reconcile_sent", "refused"),
         ("publication.reconcile_not_sent", "ok"), ("publication.cancel", "ok")]
@@ -269,7 +272,7 @@ def test_review_decisions_are_audited(room: dict[str, Any]) -> None:
     token = csrf_of(c, "/admin/review?status=pending")
     c.post("/admin/review/decide", headers=auth("bob"), data={"csrf": token, "decision": "approve",
                                                               "key": f"{a1.fingerprint}:ua", "back": "pending"})
-    e = AuditLog(room["tmp"] / "admin_audit.jsonl").recent()[0]
+    e = AuditLog(room["tmp"] / "admin_audit.jsonl").recent(action_prefix="review.")[0]
     assert (e["actor"], e["action"], e["target"], e["result"]) == ("bob", "review.approve", f"{a1.fingerprint}:ua", "ok")
     assert e["meta"] == {"previous": "pending"}
 
@@ -411,7 +414,11 @@ def test_empty_world_renders_empty_states(tmp_path: Path, monkeypatch: pytest.Mo
     for path in ROUTES:
         assert c.get(path, headers=auth()).status_code == 200, path
     assert "No publication jobs yet" in c.get("/admin/publishing", headers=auth()).text
-    assert "No recorded events yet" in c.get("/admin/", headers=auth()).text
+    assert "No recorded events yet" in c.get("/admin/system", headers=auth()).text
+    home = c.get("/admin/", headers=auth()).text
+    assert "Nothing has been posted today yet." in home and "No sign-in recorded yet." not in home
+    assert "No fetch cycle has been recorded yet." in home and "No article has been stored yet." in home
+    assert "Telegram publishing is switched off." in home      # off is not a failure
 
 
 def test_intel_failure_degrades_gracefully(room: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:

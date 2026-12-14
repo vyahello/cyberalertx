@@ -10,7 +10,7 @@ instead of showing zero or "healthy".
 
 | Group | Page | URL | Source |
 |---|---|---|---|
-| — | Overview | `/admin/` | Existing health view (feed, feedback, AI rendering, sources, logins, alerts), plus pipeline, destinations, intelligence and activity |
+| — | Overview | `/admin/` | What's running, what needs the editor, what went out today, audience growth, admin access (see below) |
 | Intelligence | Stories | `/admin/stories`, `/admin/stories/{key}` | Intelligence Core live view (`write=False`, cached 10 min) |
 | | Daily selection | `/admin/intel` | Existing shadow-run page (unchanged) |
 | Editorial | Review queue | `/admin/review` | Existing; decisions are now audited |
@@ -21,7 +21,7 @@ instead of showing zero or "healthy".
 | | Social accounts | `/admin/threads` | Existing Threads slots, plus a safe Telegram panel |
 | Operations | Sources | `/admin/sources` | Existing feed health, plus connector, Core reliability profile, store/extraction health, confirmed test fetch |
 | | AI usage | `/admin/usage` | Cumulative counters, plus the new per-call ledger |
-| | System health | `/admin/system` (+ `.json`) | Real checks; recorded failures; audit log |
+| | System health | `/admin/system` (+ `.json`) | Real checks; pipeline stages; destinations; recent activity; recorded failures; audit log |
 | (header) | Search | `/admin/search?q=` | Story keys, fingerprints, headlines, job ids, external ids |
 
 All earlier URLs and their JSON endpoints are unchanged.
@@ -42,13 +42,91 @@ All earlier URLs and their JSON endpoints are unchanged.
 - **Responsiveness:** checked at 375, 390, 768, 1440 and 1920 px with no
   horizontal overflow.
 
+## Overview (O105)
+
+The overview answers four questions, in this order, and nothing else. The
+read model is `cyberalertx/ops/briefing.py`; the page is
+`api/admin/overview_page.py`.
+
+1. **Is anything broken?** A status band with one sentence (the worst thing
+   first, then how much is waiting) and one pulse per moving part:
+
+   | Pulse | Amber | Red |
+   |---|---|---|
+   | Sources | fetch cycle over 45 min old, or newest article over 12 h | cycle over 2 h, or a source failing |
+   | Writing | no brief written for 3 h | 12 h |
+   | Telegram | no post for 14 h (normal night pause: 12 h) | 26 h |
+   | Threads | no post for 48 h (normal gaps: up to 36 h) | 96 h, or an account needs reconnecting |
+   | Website | — | the frontend probe fails |
+
+   The Telegram and Threads thresholds come from the gaps measured over
+   30 Nov – 14 Dec 2026. A channel switched off is grey, not a failure.
+2. **What needs me?** A to-do list, red items first. Each item names the
+   page where it is done:
+   - an unknown delivery outcome;
+   - send errors in the last 7 days;
+   - a Threads account to reconnect, or whose access expires within 7 days;
+   - ingest stopped or sources failing;
+   - no new articles;
+   - the website not answering;
+   - posts waiting for review;
+   - 👎 votes in 14 days;
+   - 10 or more failed admin logins in 24 h.
+
+   Nothing else is listed.
+3. **What went out?** Today (the Kyiv day so far): new stories, posts sent
+   per platform, and posts held back by quality checks, each against the
+   average of the 7 days before. A 14-day chart of posts sent, and today's
+   posts grouped by story with a chip per channel that links to the post.
+4. **Is the audience growing?** For each channel: members or followers from
+   the daily snapshot (`data/metrics/channel_snapshots.json`), the change
+   against the snapshot a week earlier, and a 14-day sparkline. Threads also
+   shows post views in 7 days. Below them: follow clicks by people
+   (`likely_human`) in 7 days against the week before, the placements that
+   bring them, and reader votes in 30 days.
+
+Counting rules:
+- **A quality gate holding a post back is not a failure.** A failed job with
+  `error_category=invalid_content` is shown as "held back" on the overview,
+  in System health and in the pipeline stage.
+- **Each post is counted once.** Telegram sends are counted from jobs; the
+  legacy ledger is used only when no Telegram job exists.
+- **Website pages are not posts.**
+- **No all-time totals on the overview.**
+- **Times are Kyiv.** The tooltip on "Updated" shows UTC.
+
+## Access and security
+
+- **Authentication:** HTTP Basic against `CYBERALERTX_ADMIN_TOKEN`, a 64-hex
+  (256-bit) key; keys under 24 characters disable the admin.
+- **Before routing:** every path and method under `/admin` answers the same
+  401 until the key is right, so a scanner cannot list the routes.
+- **Lockout:** 5 wrong keys from one address in 15 minutes lock that
+  address out for 15 minutes.
+- **State changes:** need POST, same-origin, a CSRF token and a confirm box;
+  each is written to the audit log.
+- **Headers:**
+  - every admin response is `no-store` and `noindex`;
+  - HTML carries `script-src 'none'`;
+  - nginx sends `Referrer-Policy: no-referrer` for `/admin` (O106).
+- **Sign-ins:** the first successful request from each address on each Kyiv
+  day is written to the audit log as `sign-in`. The overview lists the
+  addresses that used the key in the last 7 days and marks the current one,
+  so a leaked key shows up as an address nobody recognises. Rotate the key
+  (`openssl rand -hex 32`, then restart the API) if one appears.
+- **No sign-out:** Basic auth has no sign-out. The browser forgets the key
+  when every window is closed, so don't save it in a shared browser's
+  password manager.
+- **Optional second factor:** Cloudflare Access in front of `/admin*` (email
+  one-time code), with the Basic key still required behind it.
+
 ## What each number means
 
 - **Articles and stories are separate.**
   - An *article* is one source item.
   - A *story* is an Intelligence Core cluster.
-  - The overview's "Stories · <day>" tile says "from N articles fetched".
-  - "Awaiting review" counts stories, with editions alongside.
+  - The overview's "New stories" figure says "from N articles".
+  - "Posts to check" (the review to-do) counts editions waiting for review.
 - **Days** are Kyiv editorial days (Europe/Kyiv, with summer time); stored
   timestamps stay UTC.
 - **Selection** (Top 10, trending, breaking) is the *live* view. It is not
@@ -118,8 +196,9 @@ mode 0600. Each line records:
   through the same redaction as the HTTP logs (tokens, secrets, codes, the
   bot token in URL paths).
 
-The latest 50 entries are shown on System health, and audit entries also
-feed the overview's activity list.
+The latest 50 entries are shown on System health. Audit entries other
+than `sign-in` also feed the activity list there; sign-ins feed the
+overview's "Admin access" panel.
 
 ## AI usage
 

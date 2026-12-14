@@ -89,6 +89,12 @@ def probe_frontend() -> tuple[str, str]:
     return ("healthy" if r.status_code == 200 else "critical"), f"HTTP {r.status_code}"
 
 
+def frontend_status() -> tuple[str, str]:
+    """The frontend probe through the same 60-second cache as System health."""
+    result: tuple[str, str] = _cached("frontend", probe_frontend)
+    return result
+
+
 def probe_database() -> tuple[str, str]:
     backend = os.getenv("CYBERALERTX_STORAGE_BACKEND", "json").strip().lower()
     if backend != "dual":
@@ -190,6 +196,7 @@ def system_report(src: OpsSources, jobs: Sequence[Any], *, now: datetime, health
               "live view computed" if intel_ok else "could not compute the story view", None, "/admin/intel"))
 
     # -- publication -------------------------------------------------------------
+    from .briefing import delivery_errors, held_back, is_held
     abandoned = [j for j in jobs if j.status == "processing" and (t := parse_ts(j.lease_until)) and t < now]
     unknown = [j for j in jobs if j.status == "outcome_unknown"]
     failed = [j for j in jobs if j.status == "failed"]
@@ -197,9 +204,13 @@ def system_report(src: OpsSources, jobs: Sequence[Any], *, now: datetime, health
         add(Check("Publication", "Publication worker", "not_configured",
                   "job worker not switched on; the legacy Telegram publisher runs from its timer"))
     else:
-        st = "critical" if unknown or abandoned else "warning" if failed else "healthy"
+        # A quality gate refusing a post is the product working; only send
+        # errors from the last 7 days make the worker amber.
+        errors = delivery_errors(jobs, now)
+        st = "critical" if unknown or abandoned else "warning" if errors else "healthy"
         add(Check("Publication", "Publication worker", st,
-                  f"{len(unknown)} unknown outcome · {len(abandoned)} abandoned · {len(failed)} failed",
+                  f"{len(unknown)} unknown outcome · {len(abandoned)} abandoned · {len(errors)} send errors in 7 days · "
+                  f"{len(held_back(jobs, now - timedelta(days=7)))} held back by quality checks in 7 days",
                   max((t for j in jobs if (t := parse_ts(j.updated_at))), default=None), "/admin/publishing"))
     ledger = read_jsonl_tail(src.ledger_path, 1)
     add(Check("Publication", "Telegram", "healthy" if telegram and telegram.enabled else "not_configured",
@@ -234,7 +245,8 @@ def system_report(src: OpsSources, jobs: Sequence[Any], *, now: datetime, health
     failures: list[dict[str, Any]] = []
     for j in failed + unknown:
         failures.append({"at": j.updated_at, "where": f"publication {j.destination}", "what": j.job_id,
-                         "error": f"{j.error_category}: {j.last_error}", "persistent": j.status == "failed"})
+                         "error": f"{j.error_category}: {j.last_error}", "persistent": j.status == "failed",
+                         "held": is_held(j)})
     for a in (assets.values() if isinstance(assets, dict) else []):
         if a.get("status") == "failed":
             failures.append({"at": a.get("updated_at"), "where": "media", "what": a.get("story_key"),
@@ -252,5 +264,6 @@ def system_report(src: OpsSources, jobs: Sequence[Any], *, now: datetime, health
     return Report(checks, failures[:50])
 
 
-__all__ = ["Check", "PROBE_TTL", "Report", "UNITS", "clear_probe_cache", "probe_database", "probe_frontend",
+__all__ = ["Check", "PROBE_TTL", "Report", "UNITS", "clear_probe_cache", "frontend_status", "probe_database",
+           "probe_frontend",
            "probe_units", "system_report"]

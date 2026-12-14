@@ -125,9 +125,14 @@ def _isolated_ops_ledgers(tmp_path_factory: pytest.TempPathFactory, monkeypatch:
     import cyberalertx.api.app as app_mod
     from cyberalertx.ops import readmodel, usage
 
+    from cyberalertx.ops import health
+
     base: Path = tmp_path_factory.mktemp("ops")
     monkeypatch.setattr(usage, "USAGE_PATH", base / "ai_usage.jsonl")
     monkeypatch.setattr(app_mod, "_ops_data_dir", lambda: base)
+    # No test probes a real port: the frontend probe is off unless a test turns it on.
+    monkeypatch.setenv("CYBERALERTX_FRONTEND_PROBE_URL", "off")
+    health.clear_probe_cache()
     readmodel.clear_cache()
 
 

@@ -59,6 +59,7 @@ from ..ai.scorecard import review_threshold
 from ..config import DATA_DIR, SETTINGS
 from ..feedback import FeedbackError, append_record, parse_submission, read_records, summarize
 from .admin.guard import client_address
+from .admin.pages import REASON_LABELS, classify_sources
 from .admin import (
     CSP as ADMIN_CSP,
     CSP_FORMS as ADMIN_CSP_FORMS,
@@ -69,7 +70,6 @@ from .admin import (
     render_feedback,
     render_intel,
     render_not_found,
-    render_overview,
     render_quality,
     render_review,
     render_sources,
@@ -1334,6 +1334,7 @@ def build_app(
             response = PlainTextResponse(str(exc.detail), status_code=exc.status_code,
                                          headers=exc.headers)
         else:
+            _note_signin(request)
             response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -1346,6 +1347,25 @@ def build_app(
                 else ADMIN_CSP
             )
         return response
+
+    # Who has been in: the first successful request from each address on each
+    # Kyiv day goes to the audit log, so the overview can list the addresses
+    # that used the key this week. A leaked key shows up as an address the
+    # editor does not recognise. Memory holds only the (address, day) pairs
+    # already written; a restart writes each pair at most once more.
+    _signed_in: set[tuple[str, str]] = set()
+    _signin_lock = threading.Lock()
+
+    def _note_signin(request: Request) -> None:
+        from ..ops.readmodel import KYIV
+        key = (client_address(request), datetime.now(KYIV).date().isoformat())
+        with _signin_lock:
+            if key in _signed_in:
+                return
+            if len(_signed_in) > 2000:
+                _signed_in.clear()
+            _signed_in.add(key)
+        _record(request, "sign-in", "/admin", "ok")
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_errors(request: Request, exc: StarletteHTTPException) -> Response:
@@ -1406,20 +1426,11 @@ def build_app(
 
     @app.get("/admin", tags=["admin"], response_class=HTMLResponse, include_in_schema=False)
     @app.get("/admin/", tags=["admin"], response_class=HTMLResponse)
-    def admin_overview() -> HTMLResponse:
-        """How the site is doing right now, and what needs a look."""
-        return HTMLResponse(render_overview(
-            feed=_feed_status(),
-            metrics=get_quality_metrics().as_dict(),
-            health=get_source_health().as_dict(),
-            feedback=_feedback_summary(),
-            logins=guard.stats(),
-            title_for=_title_for,
-            now=_now(),
-            pending_review=sum(1 for p in _review_posts() if p.review_status == "pending"),
-            review_mode=review_mode(),
-            sections=_overview_sections(),
-        ))
+    def admin_overview(request: Request) -> HTMLResponse:
+        """What's running, what needs the editor, what went out, and how the
+        channels are growing (see `ops/briefing.py`)."""
+        from .admin.overview_page import render_overview
+        return HTMLResponse(render_overview(_brief(client_address(request))))
 
     # ---- Phase 6 control room helpers -------------------------------------------
 
@@ -1468,25 +1479,90 @@ def build_app(
         ts, accounts, _ = _threads()
         return ts, {a.slot: a for a in accounts.all()}
 
-    def _overview_sections() -> str:
+    def _brief(current_address: str) -> Any:
+        """Everything the overview shows, gathered from the stores (no AI or network call
+        beyond the cached frontend probe)."""
+        from ..metrics.channels import SnapshotStore
+        from ..ops import briefing as br, readmodel as rm
+        from ..ops.health import frontend_status
+        from ..publish.config import build_telegram_settings
+        now = _now()
+        src, jobs = _ops_src(), _jobs()
+        health = get_source_health().as_dict()
+        sources, stopped = classify_sources(health, now)
+        failing = [r.name for r in sources if r.status == "failing"]
+        feed = _feed_status()
+        res = rm.intel_view(src, now)
+        ledger = rm.read_jsonl_tail(src.ledger_path)
+        metrics_dir = follow_dir or (_ops_data_dir() / "metrics")
+        try:
+            snapshots = SnapshotStore(metrics_dir).read().get("records") or {}
+        except (OSError, ValueError):
+            snapshots = {}
+        reader = FollowStore(metrics_dir)
+        clicks = br.follow_clicks(reader.summary(since=now - timedelta(days=14)),
+                                  reader.summary(since=now - timedelta(days=7)), now)
+        ts, accounts = _threads_state()
+        telegram = build_telegram_settings()
+        website = frontend_status()
+        audience = br.audience(snapshots, jobs, ledger, now)
+        with _feedback_lock:
+            records = list(read_records(_feedback_path))
+        fb = summarize(records, now=now)
+        votes = br.votes([(t, str(r.get("vote") or ("up" if r.get("signal") == "helpful" else "")))
+                          for r in records if (t := rm.parse_ts(r.get("timestamp")))
+                          and (r.get("kind") == "vote" or r.get("signal"))], now)
+        for r in fb.recent_down:
+            if r.get("reason"):
+                r["reason_label"] = REASON_LABELS.get(str(r["reason"]), str(r["reason"]))
+        logins = guard.stats()
+        threads_enabled = bool(ts and ts.publish_enabled)
+        pulses = br.pulses(now=now, last_cycle=rm.parse_ts(health.get("last_cycle_utc")),
+                           sources_total=len(sources), sources_failing=failing,
+                           newest_article=feed.latest_published_at,
+                           last_brief=rm.file_mtime(src.data_dir / "threat_posts.json"),
+                           audience_rows=audience, telegram_enabled=bool(telegram and telegram.enabled),
+                           threads_enabled=threads_enabled,
+                           threads_states={slot: str(getattr(a, "status", "")) for slot, a in accounts.items()},
+                           website=website)
+        todos = br.todos(now=now, jobs=jobs, pending=[p for p in _review_posts() if p.review_status == "pending"],
+                         review_mode=review_mode(), ingest_stopped=stopped and bool(health.get("last_cycle_utc")),
+                         last_cycle=rm.parse_ts(health.get("last_cycle_utc")), sources_failing=failing,
+                         newest_article=feed.latest_published_at, website=website, threads_accounts=accounts,
+                         threads_enabled=threads_enabled, down_votes=fb.recent_down, title_for=_title_for,
+                         failed_logins_24h=logins.failed_24h, failed_addresses=logins.addresses_24h)
+        tone, line = br.headline(pulses, todos)
+        start, end, _day = rm.kyiv_day(now)
+        rows = rm.story_rows(res)
+        return br.Brief(
+            now=now, tone=tone, headline=line, pulses=pulses, todos=todos,
+            output=br.output(jobs=jobs, ledger=ledger, items=svc.list_items(),
+                             story_first_seen=[r.first_seen for r in rows if r.first_seen], now=now),
+            sent=br.sent_stories(jobs, start, end, _title_for),
+            audience=audience, clicks=clicks, votes_30d=votes,
+            security=br.Security(failed_24h=logins.failed_24h, failed_addresses=logins.addresses_24h,
+                                 locked_now=logins.locked_now,
+                                 signins=br.signins(_audit().recent(500, action_prefix="sign-in"), now,
+                                                    current_address)),
+        )
+
+    def _system_sections() -> str:
         from ..ops import readmodel as rm
-        from .admin.ops_pages import overview_sections
+        from .admin.ops_pages import system_sections
         try:
             src, now = _ops_src(), _now()
             res, jobs = rm.intel_view(src, now), _jobs()
             from ..publish.config import build_telegram_settings
             ts, accounts = _threads_state()
-            return overview_sections(
-                m=rm.overview_metrics(src, res, jobs, now),
+            return system_sections(
                 stages=rm.pipeline(src, res, jobs, now, health=get_source_health().as_dict(),
                                    metrics=get_quality_metrics().as_dict()),
                 dests=rm.destinations(src, jobs, telegram=build_telegram_settings(), threads_settings=ts,
                                       threads_accounts=accounts),
-                res=res, rows=rm.story_rows(res),
                 events=rm.activity(src, jobs, audit=_audit().recent(100), res=res, now=now), now=now)
-        except Exception as exc:                   # noqa: BLE001 - the health view above still renders
-            logger.exception("overview sections failed")
-            return (f'<div class="banner bad full"><span class="dot bad"></span><p>Control-room sections '
+        except Exception as exc:                   # noqa: BLE001 - the checks above still render
+            logger.exception("system sections failed")
+            return (f'<div class="banner bad full"><span class="dot bad"></span><p>Pipeline sections '
                     f'unavailable ({type(exc).__name__}). The checks above are unaffected.</p></div>')
 
     # ----- review queue ------------------------------------------------------
@@ -2009,7 +2085,8 @@ def build_app(
     @app.get("/admin/system", tags=["admin"], response_class=HTMLResponse)
     def admin_system() -> HTMLResponse:
         from .admin.ops_pages import render_system
-        return HTMLResponse(render_system(_system_report(), _audit().recent(50), now=_now()))
+        return HTMLResponse(render_system(_system_report(), _audit().recent(50), now=_now(),
+                                          sections=_system_sections()))
 
     @app.get("/admin/system.json", tags=["admin"])
     def admin_system_json() -> dict[str, Any]:

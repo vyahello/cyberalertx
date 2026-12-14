@@ -213,6 +213,10 @@ def summarize(
     posts: dict[tuple[str, str], PostFeedback] = {}
     reasons_total: Counter[str] = Counter()
     down_votes: list[dict[str, Any]] = []
+    # 👎 still standing, per post and locale. A later vote whose `previous` is
+    # "down" takes one back (the reader changed their mind), so it must not
+    # stay on the editor's list of complaints.
+    open_down: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     reason_recs: list[dict[str, Any]] = []
     votes_7d = 0
     n = 0
@@ -233,15 +237,18 @@ def summarize(
         kind = rec.get("kind")
         if kind == "vote":
             previous, vote = rec.get("previous"), rec.get("vote")
+            key = (entry.id, entry.locale)
             if previous == "up":
                 entry.up = max(0, entry.up - 1)
             elif previous == "down":
                 entry.down = max(0, entry.down - 1)
+                if open_down[key]:
+                    open_down[key].pop()
             if vote == "up":
                 entry.up += 1
             elif vote == "down":
                 entry.down += 1
-                down_votes.append(dict(rec))
+                open_down[key].append(dict(rec))
             if _parse_ts(stamp) >= week_ago:
                 votes_7d += 1
         reason = rec.get("reason")
@@ -251,6 +258,7 @@ def summarize(
             if kind == "reason":
                 reason_recs.append(rec)
 
+    down_votes = [v for votes in open_down.values() for v in votes]
     rows = [p for p in posts.values() if p.total or p.reasons]
     # Worst first, because the editor opens this page to find what needs
     # fixing; ties broken by most recent activity. Two stable sorts, since

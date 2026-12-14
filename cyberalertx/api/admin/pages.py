@@ -14,7 +14,6 @@ from typing import Any, Callable, Mapping
 from ...ai.models import ThreatPost
 from ...ai.scorecard import DIMENSION_LABELS, WEIGHTS
 from ...feedback import FeedbackSummary
-from .guard import GuardStats
 from .ui import (
     Segment, ago, bar_rows, dot, esc, meter, num, page, panel, parse_time, pct,
     pill, ring, stack, tile, tone_for_rate,
@@ -46,9 +45,6 @@ REJECT_LABELS: dict[str, str] = {
 _INGEST_STOPPED = timedelta(hours=2)
 _SOURCE_FAILING = timedelta(hours=6)
 _SOURCE_QUIET = timedelta(hours=72)
-_FEED_FRESH = timedelta(hours=12)
-_FEED_STALE = timedelta(hours=48)
-_LOGIN_NOISE = 10
 
 
 @dataclass(frozen=True)
@@ -129,124 +125,6 @@ def _post_link(post_id: str, locale: str, title_for: TitleLookup) -> str:
     title = title_for(post_id, locale) or post_id
     return (f'<a href="/{esc(locale)}/threat/{esc(post_id)}" target="_blank" '
             f'rel="noopener noreferrer" class="trunc" title="{esc(title)}">{esc(title)}</a>')
-
-
-# --------------------------------------------------------------------------
-# Overview
-# --------------------------------------------------------------------------
-
-def render_overview(
-    *,
-    feed: FeedStatus,
-    metrics: Mapping[str, Any],
-    health: Mapping[str, Any],
-    feedback: FeedbackSummary,
-    logins: GuardStats,
-    title_for: TitleLookup,
-    now: datetime,
-    pending_review: int = 0,
-    review_mode: str = "",
-    sections: str = "",
-) -> str:
-    """`sections` (Phase 6): pipeline, destinations, intelligence and activity
-    panels from `ops_pages.overview_sections`, appended below the health view."""
-    counters = metrics.get("counters") or {}
-    sources, ingest_stopped = classify_sources(health, now)
-    failing = [s for s in sources if s.status == "failing"]
-    quiet = [s for s in sources if s.status == "quiet"]
-    healthy = [s for s in sources if s.status == "healthy"]
-
-    age = now - feed.latest_published_at if feed.latest_published_at else None
-    feed_tone = ("bad" if age is None or age > _FEED_STALE else
-                 "warn" if age > _FEED_FRESH else "ok")
-    ai_rate = _rate(int(counters.get("ai_renders_success") or 0),
-                    int(counters.get("ai_renders_attempted") or 0))
-    ai_tone = tone_for_rate(ai_rate, good=0.8, fair=0.6)
-    fb_tone = tone_for_rate(feedback.helpful_rate, good=0.7, fair=0.5)
-    src_tone = "bad" if failing else "warn" if quiet else "ok" if sources else "neutral"
-    login_tone = "warn" if logins.failed_24h >= _LOGIN_NOISE else "ok"
-    since = parse_time(metrics.get("first_seen_utc"))
-
-    tiles = "".join([
-        tile("Latest article", ago(feed.latest_published_at, now, missing="none yet"),
-             f"{num(feed.stored_items)} posts stored · last urgent "
-             f"{ago(feed.latest_urgent_at, now, missing='none')}",
-             tone=feed_tone, href="/admin/sources"),
-        tile("Reader feedback", pct(feedback.helpful_rate),
-             f"helpful · 👍 {num(feedback.up)} · 👎 {num(feedback.down)} · "
-             f"{num(feedback.votes_last_7d)} votes this week",
-             tone=fb_tone, href="/admin/feedback", visual=ring(feedback.helpful_rate, fb_tone)),
-        tile("AI rendering", pct(ai_rate),
-             f"accepted · {num(int(counters.get('ai_fallback_count') or 0))} fell back to "
-             f"templates{' since ' + since.strftime('%d %b') if since else ''}",
-             tone=ai_tone, href="/admin/metrics", visual=ring(ai_rate, ai_tone)),
-        tile("Sources", f"{len(healthy)}<span style=\"color:var(--faint);font-size:18px\">"
-             f" / {len(sources)}</span>",
-             f"healthy · {len(failing)} failing · {len(quiet)} quiet",
-             tone=src_tone, href="/admin/sources"),
-        tile("Failed admin logins", num(logins.failed_24h),
-             (f"in 24 h · from {logins.addresses_24h} "
-              f"address{'es' if logins.addresses_24h != 1 else ''}"
-              + (f" · {logins.locked_now} locked out now" if logins.locked_now else ""))
-             if logins.failed_24h else "None in the last 24 h",
-             tone=login_tone),
-    ])
-
-    alerts: list[tuple[str, str, str]] = []
-    if ingest_stopped:
-        alerts.append(("bad", "Ingest has stopped",
-                       f"The last fetch cycle ran {ago(health.get('last_cycle_utc'), now)}. "
-                       "Check <span class=mono>cyberalertx-run.service</span>."))
-    if age is None or age > _FEED_STALE:
-        alerts.append(("bad", "No new articles",
-                       f"The newest stored article is {ago(feed.latest_published_at, now)}."))
-    elif age > _FEED_FRESH:
-        alerts.append(("warn", "The feed is slowing down",
-                       f"The newest stored article is {ago(feed.latest_published_at, now)}."))
-    if failing and not ingest_stopped:
-        names = ", ".join(esc(s.name) for s in failing[:4])
-        more = f" and {len(failing) - 4} more" if len(failing) > 4 else ""
-        alerts.append(("bad", f"{len(failing)} source{'s' if len(failing) != 1 else ''} failing",
-                       f'{names}{more}. <a href="/admin/sources">See sources</a>'))
-    unhelpful = [p for p in feedback.posts if p.down >= 2 and p.down > p.up]
-    if unhelpful:
-        alerts.append(("warn", f"{len(unhelpful)} post{'s' if len(unhelpful) != 1 else ''} "
-                       "readers found unhelpful",
-                       f'Most 👎: {_post_link(unhelpful[0].id, unhelpful[0].locale, title_for)}'))
-    if pending_review:
-        held = review_mode == "hold"
-        alerts.append(("warn" if not held else "bad",
-                       f"{pending_review} post{'s' if pending_review != 1 else ''} waiting for review",
-                       ("Held back from readers until you approve them. " if held else
-                        "Still published (flag mode); the scorecard wants a look. ")
-                       + '<a href="/admin/review">Open the review queue</a>'))
-    if logins.failed_24h >= _LOGIN_NOISE:
-        top = ", ".join(f"<span class=mono>{esc(a)}</span> ×{n}" for a, n in logins.top_addresses[:3])
-        alerts.append(("warn", "Someone is trying admin passwords",
-                       f"{num(logins.failed_24h)} failed attempts in 24 h. Most from {top}. "
-                       "Each address is locked out after 5 wrong tries."))
-
-    if alerts:
-        attention = '<ul class="alerts">' + "".join(
-            f"<li>{dot(t)}<div><p>{esc(h)}</p><small>{d}</small></div></li>"
-            for t, h, d in alerts
-        ) + "</ul>"
-    else:
-        attention = (f'<p class="empty">{dot("ok")} &nbsp;Nothing needs attention. '
-                     "Ingest is running, sources are fetching and readers are happy.</p>")
-
-    recent_html = _recent_down_list(feedback.recent_down[:6], title_for=title_for, now=now)
-
-    body = (
-        f'<div class="grid">{tiles}</div><div class="cols">'
-        + panel("Needs attention", attention, padded=False)
-        + panel("Recent 👎", recent_html, padded=False,
-                aside='<a href="/admin/feedback">All feedback</a>')
-        + "</div>" + sections
-    )
-    return page(active="overview", title="Overview",
-                subtitle="How the site is doing right now, and what needs a look.",
-                body=body, now=now)
 
 
 # --------------------------------------------------------------------------
@@ -698,6 +576,6 @@ def render_not_found(*, now: datetime) -> str:
 
 __all__ = [
     "FeedStatus", "REASON_LABELS", "REVIEW_TABS", "ReviewEntry", "classify_sources",
-    "render_feedback", "render_not_found", "render_overview", "render_quality",
+    "render_feedback", "render_not_found", "render_quality",
     "render_review", "render_sources",
 ]

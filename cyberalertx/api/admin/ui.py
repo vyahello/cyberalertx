@@ -15,6 +15,10 @@ import html
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Iterable, Sequence
+from zoneinfo import ZoneInfo
+
+#: Editorial days and times on every page are Kyiv's; the tooltip keeps UTC.
+_KYIV = ZoneInfo("Europe/Kyiv")
 
 Tone = str  # "ok" | "warn" | "bad" | "accent" | "neutral"
 
@@ -198,6 +202,91 @@ dl.kv dt{color:var(--faint)}dl.kv dd{margin:0;overflow-wrap:anywhere}
 .confirm{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
 .inline-form{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0}
 details.more summary{cursor:pointer;color:var(--accent)}
+/* ---- overview ---- */
+.faint{color:var(--faint)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.status{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden;margin-bottom:14px}
+.status>h2{margin:0;padding:16px 20px;font-size:19px;line-height:1.3;letter-spacing:-.01em;font-weight:650;
+display:flex;align-items:center;gap:12px;text-wrap:balance}
+.status>h2::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;background:var(--faint)}
+.status.ok>h2::before{background:var(--ok);box-shadow:0 0 0 4px var(--ok-bg)}
+.status.warn{border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+.status.warn>h2::before{background:var(--warn);box-shadow:0 0 0 4px var(--warn-bg)}
+.status.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.status.bad>h2{background:var(--bad-bg)}.status.bad>h2::before{background:var(--bad);box-shadow:0 0 0 4px var(--bad-bg)}
+.pulses{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+border-top:1px solid var(--line)}
+.pulses li{border-right:1px solid var(--line);min-width:0}.pulses li:last-child{border-right:0}
+.pulse{display:grid;gap:2px;padding:12px 18px 14px;color:var(--text);height:100%}
+.pulse:hover{background:var(--surface-2);text-decoration:none}
+.pulse .pl{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;letter-spacing:.06em;
+text-transform:uppercase;color:var(--muted)}
+.pulse b{font-size:16px;font-weight:650;margin-top:2px}.pulse.warn b{color:var(--warn)}.pulse.bad b{color:var(--bad)}
+.pulse small{color:var(--muted);font-size:12.5px;line-height:1.4}
+.needs{margin-bottom:14px}.needs>h2 small{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;
+border-radius:999px;background:var(--warn-bg);color:var(--warn);font-weight:650}
+.todos{list-style:none;margin:0;padding:0}
+.todos li{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 18px 13px 0;
+border-bottom:1px solid var(--line)}.todos li:last-child{border-bottom:0}
+.todos .mark{align-self:stretch;border-radius:0 3px 3px 0;background:var(--warn)}.todos li.bad .mark{background:var(--bad)}
+.todos .t{margin:0;font-weight:650;font-size:15px}.todos .d{margin:2px 0 0;color:var(--muted);font-size:13.5px;max-width:80ch;
+overflow-wrap:anywhere}
+.todos .go{white-space:nowrap;font-weight:600;padding:7px 12px;border-radius:9px;border:1px solid var(--line);
+background:var(--surface-2);color:var(--text)}.todos .go:hover{border-color:var(--accent);text-decoration:none}
+.todos li.bad .go{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.clear{display:flex;gap:12px;align-items:center;margin:0;padding:16px 18px;color:var(--muted)}.clear b{color:var(--text)}
+.pair{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:14px;align-items:start}
+.pair>.panel{height:100%}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.stat{padding:14px 18px;border-right:1px solid var(--line);min-width:0}.stat:last-child{border-right:0}
+.stat .k{display:block;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stat b{display:block;font-size:30px;font-weight:650;letter-spacing:-.02em;line-height:1.15;margin-top:6px}
+.stat small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.chart{margin:0;padding:14px 18px 16px}.chart figcaption{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+svg.bars{display:block;width:100%;height:78px}svg.bars rect{fill:color-mix(in srgb,var(--accent) 45%,var(--surface-2))}
+svg.bars rect.today{fill:var(--accent)}svg.bars line{stroke:var(--line)}
+.axis{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:var(--faint);font-size:11.5px}
+.sent{list-style:none;margin:0;padding:0}
+.sent li{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.sent li:last-child{border-bottom:0}.sent .when{color:var(--faint);font-size:12.5px;padding-top:1px}
+.sent .title{color:var(--text);font-weight:600;display:block;overflow-wrap:anywhere;line-height:1.35}
+.sent .title:hover{color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.chip{font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);
+border:1px solid var(--line)}a.chip:hover{color:var(--text);text-decoration:none;border-color:var(--accent)}
+.more{margin:0;padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
+.auds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.aud{padding:14px 18px;border-right:1px solid var(--line);min-width:0;display:grid;gap:6px;align-content:start}
+.aud:last-child{border-right:0}
+.aud header{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:13px}
+.aud .plat{font-weight:650}.aud .ed{font-size:11px;font-weight:650;letter-spacing:.06em;padding:0 6px;border-radius:5px;
+background:var(--surface-2);color:var(--muted)}.aud .acct{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.aud .fig{display:flex;align-items:baseline;gap:7px}.aud .fig b{font-size:30px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+.aud .fig span{color:var(--muted);font-size:13px}
+.aud .trend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}.aud .trend .spark{margin-left:auto}
+.aud footer{color:var(--muted);font-size:12.5px;margin:0}
+.chg{font-weight:650}.chg.up{color:var(--ok)}.chg.down{color:var(--bad)}.chg.flat{color:var(--muted);font-weight:500}
+svg.spark{flex:none;overflow:visible}svg.spark polyline{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;
+stroke-linecap:round}svg.spark circle{fill:var(--accent)}
+.notes{border-top:1px solid var(--line);padding:12px 18px;display:grid;gap:4px;font-size:13.5px;color:var(--text)}
+.notes p{margin:0}
+.sec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.sec h3{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.sec p{margin:0;font-size:13.5px}.who{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13.5px}
+.who b{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);background:var(--ok-bg);
+padding:1px 6px;border-radius:5px;margin-left:4px}.sec .faint{font-size:12.5px;margin-top:6px}
+main>.panel{margin-bottom:14px}
+.how{margin-top:18px;color:var(--muted);font-size:13px}.how summary{cursor:pointer;color:var(--muted);font-weight:600}
+.how summary:hover{color:var(--text)}.how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;max-width:90ch}
+.how b{color:var(--text)}
+@media (max-width:1180px){.auds{grid-template-columns:repeat(2,minmax(0,1fr))}.aud:nth-child(2){border-right:0}
+.aud:nth-child(-n+2){border-bottom:1px solid var(--line)}.pair{grid-template-columns:1fr}}
+@media (max-width:760px){.sec{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.stat{border-right:0;
+border-bottom:1px solid var(--line)}.stat:last-child{border-bottom:0}.pulses li{border-right:0;border-bottom:1px solid var(--line)}
+.pulses{grid-template-columns:repeat(2,minmax(0,1fr))}.pulses li:nth-child(odd){border-right:1px solid var(--line)}
+.todos li{grid-template-columns:4px minmax(0,1fr);row-gap:8px}.todos .go{grid-column:2;justify-self:start}}
+@media (max-width:640px){.panel>h2{flex-wrap:wrap;row-gap:2px}}
+@media (max-width:480px){.auds{grid-template-columns:1fr}.aud{border-right:0!important;border-bottom:1px solid var(--line)}
+.aud:last-child{border-bottom:0}.status>h2{font-size:17px;padding:14px 16px}.pulse{padding:11px 14px}}
 @media (max-width:900px){.rgrid{grid-template-columns:1fr}
 .shell{display:block}.side{position:static;max-height:none;padding:10px 0 0;border-bottom:1px solid var(--line);margin:0 -20px;padding-left:14px}
 .side nav{display:flex;overflow-x:auto;gap:2px;scrollbar-width:none;padding-bottom:8px}.side nav::-webkit-scrollbar{display:none}
@@ -380,7 +469,9 @@ def page(
               (f'<span class=mono style="text-transform:none">{esc(lbl[5:])}</span>' if lbl.startswith("@key:") else esc(lbl))
               for lbl, h in crumbs]
     crumb_html = f'<div class="crumbs">{" › ".join(trail)}</div>' if trail else ""
-    meta = f'<span>Updated {esc(now.astimezone(timezone.utc).strftime("%H:%M UTC"))}</span>'
+    local = now.astimezone(_KYIV)
+    meta = (f'<span title="{esc(now.astimezone(timezone.utc).strftime("%H:%M UTC"))}">'
+            f'Updated {esc(local.strftime("%H:%M"))} Kyiv</span>')
     if json_href:
         meta += f'<a href="{esc(json_href)}">JSON</a>'
     return (

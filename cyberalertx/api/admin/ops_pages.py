@@ -52,30 +52,9 @@ def _pager(base: str, params: Mapping[str, Any], page_no: int, total: int, size:
 
 # ---------------------------------------------------------------- overview sections
 
-def overview_sections(*, m: Mapping[str, Any], stages: Sequence[Any], dests: Sequence[Any], res: Any,
-                      rows: Sequence[Any], events: Sequence[Any], now: datetime) -> str:
-    day = m["day"].strftime("%d %b")
-    jobs = m["jobs"]
-    tiles = "".join([
-        tile(f"Stories · {day}", num(m["stories_today"]),
-             f"{num(m['in_scope_today'])} in scope · from {num(m['articles_today'])} articles fetched", href="/admin/stories"),
-        tile("Awaiting review", num(m["pending_stories"]),
-             f"stories · {num(m['pending_editions'])} editions pending", tone="warn" if m["pending_editions"] else "",
-             href="/admin/review"),
-        tile(f"Delivered · {day}", num(m["jobs_published_today"] + m["telegram_sent_today"]),
-             f"{num(m['telegram_sent_today'])} Telegram (ledger) · {num(m['jobs_published_today'])} via jobs",
-             href="/admin/publishing"),
-        tile("Delivery problems", num(jobs["failed"] + jobs["outcome_unknown"]),
-             (f"{num(jobs['failed'])} failed · {num(jobs['outcome_unknown'])} unknown · "
-              f"{num(jobs['scheduled'] + jobs['retrying'])} waiting") if m["jobs_active"] else "job worker not active",
-             tone="bad" if jobs["outcome_unknown"] else "warn" if jobs["failed"] else "", href="/admin/publishing"),
-        tile("Daily Top 10", "—" if m["top10"] is None else num(m["top10"]),
-             (f"edition {esc(m['edition'])} · {num(m['breaking'] or 0)} breaking · {num(m['trending'] or 0)} trending")
-             if m["top10"] is not None else "intelligence view unavailable", href="/admin/intel"),
-    ])
-    note = (f'<footer style="margin-top:8px">Stories are Intelligence Core clusters; articles are source items. '
-            f'Days are Kyiv editorial days ({day}). Selection counts are the live view (not published).</footer>')
-
+def system_sections(*, stages: Sequence[Any], dests: Sequence[Any], events: Sequence[Any], now: datetime) -> str:
+    """Pipeline stages, the destination matrix and the event log: the
+    engineering view behind the overview's pulses."""
     flow = '<div class="flow">' + "".join(
         f'<div class="st"><h4>{esc(s.name)}</h4><p>{status_pill(s.status)} {esc(s.last_label)} {when(s.last, now)}</p>'
         f'<dl>' + "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in s.counts) + "</dl>"
@@ -94,37 +73,13 @@ def overview_sections(*, m: Mapping[str, Any], stages: Sequence[Any], dests: Seq
                   '<th class=n>Waiting</th><th class=n>Retrying</th><th class=n>Failed</th><th class=n>Unknown</th>'
                   f'<th class=n>Last delivery</th></tr></thead><tbody>{drows}</tbody></table></div>')
 
-    def story_list(items: Sequence[Any], empty: str) -> str:
-        if not items:
-            return f'<p class="empty">{esc(empty)}</p>'
-        return "<ul class=events>" + "".join(
-            f'<li><span>{pill(f"{r.score:.0f}" if r.score is not None else "—", "accent")}</span>'
-            f'<span class=k>{esc(r.confidence or "")}</span>'
-            f'<span class=t><a href="/admin/stories/{esc(r.key)}">{esc(r.title)}</a></span></li>' for r in items) + "</ul>"
-    top = sorted((r for r in rows if r.top_rank), key=lambda r: r.top_rank or 99)[:10]
-    brk = [r for r in rows if r.breaking][:6]
-    trend = [r for r in rows if r.trending][:6]
-    lowc = sorted((r for r in rows if r.confidence == "low" and r.relevance != "out_of_scope"),
-                  key=lambda r: -(r.score or 0))[:6]
-    intel = ('<div class="cols" style="margin-top:0">'
-             + panel("Daily Top 10 (live, not published)", story_list(top, "No story clears the threshold."),
-                     padded=False, aside='<a href="/admin/stories?flag=top">All</a>')
-             + panel("Breaking candidates", story_list(brk, "No story meets the evidence rules."), padded=False,
-                     aside="never auto-published")
-             + panel("Trending", story_list(trend, "Nothing trending."), padded=False)
-             + panel("Low confidence, in scope", story_list(lowc, "None."), padded=False,
-                     aside='<a href="/admin/stories?flag=low_confidence">All</a>')
-             + "</div>")
-
     ev_html = ("<ul class=events>" + "".join(
         f'<li><span>{pill(e.kind, e.tone)}</span><span class=k>{when(e.at, now)}</span>'
         f'<span class=t>{f"<a href={chr(34)}{esc(e.href)}{chr(34)}>{esc(e.text)}</a>" if e.href else esc(e.text)}</span></li>'
         for e in events) + "</ul>") if events else '<p class="empty">No recorded events yet.</p>'
 
-    return (f'<div class="grid full">{tiles}</div>{note}'
-            + f'<div class="full">{panel("Pipeline", flow, padded=False, aside="from execution records; no record = no record")}</div>'
-            + f'<div class="full">{panel("Destinations", dest_table, padded=False, aside="jobs + legacy Telegram ledger")}</div>'
-            + f'<div class="full">{intel}</div>'
+    return (f'<div class="full">{panel("Pipeline stages", flow, padded=False, aside="from execution records; no record = no record")}</div>'
+            + f'<div class="full">{panel("Destinations", dest_table, padded=False, aside="all-time job counts; Failed includes posts held by quality checks")}</div>'
             + f'<div class="full">{panel("Recent activity", ev_html, padded=False, aside="recorded events only")}</div>')
 
 
@@ -342,7 +297,7 @@ def render_usage(*, counters: Mapping[str, Any], first_seen: str, daily: Mapping
 
 # ---------------------------------------------------------------- system
 
-def render_system(report: Any, audit: Sequence[Mapping[str, Any]], *, now: datetime) -> str:
+def render_system(report: Any, audit: Sequence[Mapping[str, Any]], *, now: datetime, sections: str = "") -> str:
     groups: dict[str, list[Any]] = {}
     for c in report.checks:
         groups.setdefault(c.group, []).append(c)
@@ -355,16 +310,16 @@ def render_system(report: Any, audit: Sequence[Mapping[str, Any]], *, now: datet
         tile("Critical", num(counts["critical"]), "checks", tone="bad" if counts["critical"] else ""),
         tile("Not configured", num(counts["not_configured"]), "optional — not failures"),
     ])
-    sections = ""
+    checks = ""
     for g, cs in groups.items():
         trs = "".join(f"<tr><td><b>{esc(c.name)}</b></td><td>{status_pill(c.status)}</td><td>{esc(c.detail)}</td>"
                       f"<td class=n>{when(c.last, now)}</td><td>{f'<a href={chr(34)}{esc(c.href)}{chr(34)}>open</a>' if c.href else ''}</td></tr>"
                       for c in cs)
-        sections += f'<div class="full">{panel(g, f"<div class=scroll><table><tbody>{trs}</tbody></table></div>", padded=False)}</div>'
+        checks += f'<div class="full">{panel(g, f"<div class=scroll><table><tbody>{trs}</tbody></table></div>", padded=False)}</div>'
     fails = "".join(
         f"<tr><td class=n>{esc(str(f.get('at') or '')[:16])}</td><td>{esc(f.get('where'))}</td>"
         f"<td class=mono>{esc(f.get('what'))}</td><td>{esc(f.get('error'))}</td>"
-        f"<td>{pill('persistent', 'bad') if f.get('persistent') else pill('temporary', 'warn')}</td></tr>"
+        f"<td>{pill('quality check', 'neutral') if f.get('held') else pill('persistent', 'bad') if f.get('persistent') else pill('temporary', 'warn')}</td></tr>"
         for f in report.failures)
     fail_html = (f"<div class=scroll><table><thead><tr><th class=n>At</th><th>Where</th><th>What</th><th>Error</th>"
                  f"<th>Kind</th></tr></thead><tbody>{fails}</tbody></table></div>") if fails else \
@@ -377,9 +332,9 @@ def render_system(report: Any, audit: Sequence[Mapping[str, Any]], *, now: datet
     aud_html = (f"<div class=scroll><table><thead><tr><th class=n>At (UTC)</th><th>Actor</th><th>Action</th><th>Target</th>"
                 f"<th>Result</th></tr></thead><tbody>{aud}</tbody></table></div>") if aud else \
         '<p class="empty">No administrative actions recorded yet.</p>'
-    body = (f'<div class="grid">{tiles}</div>' + sections
-            + f'<div class="full">{panel("Recorded failures", fail_html, padded=False, aside="persistent = failed / retries exhausted / needs an operator")}</div>'
-            + f'<div class="full">{panel("Admin audit log (latest 50)", aud_html, padded=False, aside="data/admin_audit.jsonl")}</div>')
+    body = (f'<div class="grid">{tiles}</div>' + checks + sections
+            + f'<div class="full">{panel("Recorded failures", fail_html, padded=False, aside="quality check = a gate held the post back on purpose; persistent = retries exhausted or needs an operator")}</div>'
+            + f'<div class="full" id="audit">{panel("Admin audit log (latest 50)", aud_html, padded=False, aside="data/admin_audit.jsonl")}</div>')
     return page(active="system", title="System health", body=body, now=now, json_href="/admin/system.json",
                 subtitle="Real checks and records only. Probes are cached for a minute; no secret, connection "
                          "string or path is shown.")

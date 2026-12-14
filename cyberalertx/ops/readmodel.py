@@ -484,16 +484,19 @@ def pipeline(src: OpsSources, res: Any, jobs: Sequence[Any], now: datetime, *,
                          ("failed", str(mfail))],
                         note="cards render on request; run = `tools.media run`", href="/admin/media"))
 
+    from .briefing import delivery_errors, held_back
     ledger = read_jsonl_tail(src.ledger_path, 1)
     tg_last = parse_ts(ledger[-1].get("timestamp")) if ledger else None
-    bad = sum(1 for j in jobs if j.status in ("failed", "outcome_unknown"))
+    unknown = sum(1 for j in jobs if j.status == "outcome_unknown")
+    errors = len(delivery_errors(jobs, now))
     job_last = max((t for j in jobs if (t := parse_ts(j.updated_at))), default=None)
     last = max((t for t in (tg_last, job_last) if t), default=None)
-    status = ("critical" if any(j.status == "outcome_unknown" for j in jobs) else "warning" if bad
-              else "healthy" if last else "unknown")
+    status = ("critical" if unknown else "warning" if errors else "healthy" if last else "unknown")
     stages.append(Stage("Publication", status, last, "last delivery record",
-                        [("jobs", str(len(jobs)) if jobs else "worker not active"), ("failed / unknown", str(bad)),
-                         ("Telegram ledger", "present" if ledger else "none")], href="/admin/publishing"))
+                        [("jobs", str(len(jobs)) if jobs else "worker not active"),
+                         ("send errors (7 d) / unknown", f"{errors} / {unknown}"),
+                         ("held by quality checks (7 d)", str(len(held_back(jobs, now - timedelta(days=7)))))],
+                        note="a quality check refusing a post is not an error", href="/admin/publishing"))
     return stages
 
 
@@ -563,6 +566,8 @@ def activity(src: OpsSources, jobs: Sequence[Any], *, audit: Sequence[Mapping[st
     """Only events that were recorded with their own timestamp."""
     ev: list[Event] = []
     for a in audit[:200]:
+        if a.get("action") == "sign-in":           # access, not activity: shown under Security
+            continue
         if (t := parse_ts(a.get("at"))):
             ev.append(Event(t, "admin", "bad" if a.get("result") not in ("ok", "success") else "accent",
                             f"{a.get('actor', 'admin')} · {a.get('action')} {a.get('target')} → {a.get('result')}"))

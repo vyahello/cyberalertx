@@ -7,7 +7,6 @@ from .pages import (
     classify_sources,
     render_feedback,
     render_not_found,
-    render_overview,
     render_quality,
     render_review,
     render_sources,
@@ -17,6 +16,6 @@ from .ui import CSP, CSP_FORMS
 
 __all__ = [
     "CSP", "CSP_FORMS", "REVIEW_TABS", "AdminGuard", "FeedStatus", "GuardStats", "ReviewEntry",
-    "classify_sources", "render_feedback", "render_not_found", "render_overview",
+    "classify_sources", "render_feedback", "render_not_found",
     "render_intel", "render_quality", "render_review", "render_sources", "same_origin",
 ]

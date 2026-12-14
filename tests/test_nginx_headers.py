@@ -169,6 +169,22 @@ def test_other_paths_keep_the_site_policy_once(site: str, path: str) -> None:
         assert len(_values(headers, name)) == 1, name
 
 
+@pytest.mark.parametrize("path", ["/admin", "/admin/", "/admin/review?status=pending", "/admin/search?q=citrix"])
+def test_admin_sends_no_referrer(site: str, path: str) -> None:
+    """O106: the API sets no-referrer on /admin, but nginx hides upstream
+    policies and used to send the site-wide one in its place."""
+    _, headers = _get(site + path)
+    assert _values(headers, "referrer-policy") == ["no-referrer"]
+    for name in SECURITY_HEADERS:
+        assert len(_values(headers, name)) == 1, name
+
+
+@pytest.mark.parametrize("path", ["/administrator", "/en/admin"])
+def test_lookalike_paths_keep_the_site_policy(site: str, path: str) -> None:
+    _, headers = _get(site + path)
+    assert _values(headers, "referrer-policy") == ["strict-origin-when-cross-origin"]
+
+
 def test_an_upstream_policy_never_adds_a_second_header(site: str) -> None:
     _, headers = _get(site + "/leaky")
     assert _values(headers, "referrer-policy") == ["strict-origin-when-cross-origin"]
