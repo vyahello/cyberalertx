@@ -35,6 +35,7 @@ from typing import Any, Callable
 from ..publish.config import LEVEL_WEIGHT
 from ..publish.destinations import INELIGIBLE, WAITING, Delivery, DeliveryError, Prepared, edition_hash
 from ..publish.format import deep_link
+from ..publish.jobs import WRITER_WAIT
 from .accounts import AccountStore, TokenStorageError, _iso, _parse
 from .client import ThreadsClient, ThreadsError
 from .config import ThreadsSettings
@@ -151,7 +152,7 @@ class ThreadsDestination:
                     # attempt; the publication window still ends the job.
                     logger.warning("%s: editorial writer unavailable (%s); %s waits, no attempt spent",
                                    self.name, kind, job.job_id)
-                    raise DeliveryError(f"editorial writer unavailable ({kind}): {type(exc).__name__}: {exc}"[:300],
+                    raise DeliveryError(f"{WRITER_WAIT} ({kind}): {type(exc).__name__}: {exc}"[:300],
                                         category=WAITING, retry_after=WRITER_RETRY_S) from exc
                 # Authentication, configuration, a malformed answer: a failed attempt.
                 raise DeliveryError(f"editorial writer failed: {type(exc).__name__}: {exc}"[:300],

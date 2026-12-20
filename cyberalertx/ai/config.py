@@ -36,6 +36,24 @@ def _bool_env(name: str, default: bool) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
+#: `claude --effort` levels. Production pins one (O107): a headless `claude -p`
+#: otherwise reads the operator's own ~/.claude/settings.json, so an
+#: interactive preference changed how long every production call thinks.
+CLI_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+CLI_EFFORT_DEFAULT = "high"
+
+
+def cli_effort(raw: str | None) -> str | None:
+    """CYBERALERTX_CLAUDE_CLI_EFFORT → the level to pass, or None to pass none.
+
+    Unset or unknown → "high" (the level production ran at until 10 Dec 2026).
+    "inherit" → no flag: the CLI's own settings decide, as before O107."""
+    value = (raw or "").strip().lower()
+    if value == "inherit":
+        return None
+    return value if value in CLI_EFFORTS else CLI_EFFORT_DEFAULT
+
+
 @dataclass(frozen=True)
 class AISettings:
     # Whether the LLM provider auto-loads at `build_default_generator()`
@@ -68,6 +86,10 @@ class AISettings:
     # Model alias/id for the CLI session. Empty → use the CLI's own default
     # model ("you"). Set e.g. CYBERALERTX_CLAUDE_CLI_MODEL=sonnet to pin one.
     claude_cli_model: str | None = os.getenv("CYBERALERTX_CLAUDE_CLI_MODEL") or None
+    # Thinking effort for every CLI call (`--effort`). See `cli_effort`: at the
+    # operator's inherited "xhigh" the Threads writer's median went from ~30 s
+    # to ~90 s against the 120 s timeout, and half of its calls timed out.
+    claude_cli_effort: str | None = cli_effort(os.getenv("CYBERALERTX_CLAUDE_CLI_EFFORT"))
     # Per-render subprocess timeout. One `claude -p` call for a single post
     # typically returns in 10-40s; 120s is a generous ceiling before we give
     # up and fall back.

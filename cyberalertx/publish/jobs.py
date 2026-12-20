@@ -126,6 +126,23 @@ class PublicationJob:
         self.history = self.history[-20:]
 
 
+#: How a destination words an editorial writer that did not answer (outage,
+#: usage limit, timeout): threads/destination.py raises it as a WAITING error,
+#: and the orchestrator notes it as a "waiting" event with that reason.
+WRITER_WAIT = "editorial writer unavailable"
+
+
+def writer_waits(job: PublicationJob) -> list[datetime]:
+    """When this job's editorial writer did not answer, oldest first (from its history)."""
+    out: list[datetime] = []
+    for h in job.history or ():
+        if h.get("event") == "waiting" and str(h.get("reason", "")).startswith(WRITER_WAIT):
+            with contextlib.suppress(TypeError, ValueError):
+                t = datetime.fromisoformat(str(h.get("at", "")).replace("Z", "+00:00"))
+                out.append(t if t.tzinfo else t.replace(tzinfo=timezone.utc))
+    return out
+
+
 # ---------------------------------------------------------------- retry policy
 
 @dataclass(frozen=True)
@@ -345,4 +362,4 @@ class JobStore:
 
 
 __all__ = ["DESTINATIONS", "DONE", "JOBS_PATH", "JobStore", "OPEN", "PublicationJob", "RetryPolicy",
-           "STATUSES", "TYPES", "job_id"]
+           "STATUSES", "TYPES", "WRITER_WAIT", "job_id", "writer_waits"]

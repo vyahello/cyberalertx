@@ -66,6 +66,8 @@ read model is `cyberalertx/ops/briefing.py`; the page is
    - an unknown delivery outcome;
    - send errors in the last 7 days;
    - a Threads account to reconnect, or whose access expires within 7 days;
+   - Threads posts stuck because the writer (Claude) did not answer 3 or more
+     times in 12 hours (red when nothing went to Threads for 24 h; O107);
    - ingest stopped or sources failing;
    - no new articles;
    - the website not answering;

@@ -185,6 +185,7 @@ class ClaudeCliProvider:
         binary: str = "claude",
         model: Optional[str] = None,
         timeout_seconds: int = 120,
+        effort: Optional[str] = None,
         extra_args: Optional[List[str]] = None,
         use_subscription: bool = True,
         oauth_env_file: Optional[str] = _DEFAULT_OAUTH_ENV_FILE,
@@ -203,6 +204,9 @@ class ClaudeCliProvider:
         self._binary = resolved
         self._model = model
         self._timeout = timeout_seconds
+        # `--effort` for every call (O107). None passes no flag, and the CLI
+        # then uses whatever the logged-in user's settings say.
+        self._effort = effort
         self._extra_args = list(extra_args or [])
         # When True (default), strip ANTHROPIC_API_KEY/ANTHROPIC_AUTH_TOKEN from
         # the subprocess env so the CLI bills the OAuth subscription, not the
@@ -266,6 +270,8 @@ class ClaudeCliProvider:
         ]
         if self._model:
             cmd += ["--model", self._model]
+        if self._effort:
+            cmd += ["--effort", self._effort]
         cmd += self._extra_args
 
         # Force subscription (OAuth) auth: (1) make sure the subscription token

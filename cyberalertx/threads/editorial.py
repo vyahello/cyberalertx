@@ -981,7 +981,8 @@ def default_provider() -> tuple[JsonProvider, str]:
     if cfg.provider == "claude_cli":
         from ..ai.providers import ClaudeCliProvider
         p = ClaudeCliProvider(binary=cfg.claude_cli_bin, model=cfg.claude_cli_model,
-                              timeout_seconds=cfg.claude_cli_timeout, oauth_env_file=cfg.claude_cli_env_file or None)
+                              timeout_seconds=cfg.claude_cli_timeout, effort=cfg.claude_cli_effort,
+                              oauth_env_file=cfg.claude_cli_env_file or None)
         return p, str(cfg.claude_cli_model or "claude-cli")
     if cfg.provider == "anthropic" and cfg.api_key:
         from ..ai.providers import AnthropicProvider

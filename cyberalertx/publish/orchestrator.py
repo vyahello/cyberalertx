@@ -33,7 +33,7 @@ from .config import TelegramSettings
 from .destinations import (INELIGIBLE, OPERATOR, RETRYABLE, UNKNOWN, WAITING, DeliveryError, before_activation,
                            edition_hash)
 from ..threads.events import covering as event_covering, not_news, signature as event_signature
-from .jobs import JobStore, PublicationJob, RetryPolicy, _iso, _parse as _parse_ts, job_id
+from .jobs import JobStore, PublicationJob, RetryPolicy, _iso, _parse as _parse_ts, job_id, writer_waits
 from ..media.assets import edition_illustration
 
 logger = logging.getLogger(__name__)
@@ -528,10 +528,17 @@ def _selector(destinations: Mapping[str, Any], policy: PublishPolicy, limit: int
             t = _parse_ts(j.article_published_at or j.scheduled_at)
             return -t.timestamp() if t else 0.0
 
+        # Threads takes one job per account per run, and a writer timeout spends
+        # no attempt, so the same top job could hold the slot until its window
+        # closed: 18-20 Dec, a Breaking story timed out 15 runs in a row and no
+        # Threads post went out for two days (O107). Fewer writer waits first,
+        # then the usual order: a story the writer keeps failing on takes turns
+        # with the rest, and after an outage everything is due at once again.
         def key(j: PublicationJob) -> tuple[Any, ...]:
             e = (effective_priority(j, now, policy, ready=(ready or {}).get(j.job_id, False))
                  if now is not None else EffectivePriority(j.priority))
-            return (-e.value, e.expires_at.timestamp() if e.expires_at else 0.0, -j.priority, newest(j),
+            waits = len(writer_waits(j)) if j.destination.startswith("threads@") else 0
+            return (waits, -e.value, e.expires_at.timestamp() if e.expires_at else 0.0, -j.priority, newest(j),
                     j.created_at, j.job_id)
         due = sorted(due, key=key)
         caps: dict[tuple[str, str], int] = {}

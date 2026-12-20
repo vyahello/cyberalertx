@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Mapping, Sequence
 
+from ..publish.jobs import writer_waits
 from .readmodel import KYIV, kyiv_day, parse_ts
 
 #: `PublicationJob.error_category` of a post a quality gate refused.
@@ -55,6 +56,10 @@ FEED_SLOW, FEED_STALE = timedelta(hours=12), timedelta(hours=48)
 ERROR_WINDOW = timedelta(days=7)
 FEEDBACK_WINDOW = timedelta(days=14)
 LOGIN_NOISE = 10
+#: The Threads writer (Claude) did not answer this many times in WRITER_WINDOW:
+#: the posts are waiting, and nothing else on the page says why (O107).
+WRITER_STALLS = 3
+WRITER_WINDOW = timedelta(hours=12)
 
 CHANNELS: tuple[tuple[str, str], ...] = (("telegram", "en"), ("telegram", "ua"), ("threads", "en"), ("threads", "ua"))
 PLATFORM_LABEL = {"telegram": "Telegram", "threads": "Threads"}
@@ -451,6 +456,14 @@ def _channel(destination: str, locale: str) -> str:
     return f"{PLATFORM_LABEL.get(platform_of(destination), destination.title())} {locale.upper()}"
 
 
+def writer_stalls(jobs: Sequence[Any], now: datetime, window: timedelta = WRITER_WINDOW) -> list[tuple[datetime, Any]]:
+    """Times the Threads writer did not answer in `window`, newest first, with the job."""
+    out = [(t, j) for j in jobs if platform_of(j.destination) == "threads"
+           for t in writer_waits(j) if timedelta(0) <= now - t <= window]
+    out.sort(key=lambda x: x[0], reverse=True)
+    return out
+
+
 def todos(*, now: datetime, jobs: Sequence[Any], pending: Sequence[Any], review_mode: str,
           ingest_stopped: bool, last_cycle: datetime | None, sources_failing: Sequence[str],
           newest_article: datetime | None, website: tuple[str, str], threads_accounts: Mapping[str, Any],
@@ -473,6 +486,19 @@ def todos(*, now: datetime, jobs: Sequence[Any], pending: Sequence[Any], review_
         out.append(Todo("warn", f"{n} post{'s' if n != 1 else ''} failed to send in the last 7 days",
                         f"Latest: {_channel(first.destination, first.locale)}: {_short(first.last_error, 110)}",
                         "/admin/publishing?status=failed", "Retry or cancel"))
+
+    stalls = writer_stalls(jobs, now) if threads_enabled else []
+    if len(stalls) >= WRITER_STALLS:
+        n = len(stalls)
+        last_post = max((t for j in jobs if platform_of(j.destination) == "threads" and j.status == "published"
+                         and (t := _done_at(j)) is not None), default=None)
+        quiet = last_post is None or now - last_post > timedelta(hours=24)
+        out.append(Todo("bad" if quiet else "warn", "Threads posts are stuck: the writer is not answering",
+                        f"Claude, which writes the Threads posts, did not answer {n} times in the last "
+                        f"{int(WRITER_WINDOW.total_seconds() // 3600)} hours, so those posts are waiting. "
+                        f"Last Threads post: {_age(last_post, now)}. Usually Claude is slow or its usage "
+                        "limit is reached; the publisher log says which.",
+                        "/admin/publishing?status=retrying", "See waiting posts"))
 
     for slot, acc in sorted(threads_accounts.items()):
         status = str(getattr(acc, "status", ""))
