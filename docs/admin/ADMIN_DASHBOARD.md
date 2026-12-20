@@ -97,6 +97,31 @@ Counting rules:
 - **No all-time totals on the overview.**
 - **Times are Kyiv.** The tooltip on "Updated" shows UTC.
 
+## Alerts (O108)
+
+The Overview only helps when someone opens it. The API checks the same
+briefing every 15 minutes and sends the red items to the operator's own
+Telegram chat with the channel bot:
+
+- every red to-do (a post that may not have gone out, a Threads account to
+  reconnect, fetching stopped, no new articles, the website not answering,
+  Threads posts stuck because the writer is not answering, posts held for
+  approval in hold mode);
+- every red pulse (a part that has stopped, or a channel quiet far beyond
+  its normal gap).
+
+A new item is sent once with a link to the admin page that fixes it. If it
+is still open 24 h later it is sent again; after two checks in a row without
+it, a "Resolved" message follows. Yellow items stay on the Overview only.
+State lives in `data/alerts_state.json` (mode 0600), so a restart neither
+repeats nor forgets an alert. A failed send is retried at the next check.
+
+**Turning it on:** send `/start` to the channel bot from your own Telegram
+account, find your chat id (the bot's `getUpdates`), set
+`CYBERALERTX_ALERT_CHAT_ID` in `$APP_HOME/.env` and restart
+`cyberalertx-api`. The first check then sends "CyberAlertX alerts are on", so you
+know the chat is wired. Unset, alerts are off; nothing is ever posted to a channel.
+
 ## Access and security
 
 - **Authentication:** HTTP Basic against `CYBERALERTX_ADMIN_TOKEN`, a 64-hex

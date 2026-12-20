@@ -54,6 +54,24 @@ def cli_effort(raw: str | None) -> str | None:
     return value if value in CLI_EFFORTS else CLI_EFFORT_DEFAULT
 
 
+#: The model production CLI calls use (O108), the one they ran on from
+#: November to December 2026. Pinned for the same reason as the effort: with
+#: no `--model`, `claude -p` takes the operator's own default, so changing the
+#: model of an interactive session would change every article and Threads post.
+CLI_MODEL_DEFAULT = "claude-opus-5-5"
+
+
+def cli_model(raw: str | None) -> str | None:
+    """CYBERALERTX_CLAUDE_CLI_MODEL → the model to pass, or None to pass none.
+
+    Unset → CLI_MODEL_DEFAULT. "inherit" → no flag (the CLI's own default, as
+    before O108). Anything else is passed as given (an id or an alias)."""
+    value = (raw or "").strip()
+    if value.lower() == "inherit":
+        return None
+    return value or CLI_MODEL_DEFAULT
+
+
 @dataclass(frozen=True)
 class AISettings:
     # Whether the LLM provider auto-loads at `build_default_generator()`
@@ -83,9 +101,9 @@ class AISettings:
     # `claude setup-token`) — otherwise every render raises "Not logged in"
     # and the generator falls back to rule-based output.
     claude_cli_bin: str = os.getenv("CYBERALERTX_CLAUDE_CLI_BIN", "claude")
-    # Model alias/id for the CLI session. Empty → use the CLI's own default
-    # model ("you"). Set e.g. CYBERALERTX_CLAUDE_CLI_MODEL=sonnet to pin one.
-    claude_cli_model: str | None = os.getenv("CYBERALERTX_CLAUDE_CLI_MODEL") or None
+    # Model id/alias for the CLI session (`--model`). See `cli_model`: unset
+    # pins CLI_MODEL_DEFAULT; "inherit" leaves it to the CLI login's default.
+    claude_cli_model: str | None = cli_model(os.getenv("CYBERALERTX_CLAUDE_CLI_MODEL"))
     # Thinking effort for every CLI call (`--effort`). See `cli_effort`: at the
     # operator's inherited "xhigh" the Threads writer's median went from ~30 s
     # to ~90 s against the 120 s timeout, and half of its calls timed out.

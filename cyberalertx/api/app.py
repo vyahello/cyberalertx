@@ -33,7 +33,8 @@ import time
 from collections import deque
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator
 from urllib.parse import parse_qs, quote, urlencode
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
@@ -768,7 +769,17 @@ def build_app(
     in-memory store / fixture data). `cors_origins` defaults to a permissive
     development list — narrow it in production via env / deploy config.
     """
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        monitor = _start_alerts()          # defined below; runs only when the server starts
+        try:
+            yield
+        finally:
+            if monitor is not None:
+                monitor.stop()
+
     app = FastAPI(
+        lifespan=_lifespan,
         title="CyberAlertX API",
         description="Read-only threat intelligence feed.",
         version="0.1.0",
@@ -1545,6 +1556,24 @@ def build_app(
                                  signins=br.signins(_audit().recent(500, action_prefix="sign-in"), now,
                                                     current_address)),
         )
+
+    def _start_alerts() -> Any:
+        """O108: the Overview's red items, sent to the operator on Telegram.
+        Off unless CYBERALERTX_ALERT_CHAT_ID is set; a problem here never stops the API."""
+        try:
+            from ..ops.alerts import STATE_FILE, AlertConfig, Monitor
+            cfg = AlertConfig.from_env()
+            if cfg is None:
+                return None
+
+            def briefing() -> tuple[Any, Any]:
+                b = _brief("")
+                return b.pulses, b.todos
+            logger.info("alerts: on, checking every 15 minutes")
+            return Monitor(cfg, briefing, _ops_data_dir() / STATE_FILE).start()
+        except Exception as exc:
+            logger.warning("alerts: not started: %s: %s", type(exc).__name__, exc)
+            return None
 
     def _system_sections() -> str:
         from ..ops import readmodel as rm
