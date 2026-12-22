@@ -219,6 +219,8 @@ class MediaStore:
         self.index = self.root / "assets.json"
         self.files.mkdir(parents=True, exist_ok=True)
         self._cache: tuple[tuple[int, int, int], dict[str, dict[str, Any]]] = ((0, 0, -1), {})
+        #: (the parsed index it was built from, article fingerprint -> its usable illustrations)
+        self._members: tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]] = ({}, {})
 
     @contextlib.contextmanager
     def _locked(self) -> Iterator[None]:
@@ -286,6 +288,23 @@ class MediaStore:
     def for_story(self, story_key: str) -> list[MediaAsset]:
         return [a for a in self.all() if a.story_key == story_key]
 
+    def _illustrations_of(self, fingerprint: str) -> list[MediaAsset]:
+        """Validated illustrations listing this article, in file order.
+
+        Indexed once per parsed file (O109): building every record for every
+        post made the 120-post feed slower than the website's 5 s timeout once
+        the store reached ~2,800 records, and the home page stopped updating."""
+        data = self._read()
+        source, index = self._members
+        if source is not data:
+            index = {}
+            for raw in data.values():
+                if raw.get("asset_type") == "editorial_illustration" and raw.get("status") in ("validated", "published"):
+                    for fp in dict.fromkeys(raw.get("members") or ()):
+                        index.setdefault(fp, []).append(raw)
+            self._members = (data, index)
+        return [MediaAsset.from_dict(raw) for raw in index.get(fingerprint, ())]
+
     def illustration_for_member(self, fingerprint: str, locale: str = "en", *,
                                 localized: bool | None = None) -> MediaAsset | None:
         """The validated illustration of the story this article belongs to.
@@ -300,8 +319,7 @@ class MediaStore:
         newest renderer generation wins (V4.1 over V3 over V2), then the most
         recent update, then the asset id, so the choice is deterministic. The
         website (hero, cards, article) and Telegram/Threads all read this one."""
-        found = [a for a in self.all() if a.asset_type == "editorial_illustration"
-                 and a.status in ("validated", "published") and fingerprint in a.members]
+        found = self._illustrations_of(fingerprint)
 
         def best(xs: list[MediaAsset]) -> MediaAsset | None:
             return max(xs, key=lambda a: (_GENERATION.get(a.generation_model, 0), a.updated_at, a.asset_id)) \
