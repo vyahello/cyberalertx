@@ -172,7 +172,10 @@ def _facts(brief: EditorialBrief) -> _Adv:
     others = [o for o in others if not o.startswith("CISA")]
     # Secondary products only when the source headline names them: a product named
     # only in our summary may belong to another subject (Oracle's separate patch set).
-    others = [o for o in others if not brief.headline or o.split()[0].lower() in brief.headline.lower()]
+    if brief.headline and name and name.split()[0].lower() not in brief.headline.lower():
+        others = others[:2]              # the headline names no product: the source's own list ("Fortinet, F5, Cisco")
+    else:
+        others = [o for o in others if not brief.headline or o.split()[0].lower() in brief.headline.lower()]
     flaws = str(brief.facts.get("flaws", ""))
     if flaws and not _flaws_stated(t, flaws):
         flaws = ""                       # e.g. "CVSS 10.0" read as a count: never draw it
@@ -494,7 +497,8 @@ def _bulletin(doc: Doc, a: _Adv, rng: random.Random) -> None:
         doc.shadow(sx, sy, sw, 940, 4, 1.1)
         doc.rect(sx, sy, sw, 940, "#FBF8F2", 4)
         doc.rect(sx, sy, sw, 22, col)
-        doc.text(doc.t("SECURITY ADVISORY"), sx + 56, sy + 92, 24, ink, "ui_bold", tracking=5)
+        if a.name != "Advisory":         # with no product name the heading already says it
+            doc.text(doc.t("SECURITY ADVISORY"), sx + 56, sy + 92, 24, ink, "ui_bold", tracking=5)
         doc.line((sx + 56, sy + 116), (sx + sw - 56, sy + 116), ink, 3)
         size = fit_size(_name(doc, a), 136, sw - 112)
         cap = T.cap_height(size, "display")

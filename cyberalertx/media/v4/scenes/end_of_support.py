@@ -94,13 +94,15 @@ def end_of_support(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     stamp(doc, 990, 470, word, p.warn, ssz, -7)
     keep.append(Box(610, 380, 760, 170))
     # the product's name and model, as the headline gives them
-    title = name or doc.t("End of support")
-    size = fit_size(title, 132, 920)
-    base = 110 + T.cap_height(size, "display")
-    doc.text(title, 90, base, size, p.ink, "display", tracking=-size * 0.015)
-    keep.append(Box(90, base - T.cap_height(size, "display"), T.measure(T.supported(title, "display"), size, "display"),
-                    size))
-    y = base + 66
+    # (with no name the stamp alone says "end of support")
+    y = 160.0
+    if name:
+        size = fit_size(name, 132, 920)
+        base = 110 + T.cap_height(size, "display")
+        doc.text(name, 90, base, size, p.ink, "display", tracking=-size * 0.015)
+        keep.append(Box(90, base - T.cap_height(size, "display"), T.measure(T.supported(name, "display"), size, "display"),
+                        size))
+        y = base + 66
     sub = _sub(model, device, doc.locale)
     if sub:
         doc.text(sub, 94, y, 52, p.muted, "ui")

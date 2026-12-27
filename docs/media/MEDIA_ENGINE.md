@@ -19,7 +19,7 @@ the admin view.
 | Card records | `cyberalertx/media/cards.py` | Per-edition variant URLs, content hash and localized alt text. No image bytes are stored. |
 | Illustrations | `cyberalertx/media/illustrations.py` | Eligibility rules, prompt builder (verified facts only), and the `ImageProvider` seam with its registry. |
 | Engine | `cyberalertx/media/engine.py` | One run: record cards, then generate due illustrations, with reuse, retry and cost caps. |
-| CLI | `python -m cyberalertx.tools.media` | `run [--dry-run] [--max-calls N]`, `status`, `regenerate STORY_KEY`, `validate-cards BASE_URL` |
+| CLI | `python -m cyberalertx.tools.media` | `run [--dry-run] [--max-calls N]`, `warm [--newest N]`, `status`, `regenerate STORY_KEY`, `validate-cards BASE_URL` |
 | API | `cyberalertx/api/app.py` | Internal `GET /media/{asset_id}`. Adds `media.illustration` to a post only when a validated illustration exists. |
 | Admin | `/admin/media`, `/admin/media.json` | Asset status, variants, attempts, errors, provider status and usage. Uses the same admin gate as every other `/admin` page. |
 | Telegram | `cyberalertx/publish/*` | Sends the story illustration with `sendPhoto` and a caption that fits Telegram's limit. The card is only a configurable fallback. |

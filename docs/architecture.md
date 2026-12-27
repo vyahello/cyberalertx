@@ -216,7 +216,7 @@ and channels, and is replaced when the real brief arrives.
 flowchart LR
   F["verified facts<br/>of the story"] --> B["visual brief<br/>subject, event, status"]
   B --> S{"evidence supports<br/>a scene?"}
-  S -- yes --> SC["one of 42 scenes"]
+  S -- yes --> SC["one of 43 scenes"]
   S -- no --> DO["cover with the story's<br/>own identifiers"]
   SC --> X["check SVG"]
   DO --> X

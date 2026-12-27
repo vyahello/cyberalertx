@@ -335,7 +335,7 @@ picture that asserted more than the sources do. The rules:
 
 ## Scenes
 
-There are 37 scene modules: the 35 catalogue scenes, `hpc_drawn`
+There are 43 scene modules: the 41 catalogue scenes, `hpc_drawn`
 (supercomputer stories without a library photo) and the `dossier` fallback.
 
 | Group | Scenes |
@@ -343,7 +343,18 @@ There are 37 scene modules: the 35 catalogue scenes, `hpc_drawn`
 | Infrastructure | `hpc_hall` (photo), `hpc_drawn`, `ics_controller`, `refrigeration_controller`, `gpu_cryptominer`, `edge_wiper`, `telecom`, `kernel_dos` |
 | Software and web | `ci_pinning`, `session_theft`, `rmm_console`, `patch_to_exploit`, `ai_code_audit`, `third_party_script`, `compromised_sites`, `dev_supply_chain`, `irc_injection`, `code_signing`, `payment_skimmer` |
 | People, legal, data | `court_case`, `deepfake_call`, `breach_notice`, `cloud_breach`, `espionage_backdoor`, `usb_worm`, `credential_phish`, `police_takedown`, `crypto_theft` |
-| Analysis and advisories | `weekly_recap`, `disclosure_deadline`, `ai_offensive_tool`, `ransomware_impact`, `mfa_policy`, `selfhosted_saas`, `governance`, `vuln_advisory`, `dossier` |
+| Analysis and advisories | `weekly_recap`, `disclosure_deadline`, `ai_offensive_tool`, `ai_attack_outage`, `ransomware_impact`, `mfa_policy`, `selfhosted_saas`, `governance`, `vuln_advisory`, `dossier` |
+
+Three rules added on 27 December 2026 (O112):
+
+* **An "AI-powered attack" is not a tool.** `ai_offensive_tool` needs a headline
+  that names an attack tool (ARTEX) or says an AI tool was used. "AI PENTEST
+  TOOL" and "corporate networks" are drawn only when the source says so.
+* **A victim that went offline is the picture.** `ai_attack_outage` shows the
+  named organisation dark and unplugged: a hospital, an office, a website or a
+  cloud, whichever the source describes.
+* **A label is drawn once.** `consistency.repeats` reports a word set twice, such
+  as a kicker that repeats the heading. The tests run it over every scene.
 
 Shared drawing helpers live in modules prefixed `_`:
 * `_objects.py`: product elevations;

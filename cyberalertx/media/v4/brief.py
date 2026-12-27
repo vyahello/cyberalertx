@@ -62,9 +62,15 @@ def _s(id: str, pats: list[tuple[str, float]], palette: str, subject: str, actio
                      requires, excludes, actor, head_requires)
 
 
+#: An attack the source itself calls AI-powered (stated, whatever the hedge around it).
+_AI_ATTACK = r"\bAI[- ](?:powered|driven|assisted|aided|enabled)\b[^.:;,]{0,20}?(?:cyber)?attacks?\b"
+#: The victim's systems or services are down, as the sources state it.
+_OFFLINE = (r"\boffline\b|\bshut(?:s|ting)? down\b|\bsuspend(?:s|ed|ing)\b|\boutages?\b|"
+            r"вимкну\w*|відключ\w*|призупин\w*|недоступн\w*")
+
 # Order matters only for ties: more specific scenes first.
 CATALOGUE: tuple[SceneSpec, ...] = (
-    _s("weekly_recap", [(r"weekly recap|week in review|тижнев\w* (огляд|дайджест)|дайджест|ThreatsDay|"
+    _s("weekly_recap", [(r"weekly recap|week in review|\bRecap:|тижнев\w* (огляд|дайджест)|дайджест|ThreatsDay|"
                          r"\+\s*\d+ more stories", 9)], "midnight",
        "several unrelated products, each with its own new flaw", "a roundup of the week's vulnerabilities",
        "a board of product tiles", "one marker per product named in the roundup",
@@ -143,13 +149,31 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        actor=r"\bdepartment\b|\bministry\b|\bgovernment\b|\bcouncil\b|\bpensions?\b|"
              r"міністерств|уряд|відомств",
        excludes=r"ARTEX|Artex|pentest|penetration[- ]test"),
-    _s("ai_offensive_tool", [(r"ARTEX|Artex|AI-powered (cyber)?attack|ШІ-інструмент|AI tool", 7),
+    # A named organisation whose services went offline in an attack its headline states was AI-powered
+    # (Orlando Health, Ivanti, the American Bar Association, Dec 2026). The picture is the victim's
+    # outage. A data breach, a malware campaign or a hedged attack belongs to another scene.
+    _s("ai_attack_outage", [(rf"{_AI_ATTACK}|ШІ-атак\w*|атак\w* (?:з використанням|за допомогою) "
+                             r"(?:ШІ|штучного інтелекту)", 9)], "midnight",
+       "an organisation's systems taken offline", "services are down after an attack the sources call AI-powered",
+       "the organisation's building or service, dark and unplugged", "no technical detail published",
+       "Illustration: an organisation's building with its lights out and its cable unplugged.",
+       "Ілюстрація: будівля організації з вимкненим світлом і від'єднаним кабелем.",
+       requires=_OFFLINE, head_requires=rf"{_AI_ATTACK}|ШІ-атак|атак\w* (?:з використанням|за допомогою) "
+                                        r"(?:ШІ|штучного інтелекту)",
+       excludes=r"^\W*(?:hackers?|attackers?|threat actors?|хакери)\b|\bsuspected\b|\blikely\b|\bpossibl[ey]\b|\bprobes?\b|\binvestigat|\bclaim|\balleg|"
+                r"data breach|infostealer|malware|ransomware|\bwarns?\b|\bRecap\b|ймовірн|можлив|витік"),
+    # A tool the headline names or describes as used in attacks. "AI-powered attack" alone names no tool:
+    # until 27 Dec 2026 it was enough, and DoorDash, DEUTZ and others were drawn as "AI PENTEST TOOL".
+    _s("ai_offensive_tool", [(r"\bARTEX\b|\bAI (?:\w+[- ]){0,2}(?:tool|framework)\b|ШІ-інструмент", 7),
                              (r"cloud|хмар", 1)], "violet",
-       "an AI-driven offensive tool", "a tool built for defence is run against real targets",
+       "an AI-driven offensive tool", "a tool is run against real targets",
        "an operator console", "automated reconnaissance and intrusion steps",
-       "Illustration: a security-testing tool's sights swung from a practice target onto a real target.",
-       "Ілюстрація: приціл інструмента для тестування безпеки, переведений з навчальної мішені на справжню "
-       "ціль."),
+       "Illustration: an AI tool's sights on a real target.",
+       "Ілюстрація: приціл ШІ-інструмента на справжній цілі.",
+       head_requires=r"\bARTEX\b|\bAI (?:pentest\w*|penetration[- ]testing|hacking) (?:tool|framework)\b|"
+                     r"\b(?:us(?:e[sd]?|ing)|abus(?:e[sd]?|ing)|with)\b[^.]{0,30}\bAI (?:\w+[- ]){0,2}(?:tool|framework)\b|"
+                     r"за допомогою[^.]{0,30}ШІ-інструмент",
+       excludes=r"\bfake\b|фейк|підробн|\bRecap\b"),
     _s("refrigeration_controller", [(r"refrigerat|холодильн\w* (контролер|обладнан)|Danfoss|cold room|"
                                      r"temperature controller|холодильн\w* систем", 8)], "glacier",
        "a commercial refrigeration controller", "remote takeover of the controller without a login",
@@ -783,7 +807,7 @@ INCIDENT_SCENES = frozenset({
     "kernel_dos", "edge_wiper", "ransomware_impact", "gpu_cryptominer", "crypto_theft", "payment_skimmer",
     "compromised_sites", "session_theft", "usb_worm", "cloud_breach", "breach_notice", "espionage_backdoor",
     "dev_supply_chain", "code_signing", "third_party_script", "deepfake_call", "credential_phish",
-    "malware_campaign",
+    "malware_campaign", "ai_attack_outage",
 })
 #: Incident scenes that show a specific victim's damage. They need a reported
 #: incident even when the headline is not an advisory.

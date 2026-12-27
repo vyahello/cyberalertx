@@ -1,17 +1,18 @@
-"""An AI security-testing tool used against real targets (ARTEX).
+"""An AI tool the sources name or describe as used in attacks (ARTEX, Cairn).
 
-What the sources state, and nothing more: the tool's name (plain text), that it
-is an AI penetration-testing framework built to help companies test their own
-defences, and what it was used against — per story:
-  * an FBI warning that attackers use it to break into corporate networks;
-  * a company's cloud breach tied to a stolen cloud access key and the tool.
-No attack stages, no console, no capabilities the sources do not state, no
-logos; the company name only when the headline names it.
+What the sources state, and nothing more, per story:
+  * the tool's own name on the sight, when the headline gives it;
+  * "AI PENTEST TOOL" and the practice target only when the sources call it a
+    penetration-testing tool (until 27 Dec 2026 every image said so);
+  * one line on what it did: broke into corporate networks, searched hacked
+    servers, was linked to a cloud breach, was itself hacked back by its
+    targets, or simply "used in real attacks".
+No attack stages, no console, no logos; the company name only when the
+headline names it. The kicker and the line never say the same thing twice.
 
 Alternatives:
   a  the reticle: the tool as a large sighting ring, swung away from a faded
-     practice target onto the real one (the breached cloud, or the corporate
-     network the warning names);
+     practice target onto the real one;
   b  the U-turn: the defender's shield with the tool's arrow leaving it and
      turning back out toward the real target; the name set large.
 """
@@ -24,9 +25,10 @@ from typing import Callable
 
 from .. import type as T
 from ..brief import EditorialBrief, mentions
-from ..kit import H, W, Box, Doc, f, icon
+from ..kit import H, W, Box, Doc, arrow, f, icon
 from ..labels import tr
 from . import scene
+from ._editorial import fit_size, rack_unit
 
 _BG0, _BG1 = "#0C0A16", "#1A1430"
 
@@ -35,23 +37,49 @@ def _facts(brief: EditorialBrief) -> dict[str, str]:
     """What the story states: tool name, who warns, the target, the entry."""
     t = brief.text or ""
     head = t[:200]
-    tool = "ARTEX" if "artex" in t else "AI TOOL"
+    title = brief.headline or ""
+    named = re.search(r"\bAI (?:\w+[- ]){0,2}(?:tool|framework) (?:called |dubbed |named )?[\"“']?([A-Z][A-Za-z0-9]{2,11})\b", title)
+    tool = ("ARTEX" if re.search(r"\bartex\b", title, re.I) else
+            named.group(1).upper() if named and named.group(1).lower() not in ("used", "that", "can") else "")
+    if not tool and re.search(r"\bartex\b", t) and not re.search(r"могли|може|нібито|\bmay\b|\bmight\b|\bcould\b", t):
+        tool = "ARTEX"                       # named in the text and not merely suspected there
     cloud = bool(re.search(r"cloud (environment|breach)|breach of its cloud|хмар", t))
     key = bool(re.search(r"(stolen|leaked|compromised) cloud (access )?key|cloud access key", t))
     company = ""
     for e in brief.entities:
-        if mentions(e, head) and e.upper() != tool and e not in ("AI-powered", "FBI") and \
+        if mentions(e, head) and e.upper() != tool and "artex" not in e.lower() and e not in ("AI-powered", "FBI") and \
                 T.supported(e, "ui_bold") == e and re.fullmatch(r"[A-Z][A-Za-z]+", e):
             company = e
             break
     warner = "FBI" if re.search(r"\bfbi\b|фбр", head) else ""
     if cloud:
         target = "cloud"
-    elif re.search(r"corporate network|корпоративн\w* мереж", t):
-        target = "network"
+    elif re.search(r"\bcia\b|цру|розвід|intelligence agenc|\bgovernment\b|\bministry\b|міністерств", head):
+        target = "agency"
+    elif re.search(r"\bservers?\b|сервер", t):
+        target = "server"
     else:
         target = "network"
-    return {"tool": tool, "target": target, "key": "1" if key else "", "company": company, "warner": warner}
+    # The tool turned against its user: "Can Be Hacked by Its Own Targets", "hack back attackers".
+    back = bool(re.search(r"hack(?:s|ed|ing)? back|hacked by its (?:own )?targets", head))
+    return {"tool": tool, "target": "server" if back else target, "key": "1" if key else "", "company": company,
+            "warner": warner, "back": "1" if back else "",
+            "pentest": "1" if re.search(r"penetration[- ]test|\bpen-?test|пентест|тестування на проникнення", t) else "",
+            "corporate": "1" if re.search(r"corporate network|корпоративн\w* мереж", t) else "",
+            "searched": "1" if re.search(r"(?:hunt|search)\w*[^.]{0,60}(?:keys|credentials|secrets)", t) else ""}
+
+
+def _line(info: dict[str, str]) -> tuple[str, str]:
+    """What the tool did, in two short lines, as far as the sources say."""
+    if info["back"]:
+        return "can be hacked back", "by its targets"
+    if info["target"] == "cloud":
+        return "linked to a", "cloud breach"
+    if info["corporate"]:
+        return "used to break into", "corporate networks"
+    if info["searched"] and info["target"] == "server":
+        return "used to search", "hacked servers"
+    return "used in", "real attacks"
 
 
 def _stage(doc: Doc, light: tuple[float, float]) -> None:
@@ -106,7 +134,34 @@ def _towers(doc: Doc, cx: float, base: float, s: float, fill: str, edge: str) ->
     doc.rect(cx - 330 * s, base, 660 * s, 6, edge, 3, opacity=0.6)
 
 
+def _agency(doc: Doc, cx: float, base: float, s: float, fill: str, edge: str) -> None:
+    """A state institution: steps, columns, pediment (no crest, no flag)."""
+    w, top = 470 * s, base - 300 * s
+    for k in range(3):
+        doc.rect(cx - w / 2 - (30 - k * 12) * s, base - (k + 1) * 15 * s, w + (60 - k * 24) * s, 15 * s, fill, 2, stroke=edge, sw=2)
+    doc.rect(cx - w / 2, top + 100 * s, w, 34 * s, fill, 2, stroke=edge, sw=2.5)
+    for i in range(6):
+        x = cx - w * 0.43 + i * w * 0.86 / 5
+        doc.rect(x - 15 * s, top + 134 * s, 30 * s, 121 * s, fill, 2, stroke=edge, sw=2)
+    doc.poly([(cx - w / 2 - 16 * s, top + 100 * s), (cx, top), (cx + w / 2 + 16 * s, top + 100 * s)], fill, stroke=edge, sw=2.5)
+
+
+def _servers(doc: Doc, cx: float, cy: float, s: float) -> None:
+    """A rack of servers, the thing the tool was pointed at."""
+    x, y, w = cx - 160 * s, cy - 190 * s, 320 * s
+    doc.shadow(x, y, w, 380 * s, 10, 1.0)
+    doc.rect(x, y, w, 380 * s, "#1B1530", 10, stroke="#8E86A8", sw=3)
+    for r in range(6):
+        rack_unit(doc, x + 16 * s, y + (16 + r * 59) * s, w - 32 * s, 50 * s, face="#3A2F5C", led="#B69CFF")
+
+
 def _target(doc: Doc, info: dict[str, str], cx: float, cy: float, s: float, red: str) -> None:
+    if info["target"] == "agency":
+        _agency(doc, cx, cy + 170 * s, s, "#251C40", "#8E86A8")
+        return
+    if info["target"] == "server":
+        _servers(doc, cx, cy, s)
+        return
     if info["target"] == "cloud":
         _cloud(doc, cx, cy, s, "#2A2148", "#8E86A8")
         if info["key"]:
@@ -132,6 +187,8 @@ def _reticle(doc: Doc, cx: float, cy: float, r: float, col: str, label: str) -> 
     doc.path("".join(ticks), stroke=col, sw=2.5, opacity=0.8)
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         doc.line((cx + dx * (r - 34), cy + dy * (r - 34)), (cx + dx * (r + 64), cy + dy * (r + 64)), col, 7)
+    if not label:                                # the sources name no tool: the sight alone
+        return
     # name plate on the ring
     w = T.measure(T.supported(label, "display"), 88, "display", 5) + 60
     doc.rect(cx - w / 2 + 6, cy - r - 52 + 12, w, 112, "#000", 10, opacity=0.4, extra=f' filter="{doc.blur(10)}"')
@@ -141,13 +198,13 @@ def _reticle(doc: Doc, cx: float, cy: float, r: float, col: str, label: str) -> 
 
 
 def _kicker_text(info: dict[str, str], locale: str) -> str:
-    """'FBI WARNING' / 'CLOUD BREACH' / 'AI PENTEST TOOL'; in Ukrainian the
-    agency follows the word ('ПОПЕРЕДЖЕННЯ FBI')."""
+    """'FBI WARNING' / 'AI PENTEST TOOL' (only when the sources call it one) /
+    'AI TOOL'; in Ukrainian the agency follows the word ('ПОПЕРЕДЖЕННЯ FBI')."""
     if info["warner"]:
         if locale == "en":
             return info["warner"] + " WARNING"
         return f"{tr('WARNING', locale)} {tr(info['warner'], locale)}"
-    return tr("CLOUD BREACH" if info["target"] == "cloud" else "AI PENTEST TOOL", locale)
+    return tr("AI PENTEST TOOL" if info["pentest"] else "AI TOOL", locale)
 
 
 def _practice(doc: Doc, cx: float, cy: float, r: float) -> None:
@@ -168,20 +225,37 @@ def _comp_reticle(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     info = _facts(brief)
     red = p.danger
     _stage(doc, (0.68, 0.45))
-    # faded practice target, upper left, and the swing of the sight away from it
-    _practice(doc, 220, 620, 90)
-    doc.path("M330 560Q520 420 760 470", stroke=p.accent, sw=3, dash="14 12", opacity=0.6)
     tc = (1070.0, 500.0)
-    _target(doc, info, tc[0], tc[1], 1.0, red)
-    _reticle(doc, tc[0], tc[1], 250, red, doc.t(info["tool"]) if info["tool"] == "AI TOOL" else info["tool"])
-    _kicker(doc, info, 80, 110, red)
-    doc.text(doc.t("AI pentest tool"), 80, 170, 40, "#EEEAFB", "ui_bold")
-    lines = (("linked to the", "cloud breach") if info["target"] == "cloud"
-             else ("used to break into", "corporate networks"))
-    doc.text(doc.t(lines[0]), 80, 222, 40, "#8E86A8", "ui")
-    doc.text(doc.t(lines[1]), 80, 274, 40, "#8E86A8", "ui")
+    if info["back"]:
+        _hacked_back(doc, info, red)
+    else:
+        if info["pentest"]:
+            # faded practice target, lower left, and the swing of the sight away from it
+            _practice(doc, 220, 620, 90)
+            doc.path("M330 560Q520 420 760 470", stroke=p.accent, sw=3, dash="14 12", opacity=0.6)
+        _target(doc, info, tc[0], tc[1], 1.0, red)
+        _reticle(doc, tc[0], tc[1], 250, red, info["tool"])
+    _kicker(doc, info, 80, 124, red)
+    rows = [doc.t(x) for x in _line(info)]
+    if info["warner"] and info["pentest"]:       # the kicker names the agency, so a line names the tool's kind
+        rows.insert(0, doc.t("AI pentest tool"))
+    size = min(fit_size(r, 58 if len(rows) == 2 else 46, 560, "ui_bold") for r in rows)
+    for k, row in enumerate(rows):
+        doc.text(row, 80, 200 + k * size * 1.2, size, "#EEEAFB" if k == 0 or len(rows) == 2 else "#B7AFD0", "ui_bold")
     doc.focus = Box(560, 150, 1040, 585)
     _ = rng
+
+
+def _hacked_back(doc: Doc, info: dict[str, str], red: str) -> None:
+    """The scanned server strikes back: its arrow lands on the tool's own sight, cracked."""
+    tx, ty, r = 640.0, 590.0, 176.0
+    _servers(doc, 1300, 480, 1.25)
+    doc.path(f"M{f(tx + r + 40)} {f(ty + 60)}Q960 760 1086 690", stroke="#8E86A8", sw=4, dash="14 12", opacity=0.7)   # the scan
+    _reticle(doc, tx, ty, r, "#B69CFF", info["tool"])
+    arrow(doc, [(1090, 400), (930, 330), (tx + 96, ty - 40)], red, 20, 62)
+    d = f"M{f(tx + 60)} {f(ty - 30)}l-44 34l26 22l-58 40l22 26l-40 44"
+    doc.path(d, stroke=red, sw=8)
+    doc.path(f"M{f(tx + 16)} {f(ty + 4)}l-64 -18M{f(tx + 42)} {f(ty + 26)}l52 34", stroke=red, sw=5)
 
 
 def _shield(doc: Doc, cx: float, cy: float, s: float, fill: str, edge: str) -> None:
@@ -215,10 +289,8 @@ def _comp_uturn(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.poly([tip, (tip[0] - hd * math.cos(ang - 0.5), tip[1] - hd * math.sin(ang - 0.5)),
               (tip[0] - hd * math.cos(ang + 0.5), tip[1] - hd * math.sin(ang + 0.5))], red)
     _target(doc, info, tc[0], tc[1], 0.72, red)
-    doc.text(doc.t(info["tool"]) if info["tool"] == "AI TOOL" else info["tool"], 80, 190, 150, "#EEEAFB", "display",
-             tracking=6)
+    doc.text(info["tool"], 80, 190, 150, "#EEEAFB", "display", tracking=6)
     _kicker(doc, info, 84, 290, red)
-    doc.text(doc.t("AI pentest tool"), 84, 340, 36, "#8E86A8", "ui")
     doc.focus = Box(50, 40, 1500, 844)
     _ = rng
 
@@ -230,3 +302,19 @@ ALTERNATIVES: dict[str, Callable[[Doc, EditorialBrief, random.Random], None]] = 
 @scene("ai_offensive_tool")
 def ai_offensive_tool(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _comp_reticle(doc, brief, rng)
+
+
+def alt_for(brief: EditorialBrief) -> tuple[str, str]:
+    info = _facts(brief)
+    kick, kick_ua = _kicker_text(info, "en"), _kicker_text(info, "ua")
+    said, said_ua = " ".join(_line(info)), " ".join(tr(x, "ua") for x in _line(info))
+    what = {"cloud": ("a cloud", "хмарі"), "agency": ("a government building", "будівлі державної установи"),
+            "server": ("a server rack", "серверній стійці")}.get(info["target"], ("office buildings", "офісних будівлях"))
+    if info["back"]:
+        en = "Illustration: an arrow from a scanned server rack striking the cracked sight of an attack tool"
+        ua = "Ілюстрація: стріла від просканованої серверної стійки б'є в тріснутий приціл інструмента для атак"
+    else:
+        en, ua = f"Illustration: a sight fixed on {what[0]}", f"Ілюстрація: приціл на {what[1]}"
+    en += f", labelled '{kick}'" + (f" and '{info['tool']}'" if info["tool"] else "") + f": {said}."
+    ua += f", напис «{kick_ua}»" + (f" і «{info['tool']}»" if info["tool"] else "") + f": {said_ua}."
+    return en, ua

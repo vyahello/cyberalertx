@@ -87,9 +87,34 @@ def check(alt: Mapping[str, str], labels: Iterable[str], subjects: Iterable[str]
     return sorted(set(problems))
 
 
+#: Scenes that repeat a word as a pattern or draw one label per item: police
+#: tape, record cards, the two copies of a checkout form, per-product flags.
+_PATTERNED = frozenset({"police_takedown", "breach_notice", "payment_skimmer", "ci_pinning", "weekly_recap"})
+#: One per row of the CISA KEV list.
+_ROW_LABELS = frozenset({"added", "додано"})
+
+
+def repeats(scene: str, labels: Iterable[str]) -> list[str]:
+    """Words the image sets twice ("AI PENTEST TOOL" over "AI pentest tool",
+    27 Dec 2026). A kicker names the subject; a line under it must add to it."""
+    if scene in _PATTERNED:
+        return []
+    seen: dict[str, int] = {}
+    for x in labels:
+        key = re.sub(r"[\W_]+", " ", str(x)).strip().casefold()
+        if len(key) >= 4 and re.search(r"[^\W\d_]", key) and key not in _ROW_LABELS:
+            seen[key] = seen.get(key, 0) + 1
+    return [f"'{k}' is drawn {n} times" for k, n in seen.items() if n > 1]
+
+
 def check_brief(brief: object, labels: Iterable[str]) -> list[str]:
     """`check` for a V4 brief: its alt text against the labels it drew, with
-    a library photograph's subject counted as shown."""
+    a library photograph's subject counted as shown; and no label twice."""
+    labels = list(labels)
+    return _check_alt(brief, labels) + repeats(str(getattr(brief, "scene", "")), labels)
+
+
+def _check_alt(brief: object, labels: list[str]) -> list[str]:
     from . import library
     from .brief import EditorialBrief, alt_text
     assert isinstance(brief, EditorialBrief)

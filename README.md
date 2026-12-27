@@ -93,7 +93,7 @@ illustration from a protected [control room](docs/admin/ADMIN_DASHBOARD.md) at
 
 Every image is drawn on the server as SVG, from facts already verified for that
 story: the product, the CVE id, the number of people affected, the status. There
-are 42 scenes, and the evidence decides what a scene may show: "EXPLOITED"
+are 43 scenes, and the evidence decides what a scene may show: "EXPLOITED"
 appears only when exploitation is confirmed, leaked records only when the
 exposure is. A story without enough evidence for a scene gets a plain cover with
 its own identifiers. No AI image model is used, and no publisher's picture is

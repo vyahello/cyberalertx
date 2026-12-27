@@ -171,7 +171,7 @@ EN_SVG = {
     "breach_supplier": "c3ad38b1436edcc6", "malware": "009d7c35e02b7b6b", "vishing": "7b7d726c75f4fe91",
     "phish": "f7b89b51c948cbce",
     "mfa": "fc6695da0f2469f8", "mfa_default": "332fb0d029849c16", "police_case": "8af3cb4d9ebe874a",
-    "police_call": "87164f932304e0a3", "police_seize": "7a6f797b2b780ade", "ai_tool": "eaf2ca8e66289743",
+    "police_call": "87164f932304e0a3", "police_seize": "7a6f797b2b780ade", "ai_tool": "3ba900cd8616cc45",
     "cloud": "a20c618e7ca14c96", "court_years": "d916bc1513aceb3b", "court_upto": "f8343edcbbf4ae33",
     "court_gavel": "a5718c864947f084", "creds": "2047e4cbc1e94227", "eos": "b1051d5a3787c68c",
     "recap": "bd44fe3162101f11", "hpc": "bd0be244b4d8ad40", "dev_ext": "ae344c4af655852c",

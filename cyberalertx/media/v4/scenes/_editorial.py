@@ -33,8 +33,10 @@ _NOISE = {
 # Names that report on a product rather than being it.
 #: An actor's attribution, never a product: "China-Linked", "Russia-backed", "Iran-nexus".
 _ACTOR_ADJ = re.compile(r"^[A-Z][a-z]+-(?:linked|backed|nexus|aligned|sponsored|affiliated)$", re.I)
+#: "AI-powered React2Keys" is a name with its description; "AI-powered" alone names nothing.
+_AI_ADJ = re.compile(r"^AI-(?:powered|driven|based|enabled|assisted|aided|generated)$", re.I)
 
-_REPORTERS = {"CISA", "FBI", "Google", "Claude", "Opus", "Anthropic", "Kaspersky", "Microsoft-owned", "NIST"}
+_REPORTERS = {"CISA", "FBI", "Google", "Claude", "Opus", "Anthropic", "Kaspersky", "Microsoft-owned", "NIST", "Eclypsium"}
 
 
 def product_groups(brief: EditorialBrief) -> list[str]:
@@ -50,7 +52,7 @@ def product_groups(brief: EditorialBrief) -> list[str]:
             groups[-1].append(e)
         else:
             groups.append([e])
-    return [" ".join(g) for g in groups]
+    return [g for g in (" ".join(g) for g in groups) if not _AI_ADJ.match(g)]
 
 
 def primary_product(brief: EditorialBrief) -> tuple[str, list[str]]:
@@ -58,11 +60,14 @@ def primary_product(brief: EditorialBrief) -> tuple[str, list[str]]:
     groups = product_groups(brief)
     if not groups:
         return "", []
-    ranked = [g for g in groups if g.split()[0] not in _REPORTERS] or groups
+    # "Eclypsium's December InfraTrust report warns ...": the report is not the affected product.
+    ranked = [g for g in groups if g.split()[0] not in _REPORTERS
+              and f"{g.lower()} report" not in brief.text] or groups
     main = ranked[0]
     # Reporters and tools (CISA, Google, Claude) are never listed as affected products,
     # nor is a bare protocol version ("HTTP/2"): it belongs to a product's name.
     return main, [g for g in groups if g != main and g.split()[0] not in _REPORTERS
+                  and f"{g.lower()} report" not in brief.text
                   and not re.fullmatch(r"[A-Z]+/\d(?:\.\d)?", g)]
 
 

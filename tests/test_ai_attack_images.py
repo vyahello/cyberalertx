@@ -1,0 +1,150 @@
+"""The picture says what the source says, once (27 Dec 2026, O112).
+
+"Orlando Health confirms AI-powered ARTEX cyberattack" was published with an
+office block, "AI PENTEST TOOL", and under it "AI pentest tool used to break
+into corporate networks". The source mentions neither a pentest tool nor
+corporate networks; it says a hospital system had to take its IT offline. Any
+headline with "AI-powered attack" in it got the same picture (DoorDash, DEUTZ,
+Ivanti, the American Bar Association, two weekly recaps).
+"""
+from __future__ import annotations
+
+import pytest
+
+from cyberalertx.media.v4 import brief as B
+from cyberalertx.media.v4.consistency import check_brief, repeats
+from cyberalertx.media.v4.render import render_doc
+from tests.test_editorial_v4 import story
+
+ORLANDO = ("Orlando Health confirms AI-powered ARTEX cyberattack",
+           "Florida healthcare system Orlando Health has confirmed that it's recent disruptions were caused by an ARTEX "
+           "AI-powered cyberattack that forced the organization to take IT systems offline.")
+IVANTI = ("Ivanti shuts down ITSM cloud services after AI-driven cyberattack",
+          "Ivanti suspended all IT Service Management (ITSM) cloud environments on Monday to respond to an AI-powered "
+          "cyberattack.")
+ABA = ("American Bar Association battles AI-powered cyberattack",
+       "The American Bar Association (ABA) has taken its website offline in response to what it describes as AI-powered "
+       "malicious activity.")
+DOORDASH = ("DoorDash discloses data breach caused by AI-powered cyberattack",
+            "DoorDash is notifying users of a data breach after threat actors used automated AI tools to breach the "
+            "company's systems and steal customer information.")
+DEUTZ = ("AI-powered attack hijacked DEUTZ SerDia updates to push infostealer",
+         "Hundreds of organizations have been affected by a supply-chain attack that compromised the update "
+         "infrastructure for SerDia and delivered information-stealing malware.")
+HACK_BACK = ("ArtexPot honeypot exploits ARTEX AI flaws to hack back attackers",
+             "An open-source honeypot called ArtexPot turns the tables on the ARTEX AI pentesting framework by exploiting "
+             'a flaw in the platform to "hack back" and compromise the attacker\'s environment.')
+CAIRN = ("Hackers use autonomous AI tool Cairn to find zero-day, take over server",
+         "Threat actors used the open-source AI penetration-testing framework Cairn to find a previously unknown "
+         "vulnerability in a medical imaging application.")
+CIA = ("Хакери зламали систему розвідки ЦРУ за допомогою китайського ШІ-інструменту",
+       "Хакери проникли в систему, якою користуються ЦРУ та ще щонайменше дві американські розвідслужби.")
+FBI = ("FBI warns attackers use ARTEX AI pentest tool to break into corporate networks",
+       "The FBI warned that attackers use ARTEX, an AI-powered penetration testing framework, to break into corporate "
+       "networks.")
+RECAP = ("⚡ Recap: Microsoft IIS 0-Day, iPhone Spyware, Crypto Wallet Implants, Fake AI Tools and More",
+         "A lot of security advice boils down to checking who sent you something.")
+
+
+def drawn(case: tuple[str, str], cat: str = "other") -> tuple[B.EditorialBrief, list[str], list[str]]:
+    b = B.build(story(*case, key="s:t", category=cat))
+    ua = b.for_locale("ua")
+    en_labels, ua_labels = render_doc(b).labels, render_doc(ua).labels
+    assert check_brief(b, en_labels) == []
+    assert check_brief(ua, ua_labels) == []
+    return b, en_labels, ua_labels
+
+
+@pytest.mark.parametrize("case,labels,ua,shows", [
+    (ORLANDO, ["AI-POWERED ATTACK: ARTEX", "Orlando", "Health", "SYSTEMS OFFLINE"],
+     ["АТАКА З ВИКОРИСТАННЯМ ШІ: ARTEX", "Orlando", "Health", "СИСТЕМИ ВИМКНЕНО"], "a hospital"),
+    (IVANTI, ["AI-POWERED ATTACK", "Ivanti", "CLOUD SERVICES SUSPENDED"],
+     ["АТАКА З ВИКОРИСТАННЯМ ШІ", "Ivanti", "ХМАРНІ СЕРВІСИ ЗУПИНЕНО"], "an unlit cloud"),
+    (ABA, ["AI-POWERED ATTACK", "American Bar", "Association", "WEBSITE OFFLINE"],
+     ["АТАКА З ВИКОРИСТАННЯМ ШІ", "American Bar", "Association", "САЙТ НЕ ПРАЦЮЄ"], "a blank browser window"),
+])
+def test_a_named_victim_offline_is_the_picture(case: tuple[str, str], labels: list[str], ua: list[str], shows: str) -> None:
+    b, en_labels, ua_labels = drawn(case)
+    assert b.scene == "ai_attack_outage"
+    assert en_labels == labels and ua_labels == ua
+    alt = B.alt_text(b)["en"]
+    assert shows in alt
+    for unsaid in ("pentest", "corporate", "network"):
+        assert unsaid not in alt.lower() and unsaid not in " ".join(en_labels).lower()
+
+
+@pytest.mark.parametrize("case,cat,scene", [
+    (DOORDASH, "breach", "breach_notice"), (DEUTZ, "malware", "malware_campaign"), (RECAP, "vulnerability", "weekly_recap"),
+])
+def test_an_ai_powered_attack_alone_is_not_a_pentest_tool(case: tuple[str, str], cat: str, scene: str) -> None:
+    b, labels, _ = drawn(case, cat)
+    assert b.scene == scene
+    assert not any("PENTEST" in x.upper() for x in labels)
+
+
+@pytest.mark.parametrize("title,body", [
+    ("OpenAI надасть Україні безплатний доступ до ШІ-інструментів для кіберзахисту", "Компанія надасть доступ до моделей."),
+    ("Fake AI tool spreads malware through search ads", "A fake AI tool installs a stealer."),
+    ("CISA warns of hackers using AI tools to target federal agencies", "The agency published guidance."),
+])
+def test_other_mentions_of_ai_tools_are_not_an_attack_tool_story(title: str, body: str) -> None:
+    assert B.build(story(title, body, key="s:t", category="other")).scene != "ai_offensive_tool"
+
+
+def test_hackers_as_the_subject_are_not_the_victim() -> None:
+    b = B.build(story("Hackers Breach Alert System Using AI-Assisted Attack", "The system was taken offline.", key="s:t",
+                      category="other"))
+    assert b.scene != "ai_attack_outage"
+
+
+@pytest.mark.parametrize("case,want,never", [
+    (HACK_BACK, ["ARTEX", "AI PENTEST TOOL", "can be hacked back", "by its targets"], "used to break into"),
+    (CAIRN, ["PENTEST", "CAIRN", "AI PENTEST TOOL", "used in", "real attacks"], "corporate networks"),
+    (CIA, ["AI TOOL", "used in", "real attacks"], "AI PENTEST TOOL"),
+    (FBI, ["PENTEST", "ARTEX", "FBI WARNING", "AI pentest tool", "used to break into", "corporate networks"],
+     "AI PENTEST TOOL"),
+])
+def test_the_tool_scene_says_only_what_the_source_says(case: tuple[str, str], want: list[str], never: str) -> None:
+    b, labels, _ = drawn(case)
+    assert b.scene == "ai_offensive_tool"
+    assert labels == want and never not in labels
+
+
+def test_a_recap_shows_the_items_of_its_own_headline() -> None:
+    _, labels, ua = drawn(RECAP, "vulnerability")
+    assert labels == ["Microsoft IIS", "0-DAY", "iPhone", "MALWARE"]
+    assert ua == ["Microsoft IIS", "0-DAY", "iPhone", "ШКІДЛИВЕ ПЗ"]
+
+
+@pytest.mark.parametrize("head,want", [
+    ("⚡ Weekly Recap: 1Password Breach, iPhone Attacks, Drupal Exploits, and the Encryption Backdoor Battle",
+     ["1Password", "BREACH", "iPhone", "EXPLOITED", "Drupal", "EXPLOITED"]),
+    ("ThreatsDay Bulletin: Claude Security Plugin, Azure Priv-Esc, Kali365 MFA Bypass, FIFA Scams +15 More",
+     ["Azure", "FLAW", "Kali365", "FLAW", "FIFA", "PHISHING"]),
+    ("⚡ Weekly Recap: WordPress RCE, SonicWall 0-Days, AI Service Attacks, SharePoint 0-Day and More",
+     ["WordPress", "FLAW", "SonicWall", "0-DAY", "SharePoint", "0-DAY"]),
+    ("ThreatsDay: AI Search Poisoning, AI Coding Tool Leaking Repos, One-Click Code Execution and 13 More Stories",
+     ["Server", "Browser", "OS", "Password"]),
+])
+def test_recap_headlines(head: str, want: list[str]) -> None:
+    b, labels, _ = drawn((head, "The week in security."))
+    assert b.scene == "weekly_recap" and labels == want
+
+
+@pytest.mark.parametrize("title,body,cat", [
+    ("VS Code zero-day lets hackers steal GitHub tokens in one click", "A flaw in the extension host.", "vulnerability"),
+    ("Перший вирок за стрімінгове шахрайство: автор пісень отримав вирок суду", "Суд ухвалив рішення.", "fraud"),
+    ("How I taught a fly to detect vishing emails", "An experiment.", "phishing"),
+    ("Your Critical Vulnerabilities Might Not Be Your Biggest Risk", "Critical flaws need context.", "vulnerability"),
+])
+def test_headings_are_not_repeated_by_their_kicker(title: str, body: str, cat: str) -> None:
+    b, labels, ua = drawn((title, body), cat)
+    assert repeats(b.scene, labels) == [] and repeats(b.scene, ua) == []
+
+
+def test_the_repeat_check_catches_the_published_mistake() -> None:
+    assert repeats("ai_offensive_tool", ["PENTEST", "ARTEX", "AI PENTEST TOOL", "AI pentest tool", "used to break into"])
+    assert repeats("dossier", ["ШАХРАЙСТВО", "Шахрайство"])
+    assert repeats("police_takedown", ["SEIZED"] * 17) == []                      # tape repeats its word
+    assert repeats("vuln_advisory", ["CVE-2026-1", "added", "CVE-2026-2", "added"]) == []
+    assert repeats("ai_offensive_tool", ["AI PENTEST TOOL", "used in", "real attacks"]) == []

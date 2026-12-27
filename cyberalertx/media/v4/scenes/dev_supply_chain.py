@@ -107,7 +107,8 @@ def dev_supply_chain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> Non
     background(doc, light=(0.62, 0.3))
     text = brief.text or ""
     holder, ext, market = _roles(brief)
-    ext = doc.t(ext) if ext == "Extension" else ext
+    unnamed = ext == "Extension"
+    ext = doc.t(ext) if unnamed else ext
     attack = brief.status in _ATTACK
     trojan = "trojaniz" in text or "троян" in text
 
@@ -129,7 +130,8 @@ def dev_supply_chain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> Non
     size = fit_size(ext, 120, card.r - (ix + isz + 40) - 50)
     doc.text(ext, ix + isz + 40, iy + 60 + T.cap_height(size, "display") / 2, size, "#FFFFFF", "display",
              tracking=-size * 0.015)
-    doc.text(doc.t("extension"), ix + isz + 44, iy + 150, 30, "#8C9AB5", "ui")
+    if not unnamed:                      # "Extension" is already the heading
+        doc.text(doc.t("extension"), ix + isz + 44, iy + 150, 30, "#8C9AB5", "ui")
     # the verdict the sources give, as one strong band
     vy = card.y + 330
     verdict = "TROJANIZED" if trojan else ("MALICIOUS VERSION" if attack else "REPORTED")

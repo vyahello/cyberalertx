@@ -122,6 +122,8 @@ def _field(doc: Doc, look: _Look, light: tuple[float, float]) -> None:
 
 
 def _kicker(doc: Doc, x: float, y: float, look: _Look, color: str, size: float = 30) -> float:
+    if not look.word:                    # the lead already is the category (see _cover)
+        return x
     doc.rect(x, y - size * 0.74, 14, size * 0.74, look.accent)
     return x + 34 + doc.text(look.word, x + 34, y, size, color, "ui_bold", tracking=size * 0.24)
 
@@ -315,6 +317,9 @@ def _cover(brief: EditorialBrief) -> tuple[_Look, str, list[str], str, tuple[str
         status = tr(status, loc) if status else ""
         shown = figure(fig[0], loc)
         fig = (shown, count(fig[1], shown, loc) if fig[1] else "")
+    if look.word.casefold() == lead.casefold():
+        from dataclasses import replace      # "FRAUD" over "Fraud": the cover says it once
+        look = replace(look, word="")
     return look, lead, rest, status, fig
 
 
@@ -324,8 +329,8 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str]:
     look, lead, rest, status, fig = _cover(brief)
     shown = T.fit("  /  ".join(rest), 46, 860, "ui") if rest else ""
     rest_seen = [r for r in rest if r in shown]
-    en = f"Illustration: an editorial cover reading '{lead}' under the heading '{look.word}'"
-    ua = f"Ілюстрація: редакційна обкладинка з написом «{lead}» під заголовком «{look.word}»"
+    en = f"Illustration: an editorial cover reading '{lead}'" + (f" under the heading '{look.word}'" if look.word else "")
+    ua = f"Ілюстрація: редакційна обкладинка з написом «{lead}»" + (f" під заголовком «{look.word}»" if look.word else "")
     if rest_seen:
         en += ", with " + " and ".join(f"'{r}'" for r in rest_seen)
         ua += ", також " + " і ".join(f"«{r}»" for r in rest_seen)

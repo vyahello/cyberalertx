@@ -23,7 +23,7 @@ LOCALIZED_SCENES = frozenset({"vuln_advisory", "dossier", "breach_notice", "malw
                               "credential_phish", "ransomware_impact", "third_party_script", "governance",
                               "mfa_policy", "police_takedown", "ai_offensive_tool", "cloud_breach", "court_case",
                               "credential_exposure", "end_of_support", "weekly_recap", "hpc_hall",
-                              "dev_supply_chain", "ai_assisted_attack",
+                              "dev_supply_chain", "ai_assisted_attack", "ai_attack_outage",
                               # O95 (6 Dec 2026): these draw no renderer words (only names from the
                               # story), so both editions share one file. Unlisted, their UA editions
                               # had no image and their Telegram/Threads UA posts waited for one.
@@ -170,7 +170,7 @@ UA: dict[str, str] = {
     "devices": "пристрої", "access point": "точка доступу", "access points": "точки доступу",
     "controller": "контролер", "controllers": "контролери",
     # weekly_recap tiles and flags
-    "Server": "Сервер", "Browser": "Браузер", "Fridge": "Холодильник", "Robots": "Роботи", "Websites": "Сайти",
+    "Router": "Роутер", "Firewall": "Фаєрвол", "Server": "Сервер", "Browser": "Браузер", "Fridge": "Холодильник", "Robots": "Роботи", "Websites": "Сайти",
     "Update": "Оновлення", "Password": "Пароль", "OS": "ОС",
     "EXPLOITED FLAG": "ВЖЕ АТАКУЮТЬ", "TAKEOVER": "ЗАХОПЛЕННЯ", "HACKED": "ЗЛАМАНО",
     "TROJANIZED": "ТРОЯНІЗОВАНО",                # a status: modified to carry a Trojan (never generic "infected")
@@ -190,15 +190,25 @@ UA: dict[str, str] = {
     "BILLION": "МЛРД", "MILLION": "МЛН", "THOUSAND": "ТИС.",
     # ai_assisted_attack
     "SUSPECTED AI-ASSISTED ATTACK": "ЙМОВІРНА АТАКА З ВИКОРИСТАННЯМ ШІ",
+    # ai_attack_outage
+    "AI-POWERED ATTACK": "АТАКА З ВИКОРИСТАННЯМ ШІ",
+    "SYSTEMS OFFLINE": "СИСТЕМИ ВИМКНЕНО",
+    "WEBSITE OFFLINE": "САЙТ НЕ ПРАЦЮЄ",
+    "CLOUD SERVICES SUSPENDED": "ХМАРНІ СЕРВІСИ ЗУПИНЕНО",
     # ai_offensive_tool
     "AI TOOL": "ШІ-ІНСТРУМЕНТ",
     "PENTEST": "ПЕНТЕСТ",
     "WARNING": "ПОПЕРЕДЖЕННЯ",
-    "CLOUD BREACH": "ЗЛАМ ХМАРИ",
     "AI PENTEST TOOL": "ШІ-ІНСТРУМЕНТ ДЛЯ ПЕНТЕСТІВ",
     "AI pentest tool": "ШІ-інструмент для пентестів",
-    "linked to the": "пов'язаний зі",
+    "linked to a": "пов'язаний зі",
     "cloud breach": "зламом хмари",
+    "can be hacked back": "можуть зламати",
+    "by its targets": "його ж цілі",
+    "used to search": "шукав дані",
+    "hacked servers": "на зламаних серверах",
+    "used in": "використали",
+    "real attacks": "у реальних атаках",
     "used to break into": "використовують для зламу",
     "corporate networks": "корпоративних мереж",
     # police_takedown: the action on the tape, the group, the authorities, the tags

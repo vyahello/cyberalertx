@@ -511,7 +511,8 @@ def _gavel_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     word = doc.t(_verdict_key(word, brief, doc.locale))
     col = _tone(doc, tone)
     _gavel(doc, 960, 560, 1.6, -18)
-    _kicker(doc, 90, 170, "IN COURT", col)
+    if word != doc.t("IN COURT"):         # the kicker would repeat the heading
+        _kicker(doc, 90, 170, "IN COURT", col)
     size = _fit(word, 140, 760)
     doc.text(word, 86, 190 + T.cap_height(size, "display"), size, col, "display")
     money = figure(_fact(brief, "money"), doc.locale)

@@ -116,7 +116,7 @@ On 27 December 2026:
 | Published briefs | 5,934 (2,676 EN and 3,258 UA) |
 | Addresses in the sitemap | 5,944 |
 | Backend tests | about 3,360 |
-| Scenes in the illustration library | 42 |
+| Scenes in the illustration library | 43 |
 
 The archive starts earlier than the first commit because the first runs also read
 older entries from the feeds.

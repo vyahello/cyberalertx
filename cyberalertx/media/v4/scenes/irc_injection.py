@@ -40,7 +40,8 @@ def irc_injection(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     size = fit_size(name, 128, 760)
     base = 96 + T.cap_height(size, "display")
     doc.text(name, 76, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
-    doc.text("IRC server", 80, base + 52, 30, p.muted, "ui")
+    if name != "IRC server":             # with no product named, the heading already says it
+        doc.text("IRC server", 80, base + 52, 30, p.muted, "ui")
     if attack:
         b = pill(doc, 80, base + 86, "EXPLOITED", fg="#0A0F1A", bg=st_col, size=50, font="ui_bold", pad=26)
         x2 = b.r + 18
