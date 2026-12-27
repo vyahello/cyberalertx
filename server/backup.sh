@@ -23,7 +23,7 @@ umask 077
 
 APP_USER="${APP_USER:-cax}"
 APP_DIR="${APP_DIR:-/home/${APP_USER}/cax}"
-BACKUP_DIR="/home/${APP_USER}/backups"
+BACKUP_DIR="${BACKUP_DIR:-/home/${APP_USER}/backups}"
 RETAIN_DAYS=14
 
 mkdir -p "${BACKUP_DIR}"
@@ -33,8 +33,9 @@ ARCHIVE="${BACKUP_DIR}/data-${DATE}.tar.gz"
 
 tar -czf "${ARCHIVE}" -C "${APP_DIR}" data/
 
-# Rotate
-find "${BACKUP_DIR}" -name 'data-*.tar.gz' -mtime "+${RETAIN_DAYS}" -delete
+# Rotate. Top level only: the subdirectories are per-change backups, some of
+# them root-only, and a find that cannot enter them would end the script here.
+find "${BACKUP_DIR}" -maxdepth 1 -name 'data-*.tar.gz' -mtime "+${RETAIN_DAYS}" -delete
 
 echo "✓ Backup ${ARCHIVE} ($(du -h "${ARCHIVE}" | cut -f1))"
 
