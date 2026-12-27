@@ -361,7 +361,9 @@ def run(
         # A new or redrawn V4.1 image gets its UA twin in the same run (same facts
         # and composition, Ukrainian words). Existing images are never touched
         # here: that is the explicit `tools.media localize` step.
-        got = localize_variant(store, story, plan, asset) if asset.locale == "en" else "not V4"
+        # A forced redraw covers both: the twin's inputs did not change either, so it would be kept as "current".
+        got = (localize_variant(store, story, plan, asset, force=story.key in force) if asset.locale == "en"
+               else "not V4")
         if got.startswith("failed"):
             res.failed.append({"story_key": story.key, "error": got, "attempt": 1, "renderer": V4,
                                "articles": members, "kept_previous_image": True, "locale": "ua"})

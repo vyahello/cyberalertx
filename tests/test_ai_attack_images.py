@@ -9,6 +9,8 @@ Ivanti, the American Bar Association, two weekly recaps).
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from cyberalertx.media.v4 import brief as B
@@ -170,3 +172,61 @@ def test_the_repeat_check_catches_the_published_mistake() -> None:
     assert repeats("police_takedown", ["SEIZED"] * 17) == []                      # tape repeats its word
     assert repeats("vuln_advisory", ["CVE-2026-1", "added", "CVE-2026-2", "added"]) == []
     assert repeats("ai_offensive_tool", ["AI PENTEST TOOL", "used in", "real attacks"]) == []
+
+
+@pytest.mark.parametrize("title,name", [
+    ("AI-powered attack hijacked DEUTZ SerDia updates to push infostealer", ""),
+    ("Hackers hijack AOMEI update servers to secretly spread malware", ""),
+    ("Hackers breach TrueConf to trojanize client installers with backdoors", ""),
+    ("Hackers Exploit Critical FortiWeb Flaw to Plant Admin Backdoors that Survive Patching", ""),
+    ("Spark RAT Targets Cambodia, Abuses Vulnerable OPSWAT Driver to Disable Security Tools", "Spark"),
+    ("Hackers flood GitHub with fake Windows apps to spread infostealers", ""),
+    ("Popular WordPress SEO Plugin Rank Math PRO Hijacked to Deliver Self-Restoring Backdoor", ""),
+    # the malware itself keeps its name
+    ("Windows Phone Link Exploited by CloudZ RAT to Steal Credentials and OTPs", "CloudZ"),
+    ("Jade Sleet Linked to Indian IT Provider Breach With FLATROOF and ROOFDECK Backdoors", "FLATROOF"),
+    ("Over 116,000 Minecraft systems infected in WeedHack malware campaign", "WeedHack"),
+    ("Hackers Use New ROMULUS ClickFix Platform to Deliver LegionLoader and Other Malware", "ROMULUS"),
+])
+def test_an_abused_product_is_not_drawn_as_the_malware(title: str, name: str) -> None:
+    from types import SimpleNamespace
+
+    from cyberalertx.media.v4.scenes.malware_campaign import _family
+    assert _family(SimpleNamespace(headline=title)) == name      # type: ignore[arg-type]
+
+
+def test_hijacked_updates_name_the_product_they_belong_to() -> None:
+    b, en, ua = drawn(DEUTZ, "malware")
+    assert en == ["hijacked updates", "DEUTZ SerDia", "steals data"]
+    assert ua == ["підмінені оновлення", "DEUTZ SerDia", "крадіжка даних"]
+    assert "'hijacked updates' of 'DEUTZ SerDia'" in B.alt_text(b)["en"]
+
+
+def test_a_government_department_is_one_name() -> None:
+    title = "Hackers Breach U.S. Justice Department Emergency Alert System Using AI-Assisted Attack Tools"
+    b, labels, _ = drawn((title, "Hackers broke into a U.S. Justice Department system used to send emergency alerts to "
+                                 "federal personnel. The department has taken the system offline."), "breach")
+    assert "Justice Department" in labels and not {"U.S", "Justice  /  Department"} & set(labels)
+
+
+def test_a_forced_redraw_replaces_both_languages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The drawing code changed, the story's facts did not: 27 Ukrainian copies
+    were kept as "current" in the rehearsal of this redraw (27 Dec 2026)."""
+    from cyberalertx.media import engine
+    from cyberalertx.media.assets import MediaStore
+    from tests.test_media import NOW, critical_story, fake_intel
+
+    st = critical_story("s:a")
+    fake_intel(monkeypatch, [st])
+    store = MediaStore(tmp_path / "media")
+    engine.run([st.anchor], store=store, now=NOW)
+    for aid in ("illus:s:a", "illus:s:a:ua"):       # pretend an older drawing is stored
+        a = store.get(aid)
+        assert a is not None and a.status == "validated"
+        a.storage_key = "0" * 64 + ".svg"
+        store.put(a)
+    engine.run([st.anchor], store=store, now=NOW, only=frozenset({"s:a"}), force=frozenset({"s:a"}))
+    for aid in ("illus:s:a", "illus:s:a:ua"):
+        a = store.get(aid)
+        assert a is not None and a.status == "validated"
+        assert not a.storage_key.startswith("0000") and a.previous_storage_keys[0].startswith("0000"), aid

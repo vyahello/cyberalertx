@@ -680,6 +680,11 @@ def extract_entities(title: str, context: str = "") -> list[str]:
     last_end = -2          # end of the last accepted name in `title`
     for m in _NAME.finditer(title):
         w = m.group(1)
+        if w == "U.S":                        # "U.S. Justice Department": the country is not the organisation
+            continue
+        if w == "Department" and out and m.start() == last_end + 1 and title[last_end] == " ":
+            out[-1], last_end = f"{out[-1]} {w}", m.end()
+            continue
         if is_generic(w):
             # "IT"/"AI" end a company name when they directly follow one and the
             # source writes that compound ("Wellington IT", "Fireworks AI").

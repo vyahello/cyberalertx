@@ -345,14 +345,18 @@ There are 43 scene modules: the 41 catalogue scenes, `hpc_drawn`
 | People, legal, data | `court_case`, `deepfake_call`, `breach_notice`, `cloud_breach`, `espionage_backdoor`, `usb_worm`, `credential_phish`, `police_takedown`, `crypto_theft` |
 | Analysis and advisories | `weekly_recap`, `disclosure_deadline`, `ai_offensive_tool`, `ai_attack_outage`, `ransomware_impact`, `mfa_policy`, `selfhosted_saas`, `governance`, `vuln_advisory`, `dossier` |
 
-Three rules added on 27 December 2026 (O112):
+Rules added on 27 December 2026 (O112):
 
 * **An "AI-powered attack" is not a tool.** `ai_offensive_tool` needs a headline
   that names an attack tool (ARTEX) or says an AI tool was used. "AI PENTEST
   TOOL" and "corporate networks" are drawn only when the source says so.
 * **A victim that went offline is the picture.** `ai_attack_outage` shows the
   named organisation dark and unplugged: a hospital, an office, a website or a
-  cloud, whichever the source describes.
+  cloud, whichever the source describes. One server or one portal offline is not
+  the organisation offline, and gets another scene.
+* **An abused product is not the malware.** In `malware_campaign` the target of
+  "hijack", "abuse" or "exploit" never becomes the malware's name. Hijacked
+  updates are drawn as the delivery, with the product they belong to.
 * **A label is drawn once.** `consistency.repeats` reports a word set twice, such
   as a kicker that repeats the heading. The tests run it over every scene.
 
