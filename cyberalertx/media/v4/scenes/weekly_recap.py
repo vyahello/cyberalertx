@@ -87,7 +87,8 @@ def _named(brief: EditorialBrief) -> list[tuple[str, str, str]]:
                 break
         # The first descriptor ends the name; a later 0-day decides the flag ("Citrix Bleed 2").
         lead = [w for w in words[:cut] if not re.fullmatch(r"AI-\w+", w)]
-        while lead and (lead[0].lower() in _COMMON or re.fullmatch(r"[\d$][\d.,+$KM-]*", lead[0])):
+        # a count is not a name: "$500M Ransom", "83-Country Botnet"
+        while lead and (lead[0].lower() in _COMMON or re.fullmatch(r"[\d$][\d.,+$KM-]*|\d+-[A-Za-z]+", lead[0])):
             lead.pop(0)
         while len(lead) > 1 and lead[-1].lower() in _COMMON:
             lead.pop()                       # "Cursor CLI", "GLM-5.3 AI": the product comes first

@@ -16,14 +16,12 @@ import random
 import re
 
 from .. import type as T
-from ..brief import EditorialBrief
+from ..brief import VICTIM, EditorialBrief
 from ..kit import Box, Doc, background, f, vignette
 from . import scene
 from ._editorial import fit_size
 
 _KICKER = "AI-POWERED ATTACK"
-#: The headline's subject: capitalised words before its first verb.
-_SUBJECT = re.compile(r"^((?:[A-Z][\w&.'’-]*)(?: (?:of|and|the|for|&|[A-Z][\w&.'’-]*)){0,5}) (?=[a-zа-яіїєґ])")
 _HEALTH = re.compile(r"\bhealth(?:care)?\b|\bhospitals?\b|\bclinics?\b|лікарн|медичн", re.I)
 _SITE = re.compile(r"\b(?:web)?sites? (?:is |was |has been |have been )?(?:taken |still )?offline\b|"
                    r"\btak(?:en|es|ing) its (?:web)?site\b|сайт\w* (?:не працю|недоступн|вимкн)", re.I)
@@ -35,10 +33,8 @@ _DARK, _EDGE = "#1A2338", "#3A4A6B"
 def victim(brief: EditorialBrief) -> str:
     """"Orlando Health confirms ..." -> "Orlando Health"; "" when the headline
     does not open with a name the drawing can set."""
-    m = _SUBJECT.match(brief.headline or "")
+    m = re.match(VICTIM, brief.headline or "")
     name = m.group(1).strip() if m else ""
-    if not name or re.match(r"(?:AI|Hackers?|Attackers?|Cyberattack|Hospital|Report)\b", name):
-        return ""
     return name if T.supported(name, "display") == name else ""
 
 

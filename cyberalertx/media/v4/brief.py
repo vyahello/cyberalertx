@@ -64,9 +64,16 @@ def _s(id: str, pats: list[tuple[str, float]], palette: str, subject: str, actio
 
 #: An attack the source itself calls AI-powered (stated, whatever the hedge around it).
 _AI_ATTACK = r"\bAI[- ](?:powered|driven|assisted|aided|enabled)\b[^.:;,]{0,20}?(?:cyber)?attacks?\b"
-#: The victim's systems or services are down, as the sources state it.
-_OFFLINE = (r"\boffline\b|\bshut(?:s|ting)? down\b|\bsuspend(?:s|ed|ing)\b|\boutages?\b|"
-            r"вимкну\w*|відключ\w*|призупин\w*|недоступн\w*")
+#: The victim's systems, website or services are down, as the sources state it. One server or one portal
+#: ("took the download server offline") is not the organisation going dark.
+_DOWN = r"(?:offline|shut(?:s|ting)? down|suspend(?:s|ed|ing))"
+_ESTATE = r"(?:systems|networks?|(?:web)?sites?|services|environments|operations)"
+_OFFLINE = (rf"\b{_DOWN}\b[^.]{{0,60}}\b{_ESTATE}\b|\b{_ESTATE}\b[^.]{{0,40}}\b{_DOWN}\b|"
+            r"(?:вимкну|відключ|призупин|недоступн)\w*[^.]{0,60}\b(?:системи|мереж[іу]|сайт\w*|сервіс\w*|послуг\w*)\b|"
+            r"\b(?:системи|мереж[аі]|сайт\w*|сервіси|послуги)\b[^.]{0,40}(?:вимкну|відключ|призупин|недоступн)\w*")
+#: The victim, when the headline opens with its name and then says what happened: "Orlando Health confirms ...".
+VICTIM = (r"^(?!(?:AI|Hackers?|Attackers?|Cyberattack|Hospital|Report)\b)"
+          r"((?:[A-Z][\w&.'’-]*)(?: (?:of|and|the|for|&|[A-Z][\w&.'’-]*)){0,5}) (?=[a-zа-яіїєґ])")
 
 # Order matters only for ties: more specific scenes first.
 CATALOGUE: tuple[SceneSpec, ...] = (
@@ -158,10 +165,10 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "the organisation's building or service, dark and unplugged", "no technical detail published",
        "Illustration: an organisation's building with its lights out and its cable unplugged.",
        "Ілюстрація: будівля організації з вимкненим світлом і від'єднаним кабелем.",
-       requires=_OFFLINE, head_requires=rf"{_AI_ATTACK}|ШІ-атак|атак\w* (?:з використанням|за допомогою) "
-                                        r"(?:ШІ|штучного інтелекту)",
-       excludes=r"^\W*(?:hackers?|attackers?|threat actors?|хакери)\b|\bsuspected\b|\blikely\b|\bpossibl[ey]\b|\bprobes?\b|\binvestigat|\bclaim|\balleg|"
-                r"data breach|infostealer|malware|ransomware|\bwarns?\b|\bRecap\b|ймовірн|можлив|витік"),
+       requires=_OFFLINE, head_requires=rf"(?-i:{VICTIM})(?=[\s\S]*(?:{_AI_ATTACK}|ШІ-атак|"
+                                        r"атак\w* (?:з використанням|за допомогою) (?:ШІ|штучного інтелекту)))",
+       excludes=r"\bsuspected\b|\blikely\b|\bpossibl[ey]\b|\bprobes?\b|\binvestigat|\bclaim|\balleg|"
+                r"\bbreach|infostealer|malware|ransomware|\bwarns?\b|\bRecap\b|ймовірн|можлив|витік"),
     # A tool the headline names or describes as used in attacks. "AI-powered attack" alone names no tool:
     # until 27 Dec 2026 it was enough, and DoorDash, DEUTZ and others were drawn as "AI PENTEST TOOL".
     _s("ai_offensive_tool", [(r"\bARTEX\b|\bAI (?:\w+[- ]){0,2}(?:tool|framework)\b|ШІ-інструмент", 7),

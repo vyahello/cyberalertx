@@ -91,8 +91,28 @@ def test_other_mentions_of_ai_tools_are_not_an_attack_tool_story(title: str, bod
     assert B.build(story(title, body, key="s:t", category="other")).scene != "ai_offensive_tool"
 
 
+@pytest.mark.parametrize("title,body", [
+    # one download server, not the company
+    ("Fortra Revokes All Current Cobalt Strike License Keys After Reported AI-Driven Cyberattack",
+     'Fortra has taken the Cobalt Strike download server offline and revoked all license keys after what it described as '
+     'an "AI-driven cybersecurity event."'),
+    ("Fortra revokes all Cobalt Strike license keys after AI-driven cyberattack",
+     "Fortra has taken the Cobalt Strike download server offline and revoked all license keys."),
+    # one portal, restored two days later, and a breach
+    ("Canada says AI-driven attack breached its export permit system",
+     "Canada's federal government took its New Export Controls Online (NEXCOL) system offline after hackers breached it "
+     "using AI-powered tools."),
+    ("Canada confirms AI-driven attack on its export permit system",
+     "Canada's federal government took its New Export Controls Online (NEXCOL) system offline."),
+])
+def test_one_server_or_portal_is_not_the_whole_organisation(title: str, body: str) -> None:
+    b, labels, _ = drawn((title, body))
+    assert b.scene != "ai_attack_outage"
+    assert not any("OFFLINE" in x.upper() for x in labels)
+
+
 def test_hackers_as_the_subject_are_not_the_victim() -> None:
-    b = B.build(story("Hackers Breach Alert System Using AI-Assisted Attack", "The system was taken offline.", key="s:t",
+    b = B.build(story("Hackers Breach Alert System Using AI-Assisted Attack", "The systems were taken offline.", key="s:t",
                       category="other"))
     assert b.scene != "ai_attack_outage"
 
@@ -123,6 +143,8 @@ def test_a_recap_shows_the_items_of_its_own_headline() -> None:
      ["Azure", "FLAW", "Kali365", "FLAW", "FIFA", "PHISHING"]),
     ("⚡ Weekly Recap: WordPress RCE, SonicWall 0-Days, AI Service Attacks, SharePoint 0-Day and More",
      ["WordPress", "FLAW", "SonicWall", "0-DAY", "SharePoint", "0-DAY"]),
+    ("ThreatsDay: Signal Tip Line Hijack, Malicious AI Model Repo, 83-Country Botnet, Redis Hack and 17 More Stories",
+     ["Signal", "TAKEOVER", "Redis", "BREACH"]),
     ("ThreatsDay: AI Search Poisoning, AI Coding Tool Leaking Repos, One-Click Code Execution and 13 More Stories",
      ["Server", "Browser", "OS", "Password"]),
 ])
