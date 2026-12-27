@@ -62,7 +62,7 @@ app/
     feed.xml/             RSS
     @switcher/            language switch; knows which editions exist
     not-found.tsx
-  media/[asset]/[file]/   illustrations as AVIF, WebP or PNG
+  media/[asset]/[file]/   illustrations as AVIF, WebP or PNG; finished sizes stay on disk
   go/[platform]/          counted redirect to Telegram and Threads
   internal/               refresh of cached 404 pages, loopback only
   sitemap.xml/  robots.ts
@@ -106,6 +106,10 @@ flowchart LR
 | Home | 60 s |
 | Article and topic | 5 min |
 | RSS | 15 min |
+
+Illustrations are cut from their SVG source once per size and kept in
+`~/.cache/cyberalertx/media` (`MEDIA_CACHE_DIR` moves it, `off` disables it), with
+at most two drawn at a time: `lib/media/variants.ts`.
 
 Two kinds of request, and the difference matters:
 

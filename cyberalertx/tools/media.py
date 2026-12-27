@@ -1,6 +1,7 @@
 """Media Engine CLI: branded cards for every eligible story, illustrations for a few.
 
     python -m cyberalertx.tools.media run [--dry-run]     record cards, generate due illustrations
+    python -m cyberalertx.tools.media warm [--newest N]   have the website prepare image sizes (after clearing its cache)
     python -m cyberalertx.tools.media status              counts, provider, failures
     python -m cyberalertx.tools.media localize [--apply]  UA images for existing V4.1 illustrations
     python -m cyberalertx.tools.media regenerate STORY    clear a story's illustration so the next run redoes it
@@ -43,7 +44,25 @@ def cmd_run(args: argparse.Namespace) -> int:
     res = run(items, sheets=sheets, posts=posts, dry_run=args.dry_run,
               max_calls=args.max_calls, now=datetime.now(timezone.utc))
     print(json.dumps(res.summary(), ensure_ascii=False, indent=2))
+    if res.generated and not args.dry_run:
+        from ..media.assets import MediaStore
+        from ..media.warm import media_ids, warm
+
+        store = MediaStore()
+        made = [store.get(f"illus:{key}{ed}") for key in res.generated for ed in ("", ":ua")]
+        print(json.dumps({"image_sizes": warm(media_ids(a for a in made if a is not None))}))
     return 0
+
+
+def cmd_warm(args: argparse.Namespace) -> int:
+    """Have the website draw the page sizes of the newest illustrations, one by one."""
+    from ..media.assets import MediaStore
+    from ..media.warm import media_ids, warm
+
+    assets = sorted(MediaStore().all(), key=lambda a: a.created_at, reverse=True)
+    out = warm(media_ids(assets)[: args.newest], pause=args.pause)
+    print(json.dumps(out))
+    return 1 if out["failed"] else 0
 
 
 def cmd_backfill(args: argparse.Namespace) -> int:
@@ -276,6 +295,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="with --story: redraw the listed stories' UA images even when current (their Ukrainian "
                          "words changed); old files and URLs are kept")
     lz.set_defaults(fn=cmd_localize)
+    w = sub.add_parser("warm", help="have the website draw the page sizes of the newest illustrations")
+    w.add_argument("--newest", type=int, default=300, help="how many illustrations (default 300)")
+    w.add_argument("--pause", type=float, default=0.1, help="seconds between requests (default 0.1)")
+    w.set_defaults(fn=cmd_warm)
+
     sub.add_parser("status", help="asset counts and failures").set_defaults(fn=cmd_status)
     g = sub.add_parser("regenerate", help="redo a story's illustration on the next run")
     g.add_argument("story")
