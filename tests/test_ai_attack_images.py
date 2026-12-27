@@ -202,6 +202,34 @@ def test_hijacked_updates_name_the_product_they_belong_to() -> None:
     assert "'hijacked updates' of 'DEUTZ SerDia'" in B.alt_text(b)["en"]
 
 
+@pytest.mark.parametrize("locale", ["en", "ua"])
+def test_a_long_title_ends_before_the_labels(locale: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """"Malware campaign" ran under the "backdoor" label."""
+    from cyberalertx.media.v4 import type as T
+    from cyberalertx.media.v4.kit import Doc
+    from cyberalertx.media.v4.scenes import malware_campaign as M
+    title_ends: list[float] = []
+    label_starts: list[float] = []
+    text, pill = Doc.text, M.pill
+
+    def rec_text(self: Doc, s: str, x: float, y: float, size: float, *a: object, **k: object) -> float:
+        if (x, y) == (90, 820):
+            title_ends.append(x + T.measure(T.supported(s, "display"), size, "display"))
+        return text(self, s, x, y, size, *a, **k)            # type: ignore[arg-type]
+
+    def rec_pill(doc: Doc, x: float, y: float, label: str, **k: object) -> object:
+        if y > 700:
+            label_starts.append(x)
+        return pill(doc, x, y, label, **k)                   # type: ignore[arg-type]
+    monkeypatch.setattr(Doc, "text", rec_text)
+    monkeypatch.setattr(M, "pill", rec_pill)
+    b = B.build(story("Hackers Exploit Critical FortiWeb Flaw to Plant Admin Backdoors that Survive Patching",
+                      "Attackers install backdoor accounts on FortiWeb appliances.", key="s:t", category="malware"))
+    assert b.scene == "malware_campaign"
+    render_doc(b.for_locale(locale) if locale != "en" else b)
+    assert label_starts and title_ends and title_ends[-1] < min(label_starts)
+
+
 def test_a_government_department_is_one_name() -> None:
     title = "Hackers Breach U.S. Justice Department Emergency Alert System Using AI-Assisted Attack Tools"
     b, labels, _ = drawn((title, "Hackers broke into a U.S. Justice Department system used to send emergency alerts to "
