@@ -1,5 +1,14 @@
 # Article illustrations
 
+> **Status (27 Dec 2026).** The decision recorded here is current: images are drawn on
+> this server as SVG, without an image model. The storage, delivery and operation
+> sections also apply. **The renderer in use is V4.1 (`cax-editorial-4`), described in
+> [VISUAL_SYSTEM_V4.md](VISUAL_SYSTEM_V4.md).** Section 2 describes its predecessor
+> `cax-svg-2`, whose images contained no text; V4.1 images do. Each edition has had its
+> own image since 26 Nov ([LOCALIZED_ILLUSTRATIONS.md](LOCALIZED_ILLUSTRATIONS.md)). Of
+> the stored illustrations, 1,190 are V4.1 and 311 older ones come from earlier
+> versions.
+
 Every public story has one canonical illustration. The website (cards, feed
 rows, article page, Open Graph) and Telegram use that same asset. Images
 are generated on our own server at no per-image cost. No paid or remote
@@ -38,7 +47,7 @@ Then it runs one job at a time with a hard timeout, and any failure falls
 back to SVG. It is ready for a future host with a GPU; nothing on the
 current host enables it.
 
-## 2. The working generator: server-side SVG
+## 2. The first generator: server-side SVG (`cax-svg-2`, replaced by V4.1)
 
 `cyberalertx/media/svg_art.py` (renderer `cax-svg-2`, see
 [VISUAL_REVIEW.md](VISUAL_REVIEW.md)) draws one 1600×900 editorial illustration
@@ -134,7 +143,8 @@ to N images now, newest first, resumably. [measured] On the data copy:
 Only stories the site can actually serve are eligible: the items in
 `items.json` (the newest 200) that have a published AI brief. The ~4,500
 older editions in `threat_posts.json` belong to items that have left the
-store; their pages return 404, so they need no image.
+store. (Since 2 Dec 2026 their pages are served again from the archive. They show the
+image made at the time, if there was one.)
 
 ## 6. Operations
 

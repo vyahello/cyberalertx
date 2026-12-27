@@ -1,6 +1,6 @@
 # Telegram Publisher — Discovery Report
 
-> **Historical record.** The publisher described here was built later and is held in production; index: [docs/README.md](README.md).
+> **Historical record.** The publisher described here was built in June 2026 and replaced in November by the [publication engine](publish/PUBLICATION_ENGINE.md), which is live; index: [docs/README.md](README.md).
 
 **Status:** discovery only. No implementation code written. This documents
 the codebase as it exists today so we can plan a Telegram publishing module

@@ -1,8 +1,11 @@
 # Intelligence layer — scoring, Daily Top 10, Trending, Breaking
 
-Status: **shadow / evaluation only** (introduced 3 Nov 2026). It computes and
-stores; it changes nothing that readers see. The public feed, `/posts`,
-`/posts/trending`, RSS and Telegram behave exactly as before.
+Status: **used for publishing priority; not used by the feed.** It was introduced on
+3 Nov 2026 as an evaluation that changed nothing. Since the publication engine went
+live, `publish/orchestrator.py` reads its Breaking decisions and Daily Top 10 (without
+writing them) to order the Telegram and Threads queue. The public feed, `/posts`,
+`/posts/trending` and RSS do not use it. The stored daily runs shown at `/admin/intel`
+are still an evaluation.
 
 Code: `cyberalertx/intel/` · CLI: `python -m cyberalertx.tools.intel` ·
 admin: `/admin/intel` (+ `.json`, token-locked) · tests: `tests/test_intel.py`.

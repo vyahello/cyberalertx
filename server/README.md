@@ -1,10 +1,24 @@
-# Server — host configuration and operational reference
+# Server: host configuration and reference
 
 Files in this folder are installed on the production host (systemd units,
-nginx, logrotate, the backup script) or run there (`server.analytics`).
-**Releases, rollback and recovery** are in
-[docs/operations/OPERATIONS.md](../docs/operations/OPERATIONS.md); this file
-is the quick reference for the units, logs, analytics and maintenance tools.
+nginx, logrotate, the backup script) or run there (`server.analytics`). This file
+is the reference for units, logs, visitor analytics, maintenance commands and
+troubleshooting.
+
+**Everyday checks, releases, rollback, backups and recovery** are in
+[docs/operations/OPERATIONS.md](../docs/operations/OPERATIONS.md). How the parts
+fit together is in [docs/architecture.md](../docs/architecture.md).
+
+| Section | |
+|---|---|
+| [What runs on the server](#what-runs-on-the-server) | units, timers, which of them call the AI |
+| [Writing briefs](#writing-briefs) | the hourly run, manual runs, deleting a post |
+| [Telegram publishing](#telegram-publishing) | setup, control, inspection |
+| [Social previews](#social-previews-open-graph) | share cards and their three caches |
+| [Service control](#service-control) and [Logs](#logs) | daily commands |
+| [Visitor analytics](#visitor-analytics) | reports, log format, bot filtering |
+| [Troubleshooting](#troubleshooting) | symptoms and fixes |
+| [Admin access](#admin-access) | how `/admin` is protected |
 
 ```
 server/
@@ -15,10 +29,14 @@ server/
 │   ├── cyberalertx-frontend.service       Next.js on 127.0.0.1:3000
 │   ├── cyberalertx-generate.service       AI render one-shot, then the media run (illustrations)
 │   ├── cyberalertx-generate.timer         hourly (:00, up to 3 min random delay)
-│   ├── cyberalertx-telegram.service       Telegram publication queue one-shot (cycle --send --limit 1)
+│   ├── cyberalertx-telegram.service       publication queue one-shot: Telegram and Threads
 │   ├── cyberalertx-telegram.service.d/
 │   │   └── stage-c-hold.conf              ConditionPathExists=…/STAGE_D_AUTHORIZED (emergency switch)
-│   ├── cyberalertx-telegram.timer         10×/day at :15 (00, 06, 08 … 22 UTC)
+│   ├── cyberalertx-telegram.timer         10×/day at :15 (00, 06, 08 … 22, server time)
+│   ├── cyberalertx-sitemap.service        sitemap build one-shot
+│   ├── cyberalertx-sitemap.timer          hourly at :20
+│   ├── cyberalertx-threads-tokens.service Threads token check and refresh, then the channel snapshot
+│   ├── cyberalertx-threads-tokens.timer   daily 04:40
 │   ├── cyberalertx-analytics.service      visitor-stats ingest one-shot
 │   └── cyberalertx-analytics.timer        daily 03:00
 ├── nginx/
@@ -28,13 +46,14 @@ server/
 │   └── cyberalertx-access                 365-day rotation for the dedicated log
 ├── analytics/                             visitor analytics package (python -m server.analytics)
 ├── scripts/
-│   └── refresh_feed.py                    editorial reset: prune store + regen AI
+│   └── refresh_feed.py                    old reset script: deletes the archive, do not run (see below)
 ├── setup.sh                               one-time bootstrap of a FRESH host (run as root)
-└── backup.sh                              daily data/ archive (installed as /usr/local/bin/cax-backup)
+└── backup.sh                              daily data/ archive and database dump (installed as /usr/local/bin/cax-backup)
 ```
 
-Release tooling (switch, idle-wait, O35 unit migration, the `.env` loader) is
-in [`ops/release/`](../ops/release/). Commands below that need the production
+Release tooling (switch, idle-wait, timers, the `.env` loader) is in
+[`ops/release/`](../ops/release/), and the database container in
+[`ops/postgres/`](../ops/postgres/). Commands below that need the production
 environment run from the active release and load `.env` with
 `ops/release/loadenv.sh` — never `source .env` (an unquoted value breaks the
 shell parse and silently drops later variables). The old `server/deploy.sh` (git pull + build
@@ -46,21 +65,26 @@ immutable releases, and that script would have bypassed them (O33).
 ## What runs on the server
 
 Every unit except analytics loads `$APP_HOME/.env`. All of them run code
-from the active release, `$APP_ROOT/current` (analytics and
-Telegram after the O35 migration, `ops/release/o35_units.sh`). Data lives in
-`$APP_HOME/data` (each release's `data` is a symlink to it).
+from the active release, `$APP_ROOT/current`. Data lives in `$APP_HOME/data`
+(each release's `data` is a symlink to it). PostgreSQL 17 runs in the Docker
+container `cyberalertx-postgres` on `127.0.0.1:5442`. Times are the server's local
+time, Europe/Kyiv.
 
 | Unit | Type | Cadence | What it does | Calls the AI? |
 |---|---|---|---|---|
-| `cyberalertx-api` | simple | always on | FastAPI on `127.0.0.1:8000`: `/posts`, `/healthz`, `/admin`. In `dual` mode reads JSON first, Postgres via the O27 key index. | No |
+| `cyberalertx-api` | simple | always on | FastAPI on `127.0.0.1:8000`: `/posts`, `/healthz`, `/feedback`, `/admin`, the sitemap and operator alerts. Reads JSON first; older articles come from Postgres. | No |
 | `cyberalertx-run` | simple | every 30 min | Ingest cycle: RSS fetch → relevance → categories/audience/evidence → dedup → upsert (JSON + Postgres). Failing feeds back off (`last_error` on `/admin/sources`). | No |
 | `cyberalertx-frontend` | simple | always on | Next.js production server on `127.0.0.1:3000` (SSR + ISR). | No |
-| `cyberalertx-generate.service` | oneshot | hourly timer | `generate --limit 1 --use-llm`: renders the newest uncached item in EN/UA, scores it (review mode `flag`). Then `tools.media run --max-calls 25` draws missing story illustrations (SVG, no AI, no network). | **Yes** (render only) |
-| `cyberalertx-telegram.service` | oneshot | 10×/day timer | `tools.publish cycle --send --limit 1`: one post per channel per run, with the story illustration. Runs only while the `STAGE_D_AUTHORIZED` marker exists. | No |
+| `cyberalertx-generate.service` | oneshot | hourly timer | `generate --limit 1 --use-llm`: writes the missing editions of the most important waiting story and scores them (review mode `flag`). Then `tools.media run --max-calls 25` draws missing story illustrations (SVG, no AI, no network). | **Yes** |
+| `cyberalertx-telegram.service` | oneshot | 10×/day timer | `tools.publish cycle --send --limit 1`: at most one post per channel per run, on Telegram and Threads, with the story illustration. Runs only while the `STAGE_D_AUTHORIZED` marker exists. | **Yes**, for Threads posts |
+| `cyberalertx-sitemap.service` | oneshot | hourly at :20 | `tools.sitemap build`: rebuilds and validates the sitemap from the whole archive. | No |
+| `cyberalertx-threads-tokens.service` | oneshot | daily 04:40 | Checks and renews the Threads tokens, then records the size of every channel. Never posts. | No |
 | `cyberalertx-analytics.service` | oneshot | daily 03:00 | Pulls new nginx log lines into `data/analytics.sqlite3` (idempotent). | No |
 
-Watch memory with `systemd-cgtop` if you suspect drift (frontend ~250–450 MB,
-api ~60–120 MB, run ~55–80 MB).
+The host has 2 CPU cores and 3.8 GB of memory. Watch it with `systemd-cgtop`. The
+frontend is the largest service: up to about 900 MB, which includes the files it
+caches. The API uses about 230 MB. Do not run `next dev` or a second build here
+while a release is being built.
 
 ---
 
@@ -84,59 +108,53 @@ from a reviewed commit and switch to it:
 
 ---
 
-## AI render — two paths
+## Writing briefs
 
-The AI layer is gated by `--use-llm`. The API server and the ingest
-scheduler **never** call Anthropic. Only two paths trigger Anthropic:
+Two processes call Claude, and no other does:
 
-### 1. Automatic — `cyberalertx-generate.timer` (hourly)
+| Process | Writes | When |
+|---|---|---|
+| `cyberalertx-generate` | the EN and UA briefs | hourly, one story per run |
+| `cyberalertx-telegram` | the Threads posts | during a publishing run, when a Threads post is due |
 
-Fires `generate --limit 1 --use-llm`. Idempotent: if the newest
-item is already cached, the fire is a no-op (cache hits skip, zero
-API calls). Real cost is bounded by NEW items arriving since the last
-fire — i.e., by news-cycle volume, not by timer frequency.
+Both use the Claude CLI with the app user's subscription login. Model and effort are
+pinned in code (`claude-opus-5-5`, `high`) and can be changed with
+`CYBERALERTX_CLAUDE_CLI_MODEL` and `CYBERALERTX_CLAUDE_CLI_EFFORT`. A call may take
+120 seconds. There is no charge per brief, but the subscription's usage limits apply;
+`/admin/usage` shows every call. With `CYBERALERTX_AI_PROVIDER=anthropic` the same
+work is billed to `ANTHROPIC_API_KEY` instead.
 
-Inspect the timer:
+### The hourly run
+
+`generate --limit 1 --use-llm`. If no story needs a brief, nothing is called. How the
+story is chosen, and how a failing edition backs off, is described in
+[OPERATIONS.md §8](../docs/operations/OPERATIONS.md#8-services).
 
 ```bash
-# Next + last fire
-sudo systemctl list-timers --no-pager | grep generate
-
-# Detailed status
-sudo systemctl status cyberalertx-generate.timer
-sudo systemctl status cyberalertx-generate.service
-
-# Trigger a fire manually (e.g., to test or pull a backlog)
-sudo systemctl start cyberalertx-generate.service
-
-# See what each fire did
-sudo journalctl -u cyberalertx-generate.service --since "24h ago"
-
-# Pause / resume the auto-render entirely
-sudo systemctl disable --now cyberalertx-generate.timer
-sudo systemctl enable --now  cyberalertx-generate.timer
+systemctl list-timers --no-pager | grep generate                       # last and next run
+sudo journalctl -u cyberalertx-generate.service --since "24h ago"      # what each run did
+sudo systemctl start cyberalertx-generate.service                      # run now
+sudo systemctl disable --now cyberalertx-generate.timer                # pause
+sudo systemctl enable --now  cyberalertx-generate.timer                # resume
 ```
 
 Changing the cadence or batch size is a unit change: edit
 `server/systemd/cyberalertx-generate.{timer,service}` in the repository, review,
 install the file, then `sudo systemctl daemon-reload && sudo systemctl restart
-cyberalertx-generate.timer`. Each extra render is an AI call (cost).
+cyberalertx-generate.timer`.
 
-### 2. Manual — ad-hoc render or batch refresh
+### A manual run
 
 ```bash
-ssh <user>@<your-domain>
 cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env
 
-# Preview first — shows cost surface, no API calls
-python -m cyberalertx.main generate --limit 5 --use-llm --dry-run
-
-# Real render
-python -m cyberalertx.main generate --limit 5 --use-llm
+python -m cyberalertx.main generate --limit 5 --use-llm --dry-run   # what would be written; no AI call
+python -m cyberalertx.main generate --limit 5 --use-llm             # write it
 ```
 
-Typical cost at Haiku 4.5: ~$0.008-0.015 per `(fingerprint, locale)`
-pair. `--limit 5` → ~7 API calls (5 items × ~1.5 locales) ≈ $0.05-0.10.
+Existing briefs keep their text after a prompt change. To rewrite them, use
+`generate --refresh --limit N --use-llm`, with `--dry-run` first. It replaces one
+brief at a time, so the site never empties.
 
 ### Delete a post — `delete_post`
 
@@ -164,31 +182,17 @@ The tool removes the fingerprint from `items.json`, `threat_posts.json`,
 PG `news_items`, and PG `threat_posts`. Idempotent — running twice is
 safe.
 
-The live page refreshes within ~60s (Next.js ISR window). Cloudflare
-might serve cached HTML for a few minutes more; purge in the dashboard
-if you need it gone instantly.
+The home page refreshes within about a minute and the article page within five.
+Cloudflare might serve a cached copy a few minutes longer; purge it in the dashboard
+if it must disappear at once. Posts already sent to Telegram or Threads stay there.
 
-### Editorial reset — `refresh_feed.py`
+### Do not run `refresh_feed.py`
 
-Use after a prompt change to force every visible item into the new
-style. Destructive — prunes store and wipes AI cache.
-
-```bash
-ssh <user>@<your-domain>
-cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env
-
-# Dry-run — show what would change
-python -m server.scripts.refresh_feed --dry-run
-
-# Prune to 20 newest, wipe AI cache, regenerate via Anthropic
-python -m server.scripts.refresh_feed --regen
-
-# Just prune (no regen — let the timer rebuild gradually)
-python -m server.scripts.refresh_feed
-```
-
-Cost of `--regen` at default 20-cap: ~20 items × 1.5 locales × $0.009 ≈
-**~$0.30** on Haiku. Do this rarely — once per prompt iteration.
+> **This script deletes the article archive.** It keeps the newest 20 stories and
+> removes every other row from PostgreSQL `news_items`, then empties `threat_posts` in
+> both stores. It was written in May, when the site held 20 stories and the database
+> was only a copy. Today PostgreSQL is the only store of older stories. After a prompt
+> change, use `generate --refresh` (above).
 
 ---
 
@@ -197,7 +201,9 @@ Cost of `--regen` at default 20-cap: ~20 items × 1.5 locales × $0.009 ≈
 The publication engine (`cyberalertx/publish/`,
 [PUBLICATION_ENGINE.md](../docs/publish/PUBLICATION_ENGINE.md)) posts
 already-rendered stories to the EN and UA channels. Like AI rendering, it is a
-**timer-fired one-shot**. It never calls the AI, and it is idempotent:
+**timer-fired one-shot**. Telegram posts are formatted from the stored brief, with no
+AI call; the same run also serves Threads, whose posts are written by Claude
+([THREADS_SETUP.md](../docs/threads/THREADS_SETUP.md)). Runs are idempotent:
 deterministic job ids plus the ledger `data/telegram_published.jsonl` mean
 re-runs and reboot catch-ups never double-post.
 
@@ -220,7 +226,8 @@ exists. The post is a photo (`/media/{asset}/telegram.png`) with the caption.
    **administrator** of each channel.
 2. In `.env` (mode 600), set `CYBERALERTX_TELEGRAM_BOT_TOKEN`,
    `CYBERALERTX_TELEGRAM_CHANNEL_EN` and `CYBERALERTX_TELEGRAM_CHANNEL_UA`.
-   Optional: `CYBERALERTX_TELEGRAM_MIN_LEVEL` (default `High`).
+   Optional: `CYBERALERTX_TELEGRAM_MIN_LEVEL` (default `High`; production uses
+   `Medium`).
 3. Check it without sending anything:
    ```bash
    cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env
@@ -230,7 +237,7 @@ exists. The post is a photo (`/media/{asset}/telegram.png`) with the caption.
 4. Activate: `sudo bash $OPS_TOOLS/telegram_activate.sh activate` (the root-owned
    installed copy, `$OPS_TOOLS=/usr/local/lib/cyberalertx/stagec-tools`).
    It installs the unit, cancels the backlog, creates the marker and enables
-   the timer ([OPERATIONS.md §7](../docs/operations/OPERATIONS.md#7-telegram)).
+   the timer ([OPERATIONS.md §7](../docs/operations/OPERATIONS.md#7-telegram-and-threads)).
 
 ### Control and inspection
 
@@ -354,32 +361,30 @@ sudo journalctl -u cyberalertx-run --since "YYYY-MM-DD HH:MM"
 # Errors only
 sudo journalctl -u cyberalertx-api -p err --no-pager
 
-# Ingest cycles count (should be ~4/hour from cyberalertx-run)
+# Ingest cycles (2 per hour)
 sudo journalctl -u cyberalertx-run --since "1 hour ago" | grep -c "cycle complete"
 
-# AI generate fires (should be 4/day from the timer)
-sudo journalctl -u cyberalertx-generate.service --since "24 hours ago" | grep "Started"
+# Generate runs (24 per day)
+sudo journalctl -u cyberalertx-generate.service --since "24 hours ago" | grep -c "Starting"
 
 # nginx access / error logs
-# NOTE: after the analytics change below, cyberalertx traffic is NOT in
-# access.log any more — it goes to its own file. The other vhosts still use
-# access.log exactly as before.
-sudo tail -f /var/log/nginx/access.log
+# This site has its own access log, one JSON object per line. The other sites on
+# the host still use access.log.
+sudo tail -f /var/log/nginx/cyberalertx-access.jsonl
 sudo tail -f /var/log/nginx/error.log
-sudo tail -f /var/log/nginx/cyberalertx-access.jsonl     # this site, JSON per line
 ```
 
 ---
 
 ## Visitor analytics
 
-Self-hosted audience stats, read straight from the nginx access logs by
-`python -m server.analytics`. No tracker, no third-party JavaScript, no
-cookies, no data leaving the box. Log lines are parsed, classified, and
-appended to a local SQLite store (`data/analytics.sqlite3`), which is what
-makes "all time, by month, by day" answerable at all — logrotate only keeps
-14 days, so a stateless log reader could never see further back than that.
-A daily timer at 03:00 does the ingest; you just read reports.
+Self-hosted audience stats, read straight from the nginx access log by
+`python -m server.analytics`. This tool needs no script in the page and no cookies,
+and its data stays on the server. (The site separately loads Umami Cloud, a cookieless
+page counter; see [MEASUREMENT.md](../docs/growth/MEASUREMENT.md).) Log lines are
+parsed, classified and appended to a local SQLite store (`data/analytics.sqlite3`),
+which answers questions about any period; the log files themselves are deleted after
+365 days. A daily timer at 03:00 does the ingest; you just read reports.
 
 **What it measures:** pageviews and their EN/UA split, top articles and entry
 pages, acquisition channel (Telegram, search, social, direct), browser / OS /
@@ -631,29 +636,27 @@ unwritable `--html`); `2` bad input (an unparseable `--since`, `--since` after
 
 ### Expected numbers
 
-```bash
-# Sanity-check the tool against known-good ground truth.
-python -m server.analytics report --since 15d
-```
+Measured with `report --since 28d`, after bot filtering:
 
-**Expected: roughly 155 human pageviews per day**, about 2 300 over 15 days
-(~3.1% of raw log lines), split roughly **EN 77% / UA 23%**. Most raw lines are
-not audience — around 79% never traversed Cloudflare at all and are
-direct-to-origin probes.
+| 28 days ending | Pageviews | Sessions | Engaged sessions |
+|---|---|---|---|
+| 2 Dec 2026 | 10,922 | 5,324 | — |
+| 27 Dec 2026 | 31,537 | 20,387 | 484 (2.4%) |
 
-Those figures are **after** the behavioural automation filter. Run the same
-window with `--no-automation-filter` and the tool reports ~4 180 pageviews at
-EN 72% / UA 28% instead: two scraper user-agents accounted for 1 857 pageviews,
-44.4% of the pre-filter audience, and they harvested both editions, which is
-what diluted the EN skew. If you are comparing against an older report, check
-which of the two numbers it was.
+Read `engaged_sessions` and the channels for trends, not the totals. The December
+rise is mostly automated traffic the filters do not catch yet: 46% of the sessions came
+from China and Singapore, 39% sent a Chinese browser language, 97% were desktop, and
+almost all opened a single page. In the same 28 days, visits from our own posts, search
+and social links came to about 350 sessions. A sudden rise is a reason to check, in this
+order:
 
-**If the tool reports thousands of daily visitors, it is wrong.** In order,
-check: (1) Cloudflare provenance filtering — anything whose peer IP is outside
-Cloudflare's ranges is a probe, not a person; (2) the `/healthz` exclusion,
-which must be by **path**, since the monitor wears a real Chrome User-Agent and
-a real Referer and hits ~60×/day; (3) prefetch filtering, without which the
-EN/UA split drifts to 50/50 by construction.
+1. Cloudflare provenance. A request from an address outside Cloudflare's ranges is a
+   probe, not a person.
+2. The `/healthz` exclusion, which must be by **path**: a monitor uses a real browser
+   name and a real referrer.
+3. Prefetch filtering, without which the EN and UA split drifts to 50/50.
+4. The report's `SUSPECTED AUTOMATION` list, and the same window with
+   `--no-automation-filter`.
 
 ### The behavioural automation filter
 
@@ -774,399 +777,79 @@ whichever sibling vhost currently holds it.
 
 ---
 
-## Health checks
+## Troubleshooting
+
+Start with the [everyday checks](../docs/operations/OPERATIONS.md#everyday-checks) and
+the [recovery table](../docs/operations/OPERATIONS.md#9-recovery). They cover release
+problems, the database, a home page that stands still and missing briefs. This section
+adds the rest. Commands with `python -m` run from the active release:
 
 ```bash
-# Internal (on VPS)
-curl http://127.0.0.1:8000/healthz                 # backend
-curl -I http://127.0.0.1:3000                      # frontend
-curl -k -H "Host: <your-domain>" https://127.0.0.1/healthz   # nginx routing
-
-# External (from anywhere)
-curl https://<your-domain>/healthz
-curl -I https://<your-domain>/en
-curl https://<your-domain>/posts?language=en&limit=3
-
-# DNS sanity
-dig <your-domain> +short                           # should be your CDN IPs
-dig <your-domain> NS +short                        # should match your DNS provider
-
-# JSON ↔ PG parity
-sudo -u <user> bash -c 'cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && venv/bin/python -m cyberalertx.tools.compare_storage'
+cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env
 ```
 
----
-
-## What to watch (daily-ish checks)
-
-A 60-second sweep that catches most production issues:
-
-### 1. All four services active
+### Which layer is broken?
 
 ```bash
-systemctl is-active cyberalertx-api cyberalertx-run cyberalertx-frontend
-systemctl is-active cyberalertx-generate.timer
+curl -s http://127.0.0.1:8000/healthz | python3 -m json.tool      # API
+curl -sI http://127.0.0.1:3000/en | head -1                       # website
+curl -skI -H "Host: <your-domain>" https://127.0.0.1/en | head -1 # nginx
+curl -sI https://<your-domain>/en | head -1                       # through Cloudflare
 ```
 
-Expected: `active` × 4. Anything else → `systemctl status <unit>` for the
-red line.
-
-### 2. Store at the right size (20)
-
-```bash
-curl -s https://<your-domain>/healthz | jq '{
-  stored_items,
-  latest_published_at,
-  latest_urgent_at,
-  minutes_since_last_urgent
-}'
-```
-
-Expected: `stored_items == 20` (the configured cap). If `>20`, the new
-config (`max_items_retained=20`) hasn't taken effect — `git pull` +
-`sudo systemctl restart cyberalertx-run`, or the cap env var on `.env`
-overrides it.
-
-`latest_published_at` < 4h old in a normal news cycle. > 12h means RSS
-sources are quiet OR the ingest service is stuck — drill into
-`cyberalertx-run` logs.
-
-### 3. Ingest is actually cycling
-
-```bash
-sudo journalctl -u cyberalertx-run --since "1 hour ago" \
-  | grep -c "cycle complete"
-```
-
-Expected: 3-4 (one every ~15 min). If `0` → APScheduler is dead
-(the `next_run_time=None` bug class). Restart it:
-`sudo systemctl restart cyberalertx-run`.
-
-### 4. AI auto-render is firing on schedule
-
-```bash
-sudo systemctl list-timers --no-pager | grep generate
-# Shows NEXT and LAST. LAST should be within the last hour.
-
-sudo journalctl -u cyberalertx-generate.service --since "24h ago" \
-  | grep -E "Started|generated_by"
-```
-
-Expected: about 24 entries per day (hourly). Each entry ends with a
-`generated_by: …=N` line (N = renders made; 0 when nothing new).
-
-If `N=0` consistently — cache is already warm (fine). If timer log
-has `failed` / `timeout` → check `.env` ANTHROPIC_API_KEY and rate
-limits via Anthropic console.
-
-### 5. AI render success rate
-
-```bash
-sudo -u <user> jq '.counters | {
-  attempted: .ai_renders_attempted,
-  success: .ai_renders_success,
-  fallback: .ai_fallback_count,
-  validation_rejects: .ai_validation_rejects,
-  provider_errors: .ai_provider_errors
-}' <app-dir>/data/quality_metrics.json
-```
-
-Healthy: `success / attempted` >= 0.7. Lower → look at
-`.top_failure_messages` in the same file to see which validator is
-biting (russism, cliché, foreign script, title language).
-
-### 6. Disk + memory headroom
-
-```bash
-df -h /home/<user>        # > 1 GB free
-free -h                   # > 100 MB available
-sudo systemd-cgtop -n 1 -m | head -8
-```
-
-Frontend Next.js drifting > 600 MB → `sudo systemctl restart
-cyberalertx-frontend` (cheap, no user impact past one ISR window).
-
-### 7. JSON ↔ PG drift
-
-```bash
-sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env \
-  && python -m cyberalertx.tools.compare_storage'
-```
-
-Exit code 0 = synced. Non-zero = a dual-write missed (network blip).
-Re-run; if persistent, see "PG threat-post set FAILED" recipe below.
-
-### 8. Cost so far (Anthropic)
-
-Open https://console.anthropic.com → Usage. Cross-check against:
-
-```bash
-sudo -u <user> jq '.counters.ai_renders_success' \
-  <app-dir>/data/quality_metrics.json
-```
-
-× $0.009 ≈ ~ to-date spend on Haiku. Wildly different → check the
-console for model fallthrough (someone set `CYBERALERTX_AI_MODEL` to
-Sonnet/Opus by accident).
-
-### 9. Audience numbers are still plausible
-
-```bash
-sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env \
-  && python -m server.analytics report --since 7d'
-```
-
-Expected: ~290 human pageviews/day, EN/UA roughly 71/29. A sudden jump into
-the thousands means the bot filter broke, not that the site went viral —
-check Cloudflare provenance filtering, the `/healthz` path exclusion, and
-prefetch filtering, in that order. Also confirm the nightly ingest is
-actually running:
-
-```bash
-systemctl list-timers --no-pager | grep analytics
-sudo journalctl -u cyberalertx-analytics.service --since "48 hours ago" | tail -20
-```
-
-A gap in ingest is unrecoverable once logrotate drops the source file, so
-`python -m server.analytics status` reporting missing days is worth acting
-on the same week.
-
----
-
-## Debug recipes
-
-### `/healthz` returns 404 with unexpected cookies
-
-Your CDN's DNS for `@` still points at the registrar's parking IP
-(common ranges include `13.x` / `76.x` for some registrars). Fix in
-your DNS provider → Records → set A `@` → `<vps-ip>` → Proxied. Delete
-the parking record.
-
-### `/posts` returns 200 but feed is empty
-
-`data/items.json` is empty on this box. Either wait 15 min for first
-`cyberalertx-run` cycle, or rsync from dev machine:
-```bash
-# From dev:
-rsync -avz data/ <user>@<your-domain>:<app-dir>/data/
-ssh <user>@<your-domain> 'sudo systemctl restart cyberalertx-api cyberalertx-frontend'
-```
-
-### Frontend says `failed: This operation was aborted`
-
-Next.js SSR fetch to backend timed out. Cause: dual-write mode + empty
-local JSON cache → PG fallback per item × 15 items × 150ms Supabase
-latency. Fix: ensure `data/threat_posts.json` exists (rsync from dev,
-or run `generate --use-llm` to populate).
-
-### nginx test passes but `https://...` returns 502
-
-Backend process died. Check:
-```bash
-sudo systemctl status cyberalertx-api
-sudo journalctl -u cyberalertx-api -n 50
-```
-Most common: `.env` missing or `CYBERALERTX_PG_URL` malformed. Fix
-`.env`, then `sudo systemctl restart cyberalertx-api`.
-
-### `dual-write: PG threat-post set FAILED` repeats in logs
-
-Postgres unreachable. Network blip → JSON path stays authoritative,
-PG catches up next render. If persistent: `docker ps` must show `cyberalertx-postgres` healthy,
-verify `CYBERALERTX_PG_URL` in `.env`, test:
-```bash
-sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && python -c "from cyberalertx.storage.pg.engine import get_engine; from sqlalchemy import text; print(get_engine().connect().execute(text(\"SELECT 1\")).scalar())"'
-```
-
-### RAM pressure on a small VPS (~2GB)
-
-Check who's eating:
-```bash
-sudo systemd-cgtop
-free -h
-ps aux --sort=-rss | head
-```
-If Next.js (`npm start`) over 600MB:
-```bash
-sudo systemctl restart cyberalertx-frontend
-```
-Add swap if recurring:
-```bash
-sudo fallocate -l 2G /swap
-sudo chmod 600 /swap
-sudo mkswap /swap
-sudo swapon /swap
-echo '/swap none swap sw 0 0' | sudo tee -a /etc/fstab
-```
-
-### Feed shows English title on `/ua/threat/<fingerprint>`
-
-Stale cache entry from before the title-language validator was added.
-Delete it from PG, regenerate:
-```bash
-sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && python -c "
-from sqlalchemy import text
-from cyberalertx.storage.pg.engine import get_engine
-with get_engine().begin() as c:
-    c.execute(text(\"DELETE FROM threat_posts WHERE fingerprint=:fp AND locale=:loc\"), {\"fp\":\"<fingerprint>\",\"loc\":\"ua\"})
-"'
-rm <app-dir>/data/threat_posts.json   # forces full reload
-python -m cyberalertx.main generate --limit 5 --use-llm
-```
-
-### Cloudflare cache serves stale content
-
-Purge in Dashboard → Caching → Configuration → Purge Everything.
-Or single URL: Purge Files → enter URL.
-
-### AI generate timer doesn't fire
-
-Symptom: `list-timers` shows the timer but `LAST` is hours-old or
-`n/a`; `journalctl -u cyberalertx-generate.service` is empty.
-
-Likely causes:
-1. Timer is disabled — `sudo systemctl status cyberalertx-generate.timer`
-   should say `Active: active (waiting)`. If `inactive` →
-   `sudo systemctl enable --now cyberalertx-generate.timer`.
-2. The `.service` unit has a syntax error — try a manual fire to see
-   it: `sudo systemctl start cyberalertx-generate.service`; then
-   `sudo systemctl status cyberalertx-generate.service`.
-3. Missing `ANTHROPIC_API_KEY` in `<app-dir>/.env`. Fix the env,
-   then `sudo systemctl start cyberalertx-generate.service` to retry.
-
-### Feed shows fewer than 15 items on /en or /ua
-
-Two common causes:
-1. The store has < 15 items renderable in that locale. Verify:
-   `curl -s https://<your-domain>/healthz | jq .stored_items` —
-   should be 20. If it's lower, ingest hasn't caught up after a wipe;
-   `sudo systemctl start cyberalertx-run` and wait 15 min.
-2. UA-side: AI translation hasn't been generated for new items yet,
-   and the half-translation gate hides them. Either wait for the next
-   `cyberalertx-generate.timer` fire (≤ 6h), or trigger manually:
-   `sudo systemctl start cyberalertx-generate.service`.
-
-### Store grew above 20 items
-
-The auto-prune in `JsonNewsStore._flush()` runs on each upsert, but
-the prune sort and the cap come from `cyberalertx/config.py` +
-`CYBERALERTX_MAX_ITEMS` env. If `stored_items > 20`:
-
-```bash
-# Verify the running config picked up max_items=20
-sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env \
-  && python -c "from cyberalertx.config import SETTINGS; print(SETTINGS.max_items_retained)"'
-
-# If it prints 5000 — old code is loaded. git pull + restart:
-cd <app-dir> && git pull
-sudo systemctl restart cyberalertx-run cyberalertx-api
-
-# Force a prune right now:
-sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env \
-  && python -m server.scripts.refresh_feed'
-```
-
----
-
-## Backup / restore
-
-### Automated (daily)
-
-`backup.sh` runs from cron (set up by `setup.sh`). Archives at
-`/home/<user>/backups/data-YYYYMMDD-HHMMSS.tar.gz`. Keeps 14 days.
-
-### Manual snapshot
-
-```bash
-sudo -u <user> /usr/local/bin/<user>-backup
-ls -la /home/<user>/backups/
-```
-
-### Restore from snapshot
-
-```bash
-ssh <user>@<your-domain>
-sudo systemctl stop cyberalertx-api cyberalertx-frontend cyberalertx-run
-cd <app-dir>
-mv data/ data.before-restore/
-tar xzf ~/backups/data-YYYYMMDD-HHMMSS.tar.gz
-sudo systemctl start cyberalertx-api cyberalertx-frontend cyberalertx-run
-```
-
-Postgres runs on this host (container `cyberalertx-postgres`): restore the
-newest `pg-*.dump` with the command in `server/backup.sh`.
-
----
-
-## Off-server admin
-
-| Want to | Run on dev machine |
-|---|---|
-| Update prod after code change | Build and switch a release: [docs/operations/OPERATIONS.md](../docs/operations/OPERATIONS.md) (never pull + restart in the checkout) |
-| Trigger AI render | `ssh <user>@<your-domain> 'sudo systemctl start cyberalertx-generate.service'` |
-| Manual generate with custom limit | `ssh <user>@<your-domain> 'cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && venv/bin/python -m cyberalertx.main generate --limit 5 --use-llm'` |
-| Delete a post that slipped through | `ssh <user>@<your-domain> 'cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && venv/bin/python -m cyberalertx.tools.delete_post <URL_or_fingerprint>'` |
-| Editorial reset (after prompt change) | `ssh <user>@<your-domain> 'cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && venv/bin/python -m server.scripts.refresh_feed --regen'` |
-| Pull prod logs | `ssh <user>@<your-domain> 'sudo journalctl -u cyberalertx-api -n 200 --no-pager'` |
-| Pull the audience report | `ssh <user>@<your-domain> 'cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && venv/bin/python -m server.analytics report --since 7d'` |
-| Check the analytics store | `ssh <user>@<your-domain> 'cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && venv/bin/python -m server.analytics status'` |
-| Check AI timer next-fire | `ssh <user>@<your-domain> 'systemctl list-timers --no-pager \| grep generate'` |
-| Pull prod data backup | `scp <user>@<your-domain>:~/backups/data-*.tar.gz ~/Downloads/` |
-| Sync local → prod data | `rsync -avz data/ <user>@<your-domain>:<app-dir>/data/` |
-
----
-
-## Monitoring (recommended free options)
-
-| Tool | What | Setup |
+In `/healthz`, `stored_items` is 200 (the size of the current store), and
+`latest_published_at` is normally less than a day old. Weekends and holidays are
+quieter.
+
+| Symptom | Likely cause | What to do |
 |---|---|---|
-| [UptimeRobot](https://uptimerobot.com) | HTTP probe every 5 min | Free 50 monitors; alert email |
-| `docker ps`, admin Overview | DB health | Built-in |
-| Cloudflare Analytics | Traffic, cache hit rate | Built-in (free plan) |
-| `htop` / `journalctl` | Live VPS state | SSH session |
+| nginx answers 502 | the API or the website has stopped | `systemctl status` and `journalctl -u <unit> -n 50`. A malformed line in `.env` stops all units |
+| `/healthz` answers 404 with unknown cookies | DNS points at the registrar's parking page | set the `A` record to the server, proxied |
+| `/posts` answers 200 with an empty list | no brief is stored yet | on a new host, wait for `generate`; in production, check `data/threat_posts.json` and restore it from a backup |
+| No ingest cycle in the last hour | the scheduler stopped | `journalctl -u cyberalertx-run -n 50`, then restart `cyberalertx-run` |
+| No generate run in the last hour | the timer is off or the unit fails | `systemctl status cyberalertx-generate.timer`, then start the service once and read its log |
+| Many failed briefs | the CLI login, a usage limit or a validator | `/admin/usage` and the generate log. `Not logged in` means the app user must log in to the Claude CLI |
+| A story has no Ukrainian edition | its brief failed and waits | `backoff_waiting` in the generate log; retry with `--ignore-backoff` |
+| An article shows old text | page cache or Cloudflare | wait five minutes, then purge the address in Cloudflare |
+| `dual-write: PG … FAILED` in the logs | the database is unreachable | [recovery](../docs/operations/OPERATIONS.md#9-recovery), then sync |
+| JSON and PostgreSQL differ | writes were missed during an outage | `python -m cyberalertx.tools.compare_storage`, then `ops/postgres/use_local_db.sh sync` |
+| Memory is short | the website or a build | `systemd-cgtop`; restarting `cyberalertx-frontend` is safe and takes seconds |
 
-Probe URL: `https://<your-domain>/healthz`. Expected: 200 + JSON
-body with `"ok": true`. Alert if 3 consecutive failures.
+**Never delete `data/threat_posts.json` or `data/items.json` to "force a reload",** and
+never copy a development `data/` folder to the server. These files are the source of
+truth.
+
+### Remove or withdraw one story
+
+Use `/admin/review` to reject a brief: the edition disappears from the site and is not
+published. Use [`delete_post`](#delete-a-post--delete_post) when the story should not
+be stored at all. A Telegram post that is already out can be corrected with
+[`edit-caption`](../docs/publish/TELEGRAM_EDIT_CAPTION.md).
+
+### Outside monitoring
+
+Any free HTTP monitor can watch `https://<your-domain>/healthz` and alert after three
+failures. It proves that the API answers, not that pages are fresh: on 20 to 22
+December 2026 `/healthz` was fine while the home page stood still (O109). Operator
+alerts (`CYBERALERTX_ALERT_CHAT_ID`) cover the faults the admin overview knows about.
+
+### What it costs
+
+| Item | Cost |
+|---|---|
+| Server (2 cores, 4 GB) | the hosting plan |
+| Domain | about $1 to $2 a month |
+| Cloudflare, PostgreSQL, illustrations | nothing extra |
+| Briefs and Threads posts | included in the Claude subscription; limited by its usage limits |
 
 ---
 
-## Cost reference
+## Admin access
 
-| Item | Cost / month |
-|---|---|
-| Small VPS (~2 GB RAM) | ~$5 |
-| Postgres | $0 (container on this host) |
-| Cloudflare free tier | $0 (unlimited bandwidth, basic DDoS) |
-| Cloudflare Worker (RSS proxy) | $0 (free tier covers ~50k req/day) |
-| AI renders — hourly, `--limit 1` (production cadence) | bounded by new items per day; see `/admin/usage` |
-| Domain (varies by TLD/registrar) | ~$1-2 amortized |
-| **Total at test cadence** | **~$8-12/mo** |
-| **Total at production cadence** | **~$10-15/mo** |
-
-Cost driver = **new items per day**, not timer frequency (cache hits
-skip). Lift the cap by going Sonnet 4.6 (~3× cost) or bumping
-`--limit`; both are env / unit-file edits.
-
-Scale up: bump to a larger VPS tier (8 GB RAM, ~$8/mo) only if Next.js
-OOMs or ingest interval drops below 5 min. Supabase Pro ($25/mo) only
-after ~50k items in `news_items` (won't happen with the 20-cap).
-
-## Admin dashboard
-
-`https://cyberalertx.com/admin/` is a small dashboard for the editor. Every page
-needs a password.
-
-| Page | What it shows |
-|---|---|
-| `/admin/` | Overview: freshness, feedback, AI quality, source health, failed logins, and a "needs attention" list |
-| `/admin/feedback` | Readers' 👍 / 👎 on every post, worst first, with the reasons they gave |
-| `/admin/metrics` | Content quality: how often the AI's draft is published, and why it isn't |
-| `/admin/sources` | Every feed, worst first: failing, quiet or healthy |
-
-Each page has a `.json` twin for scripts (`/admin/metrics.json`, and so on).
-
-With no password configured, every `/admin` URL answers 503 and the pages
-don't load at all, so a fresh deploy can't expose them by accident.
+`https://<your-domain>/admin/` is the editor's control room. The pages are described in
+[docs/admin/ADMIN_DASHBOARD.md](../docs/admin/ADMIN_DASHBOARD.md). Every page needs a
+password. With no password configured, every `/admin` address answers 503, so a new
+deployment cannot expose it by accident.
 
 ### How it's protected
 
@@ -1198,7 +881,7 @@ don't load at all, so a fresh deploy can't expose them by accident.
    grep CYBERALERTX_ADMIN_TOKEN $APP_HOME/.env   # copy it into your password manager
    ```
 2. Restart the API: `sudo systemctl restart cyberalertx-api`
-3. Open `https://cyberalertx.com/admin/`. The browser shows a login prompt.
+3. Open `https://<your-domain>/admin/`. The browser shows a login prompt.
    Any username works; the password is the token.
 
 The login uses HTTP Basic auth, and that's deliberate. A `?token=` in the URL

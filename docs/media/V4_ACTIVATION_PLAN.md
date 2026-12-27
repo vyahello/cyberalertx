@@ -1,6 +1,10 @@
 # V4 illustration renderer: controlled activation plan
 
-**Status: prepared, not executed.** Production renders with V3 (`cax-svg-3`).
+> **Historical record.** Written on 18 Nov 2026, before V4 was used. V4.1 has been the
+> production renderer since 20 Nov 2026; see [V41_MIGRATION.md](V41_MIGRATION.md). Do not
+> follow the steps below.
+
+**Status when written: prepared, not executed.** Production renders with V3 (`cax-svg-3`).
 Nothing below runs without the owner's explicit approval. Each phase is
 approved separately.
 

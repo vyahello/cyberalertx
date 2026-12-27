@@ -1,10 +1,18 @@
 # CyberAlertX operations reference
 
-The current procedure for running production: release layout, building and
-switching releases, rollback, backups, the storage consistency model, the
-Telegram publishing and recovery. Stage C documents in `docs/release/` are the
-historical record of how this layout was introduced
+How to run production: everyday checks, releases, rollback, storage, backups,
+publishing on Telegram and Threads, recovery and the sitemap. The system itself is
+described in [architecture.md](../architecture.md). The Stage C documents in
+`docs/release/` are the historical record of how this layout was introduced
 ([docs index](../README.md)).
+
+| I need to… | Go to |
+|---|---|
+| check that everything works | [Everyday checks](#everyday-checks) |
+| release a change, or go back | [§3 Build](#3-build-a-release-no-production-effect), [§4 Switch](#4-switch-and-roll-back) |
+| stop posting now | [§7 Telegram and Threads](#7-telegram-and-threads) |
+| restore data | [§6 Backups](#6-backups) |
+| fix something broken | [§9 Recovery](#9-recovery) |
 
 **Paths.** Host locations are written as placeholders. `$APP_ROOT` holds the
 releases and `current`. `$APP_HOME` holds `.env` and the persistent `data/`.
@@ -35,6 +43,40 @@ version-controlled; root runs only the installed, root-owned copies:
 Host-only (never in Git): `$APP_HOME/.env`, `$APP_ROOT/postgres.env`, `/etc/cron.d/cax-backup`, TLS keys.
 The Stage C one-off scripts (`c5_*`, `c7_*`, `c9_*`, `d1_switch.sh`,
 `release_rollback.sh`) are superseded and kept only in the backups.
+
+### Everyday checks
+
+The admin overview at `/admin/` answers most questions: what is running, what
+needs attention, what was posted today. From a shell, none of these commands
+changes anything:
+
+```bash
+# services, failed units, next timer runs, database
+systemctl is-active cyberalertx-api cyberalertx-run cyberalertx-frontend
+systemctl --failed | grep cyberalertx || echo "no failed units"
+systemctl list-timers | grep cyberalertx
+docker inspect -f '{{.State.Health.Status}}' cyberalertx-postgres
+
+# does each home page show the newest story? (a service can be up while a page is old)
+for l in en ua; do
+  ID=$(curl -s "http://127.0.0.1:8000/posts?language=$l&limit=1" \
+       | python3 -c 'import json,sys; print(json.load(sys.stdin)["items"][0]["id"])')
+  curl -s "https://cyberalertx.com/$l" | grep -q "$ID" && echo "$l: current" || echo "$l: BEHIND"
+done
+
+# publishing, storage and last night's backup
+cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env
+venv/bin/python -m cyberalertx.tools.publish status
+venv/bin/python -m cyberalertx.tools.threads status
+venv/bin/python -m cyberalertx.tools.compare_storage      # both "not in" lines must be 0
+ls -t $BACKUPS | grep -E '^(data|pg)-' | head -2
+```
+
+`BEHIND` is normal for a minute or two after a new brief. If it stays, see §9.
+
+**Alerts.** With `CYBERALERTX_ALERT_CHAT_ID` in `.env`, the API sends the red items
+of the overview to that Telegram chat
+([ADMIN_DASHBOARD.md](../admin/ADMIN_DASHBOARD.md)). Unset means no alerts.
 
 ### Privileged release tools
 
@@ -224,7 +266,8 @@ The 5 Nov 2026 cutover followed exactly these steps
 * **Reads (O27):** JSON first. A JSON miss is answered from an in-memory
   index of the keys Postgres holds (one keys query, refreshed in the
   background every `CYBERALERTX_PG_INDEX_TTL_SECONDS`, default 60) plus one
-  batch load of posts only Postgres has. Requests make no Postgres queries.
+  batch load of posts only Postgres has. Feed requests make no Postgres
+  queries; an article older than the newest 200 and the sitemap read the archive.
   Journal: one `PG key index loaded: N keys, P only in PG` line per process.
 * **Postgres is the article archive.** `items.json` keeps the newest 200
   stories; every older one exists only in Postgres `news_items`. Without it, old
@@ -257,25 +300,53 @@ The 5 Nov 2026 cutover followed exactly these steps
 | Per-change backups (cutover, unit migration) | `$BACKUPS/<change>-<timestamp>/`, mode 700, `SHA256SUMS` | the operator / `o35_units.sh` |
 | Repository refs before consolidation | `$BACKUPS/repo-consolidation-20261104-2235/` | 4 Nov 2026 |
 | Postgres daily dump (14 days kept) | `$BACKUPS/pg-YYYYMMDD-HHMMSS.dump` | cron 03:00 `cax-backup` |
-| Final Supabase copy, 27 Dec 2026 | `$BACKUPS/supabase/` | operator |
+| Last copy of the former Supabase database, 27 Dec 2026 | `$BACKUPS/supabase/` | operator |
+
+**All of these are on the production server.** Losing the server loses them too, so
+copy the newest `data-*` and `pg-*` files elsewhere from time to time. They contain
+visitor data: keep them private.
+
+**Restore the data directory:**
+
+```bash
+sudo systemctl stop cyberalertx-api cyberalertx-frontend cyberalertx-run
+sudo systemctl stop cyberalertx-generate.timer cyberalertx-telegram.timer cyberalertx-sitemap.timer
+cd $APP_HOME && mv data data.before-restore && tar xzf $BACKUPS/data-<date>.tar.gz
+sudo systemctl start cyberalertx-api cyberalertx-frontend cyberalertx-run
+sudo systemctl start cyberalertx-generate.timer cyberalertx-sitemap.timer
+```
+
+Start `cyberalertx-telegram.timer` last, after reading `tools.publish status`: an
+older archive does not know the posts sent since it was made, and could send them
+again. `telegram_activate.sh activate` (§7) cancels everything published before now.
+
+**Restore the database** (replaces its contents, then adds newer rows from JSON):
+
+```bash
+docker exec -i cyberalertx-postgres pg_restore -U cyberalertx -d cyberalertx \
+  --no-owner --clean --if-exists < $BACKUPS/pg-<date>.dump
+bash $APP_HOME/ops/postgres/use_local_db.sh sync
+```
 
 Verify a backup directory with `(cd <dir> && sha256sum -c SHA256SUMS)` and a
 dump with `pg_restore -l <dump>`. Never delete backups or old releases as part
 of a change.
 
-## 7. Telegram
+## 7. Telegram and Threads
 
 **Scheduling.** `cyberalertx-telegram.timer` (10 runs a day, at :15 past
-00, 06, 08 … 22 UTC) starts `cyberalertx-telegram.service`. The service runs
-`tools.publish cycle --send --limit 1` from `current`: it plans jobs, imports the
-publish ledger and sends at most one post per channel, inside a 48 h window.
+00, 06, 08 … 22, server time, Europe/Kyiv) starts `cyberalertx-telegram.service`.
+The service runs `tools.publish cycle --send --limit 1` from `current`: it plans
+jobs, imports the publish ledger and sends at most one post per channel, inside a
+48 h window. In spite of its name, this one unit serves **both Telegram and
+Threads**.
 Job ids are deterministic and the ledger is checked before every send, so a
 re-run cannot post twice.
 
 **The hold is the emergency control.** The drop-in `stage-c-hold.conf`
 (`ConditionPathExists=$APP_ROOT/STAGE_D_AUTHORIZED`) stays
 installed permanently. While the marker exists, runs proceed. Remove it and every
-run is skipped without an error.
+run is skipped without an error, for Telegram and Threads alike.
 
 | Action | Command |
 |---|---|
@@ -329,7 +400,15 @@ claimed)"). A UA image exists only for scenes in `LOCALIZED_SCENES`
 UA image: `PYTHONPATH=. venv/bin/python -m cyberalertx.tools.media localize`
 (dry run), then `--apply`.
 
-**Threads** is off until authorized: `THREADS_ENABLED=0` (setup and switch: [THREADS_SETUP.md](../threads/THREADS_SETUP.md)). Resolved flags,
+**Threads** publishes to `@cyberalertx` and `@cyberalertx_ua` in the same runs,
+since 19 Nov 2026. `THREADS_ENABLED=0` in `.env` turns off Threads only, from the
+next run; Telegram continues. The limit is one post per account per run and
+`THREADS_DAILY_LIMIT` (3) in 24 hours. The text comes from Claude, so a run can take
+a few minutes, and Threads posts wait when Claude is not available. Tokens are
+renewed by the daily `cyberalertx-threads-tokens` timer. Setup, tokens and rules:
+[THREADS_SETUP.md](../threads/THREADS_SETUP.md).
+
+Resolved flags,
 including `review_mode` (production: `flag`):
 `cd $APP_ROOT/current && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && PYTHONPATH=. venv/bin/python ops/release/settings_check.py`.
 
@@ -337,14 +416,15 @@ including `review_mode` (production: `flag`):
 
 | Unit | Restarted by a switch | Notes |
 |---|---|---|
-| `cyberalertx-api` | yes | FastAPI :8000 |
+| `cyberalertx-api` | yes | FastAPI :8000; also `/admin`, sitemap refresh and operator alerts |
 | `cyberalertx-frontend` | yes | Next.js :3000 |
 | `cyberalertx-run` | yes | ingest every 30 min |
 | `cyberalertx-generate` | no (timer, hourly) | then the media run (illustrations); next run uses the new `current`. A failing edition backs off (below) |
 | `cyberalertx-sitemap` | no (timer, hourly :20) | `tools.sitemap build` after generate; reads only, never renders or publishes (§10) |
 | `cyberalertx-threads-tokens` | no (timer, daily 04:40) | Threads token verify + refresh, independent of publishing; never posts ([THREADS_SETUP.md](../threads/THREADS_SETUP.md)). Then the daily channel snapshot (§10) |
-| `cyberalertx-analytics` | no (timer, 03:00) | after O35: runs from `current` |
-| `cyberalertx-telegram` | no (timer, 10/day) | runs from `current`; hold marker = on/off switch (§7) |
+| `cyberalertx-analytics` | no (timer, 03:00) | visitor statistics from the nginx log; does not read `.env` |
+| `cyberalertx-telegram` | no (timer, 10/day) | Telegram and Threads; hold marker = on/off switch (§7) |
+| `cyberalertx-postgres` | no (Docker container) | PostgreSQL 17 on 127.0.0.1:5442; starts with Docker (§5) |
 
 **Generate order.** `generate --limit 1` renders one story per run: of the
 stories that still lack an edition, those inside the publish window (48 h,
@@ -377,7 +457,9 @@ Offline runs (no `--use-llm`) and `--refresh` neither read nor write it.
 |---|---|
 | New release unhealthy after a switch | `sudo bash $OPS_TOOLS/release_switch.sh <previous-id>` (printed by the failed switch) |
 | Dual-mode API slow, `PG key index load failed`, feeds empty | `sudo bash $OPS_TOOLS/api_json_reads.sh apply` (JSON-only API, restarts only the API); diagnose; re-sync (§5) before `revert` |
-| Postgres unreachable | nothing to do for readers (JSON); writers log `dual-write: PG … FAILED` and continue; re-sync after recovery |
+| Postgres unreachable (old articles answer 503, writers log `dual-write: PG … FAILED`) | `docker ps -a --filter name=cyberalertx-postgres`, `docker logs --tail 50 cyberalertx-postgres`, then `docker start cyberalertx-postgres`. The home page and recent articles keep working. Afterwards `bash $APP_HOME/ops/postgres/use_local_db.sh sync` |
+| A home page stays `BEHIND` while articles and channels continue | the page refresh is failing, usually because the feed takes longer than the site's 5 s limit: `time curl -s 'http://127.0.0.1:8000/posts?language=en&limit=120' -o /dev/null` and `journalctl -u cyberalertx-frontend -n 50` (O109) |
+| No new briefs, or no Threads posts | `journalctl -u cyberalertx-generate --since today`; look for `timed out`, a usage limit or `Not logged in`. The Claude CLI must be logged in as the app user. Model and effort are pinned in code (O107, O108) |
 | `threat_posts.json` unreadable | readers fail closed (no stale Postgres fallback); writes refuse; restore the file from the newest backup |
 | A feed keeps failing (e.g. CISA `http_403`) | `/admin/sources` shows `Fetch failing: <error>`; the source backs off (30 min doubling, max 24 h for refusals, 6 h for transient errors) and recovers by itself |
 

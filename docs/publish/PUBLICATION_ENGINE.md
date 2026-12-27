@@ -1,18 +1,21 @@
 # Publication Engine
 
-One job per **story × edition × destination × publication type**. Four
-destinations exist today: Website EN, Website UA, Telegram EN and Telegram UA.
-A failure on one never holds back the others. The engine works through the
-existing post service, review gate, Intelligence Core, Media Engine, Telegram
-publisher and publish ledger. It has no scheduler of its own: the existing
-timer runs it, once an operator switches that timer over (see below).
+One job per **story × edition × destination × publication type**. There are six
+destinations: the website, Telegram and Threads, each in EN and UA. A failure on one
+never holds back the others. The engine works through the existing post service, review
+gate, Intelligence Core, Media Engine, Telegram and Threads clients and publish ledger.
+It has no scheduler of its own: `cyberalertx-telegram.timer` runs it ten times a day,
+for Telegram and Threads.
+
+This page describes the queue and Telegram. Rules that apply only to Threads are in
+[THREADS_SETUP.md](../threads/THREADS_SETUP.md#publishing).
 
 ## Pieces
 
 | File | Role |
 |---|---|
 | `cyberalertx/publish/jobs.py` | `PublicationJob`, `JobStore` (JSON + `fcntl` lock + atomic rename), `RetryPolicy` |
-| `cyberalertx/publish/destinations.py` | Adapter contract (`prepare` / `deliver`), `WebsiteDestination`, `TelegramDestination`, `DeliveryError` |
+| `cyberalertx/publish/destinations.py` | Adapter contract (`prepare` / `deliver`), `WebsiteDestination`, `TelegramDestination`, `DeliveryError`. The Threads adapter is `cyberalertx/threads/destination.py` |
 | `cyberalertx/publish/orchestrator.py` | `plan()`, `run()`, recovery, operator actions (`retry`, `reconcile`, `cancel`) |
 | `cyberalertx/publish/telegram.py` | Existing client. Every failure now carries a `category` and, for 429, `retry_after` |
 | `cyberalertx/tools/publish.py` | CLI |
@@ -247,7 +250,7 @@ python -m cyberalertx.tools.publish status | pending | failed | unknown | show J
 python -m cyberalertx.tools.publish retry JOB                   # failed/cancelled → scheduled
 python -m cyberalertx.tools.publish cancel JOB
 python -m cyberalertx.tools.publish prune --older-than-days 90
-python -m cyberalertx.tools.publish cycle --send --limit 1      # plan + deliver (the timer's command, once switched)
+python -m cyberalertx.tools.publish cycle --send --limit 1      # plan + deliver (the timer's command)
 ```
 
 ### The scheduled timer
@@ -258,7 +261,7 @@ unit runs `cycle --send --limit 1` from `$APP_ROOT/current`.
 cancels the backlog (`baseline --before now`) and enables the timer. The legacy
 `main publish-telegram` command is no longer scheduled. Never run it next to
 `cycle --send`. Procedure and emergency stop:
-[OPERATIONS.md](../operations/OPERATIONS.md#7-telegram).
+[OPERATIONS.md](../operations/OPERATIONS.md#7-telegram-and-threads).
 
 ```bash
 python -m cyberalertx.tools.publish check-telegram              # read-only Bot API check, sends nothing

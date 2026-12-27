@@ -1,295 +1,422 @@
-# CyberAlertX — Architecture
+# CyberAlertX architecture
 
-How a story travels from an RSS feed to the website and the Telegram channels,
-and what every component owns. This is the map; the per-file detail lives in
-the module docstrings and `server/README.md` (ops).
+How a story travels from an RSS feed to the website, Telegram and Threads, what
+each component owns, and what happens when a part fails. State of the system on
+27 December 2026.
 
----
+For commands and procedures see [operations/OPERATIONS.md](operations/OPERATIONS.md).
+For the reasons behind the design see [HISTORY.md](HISTORY.md).
 
-## 1. The big picture (component map)
-
-```
-                              ┌─────────────────────────────────────────────┐
-   EXTERNAL SOURCES           │                 YOUR VPS  (user: cax)        │
-                              │                                              │
- ┌──────────────────┐  RSS    │  ┌────────────────────┐                       │
- │ The Hacker News  │────────▶│  │ cyberalertx-run    │  every 30 min         │
- │ BleepingComputer │  fetch  │  │ (APScheduler)      │  INGEST PIPELINE      │
- │ Krebs, Securelist│         │  │ deterministic, $0  │                       │
- │ CISA / itc/ain.. │         │  └─────────┬──────────┘                       │
- └──────────────────┘         │            │ writes                          │
-                              │            ▼                                 │
-                              │   ┌───────────────────────┐  dual-write  ┌───┴────────┐
-                              │   │ data/items.json       │─────────────▶│  Postgres   │
-                              │   │ (raw NewsItems)       │              │ (archive)   │
-                              │   └───────────┬───────────┘              │ news_items  │
-                              │               │ reads                    │ threat_posts│
-   ┌─────────────────┐        │   ┌───────────┴───────────┐  dual-write  └───┬────────┘
-   │  Claude CLI     │◀───────│   │ cyberalertx-generate  │──────────────────┘
-   │ (subscription   │ render │   │ .timer  hourly        │ writes
-   │  OAuth, no key) │───────▶│   │ THE ONLY THING THAT   │   ┌──────────────────────────┐
-   └─────────────────┘        │   │ CALLS CLAUDE          │──▶│ data/threat_posts.json   │
-                              │   └───────────────────────┘   │ (AI renders, per locale) │
-                              │                                └───────────┬──────────────┘
-                              │   ┌───────────────────────┐  reads cache   │
-                              │   │ cyberalertx-api        │◀───────────────┤
-                              │   │ FastAPI :8000 (local)  │  reads items   │
-                              │   │ read-only, never AI    │◀───────────────┘
-                              │   └───────────┬───────────┘
-                              │               │ /posts /healthz
-                              │   ┌───────────┴───────────┐
-                              │   │ cyberalertx-frontend   │  SSR + ISR(60s)
-                              │   │ Next.js :3000 (local)  │
-                              │   └───────────┬───────────┘
-                              │               │
-                              │   ┌───────────┴───────────┐
-   ┌─────────────────┐        │   │ nginx :443 (TLS)      │
-   │ Telegram Bot API│◀───────│   │ cyberalertx-telegram  │ timer 10×/day, hold marker
-   │   ↓             │  send  │   │ .timer → publish      │ reads threat_posts cache
-   │ @cyberalertx_en │        │   └───────────────────────┘ writes telegram_published.jsonl
-   │ @cyberalertx_ua │        │                                                            │
-   └─────────────────┘        └────────────────────────────────────────────────────────────┘
-            ▲                                    ▲
-            │ link preview (OG)                  │ HTTPS
-       ┌────┴─────┐                         ┌────┴─────┐
-       │ Readers  │                         │ Visitors │  via Cloudflare (CDN+TLS) → nginx
-       └──────────┘                         └──────────┘
-```
+1. [The system on one page](#1-the-system-on-one-page)
+2. [Services and timers](#2-services-and-timers)
+3. [The life of a story](#3-the-life-of-a-story)
+4. [Ingest](#4-ingest)
+5. [Writing and checking briefs](#5-writing-and-checking-briefs)
+6. [Illustrations](#6-illustrations)
+7. [Publishing](#7-publishing)
+8. [Storage](#8-storage)
+9. [The website](#9-the-website)
+10. [Admin, measurement and alerts](#10-admin-measurement-and-alerts)
+11. [Security boundaries](#11-security-boundaries)
+12. [What happens when something fails](#12-what-happens-when-something-fails)
+13. [Deployment](#13-deployment)
 
 ---
 
-## 2. The services (systemd units) — who owns what
+## 1. The system on one page
 
-| Service | Type / cadence | Responsibility | Calls the AI? |
+```mermaid
+flowchart TB
+  RSS["9 RSS sources"]
+  NVD["NVD and CVE.org"]
+  CLI["Claude CLI"]
+  TG["Telegram Bot API"]
+  TH["Threads API"]
+  CF["Cloudflare"]
+  R(("Readers"))
+
+  subgraph HOST["One server"]
+    RUN["<b>cyberalertx-run</b><br/>ingest every 30 min"]
+    GEN["<b>cyberalertx-generate</b><br/>hourly at :00"]
+    PUB["<b>cyberalertx-telegram</b><br/>10 runs a day"]
+    SM["<b>cyberalertx-sitemap</b><br/>hourly at :20"]
+    API["<b>cyberalertx-api</b><br/>FastAPI, 127.0.0.1:8000"]
+    WEB["<b>cyberalertx-frontend</b><br/>Next.js, 127.0.0.1:3000"]
+    NGX["nginx"]
+    JSON[("<b>data/</b><br/>JSON, SVG, SQLite")]
+    PG[("<b>PostgreSQL 17</b><br/>container, 127.0.0.1:5442")]
+  end
+
+  RSS --> RUN
+  RUN <--> NVD
+  RUN --> JSON
+  RUN -. mirror .-> PG
+  JSON --> GEN --> JSON
+  GEN <--> CLI
+  GEN -. mirror .-> PG
+  JSON --> PUB
+  PUB <--> CLI
+  PUB --> TG --> R
+  PUB --> TH --> R
+  JSON --> SM
+  PG --> SM --> JSON
+  JSON --> API
+  PG -- archive --> API
+  API --> WEB --> NGX --> CF --> R
+  API --> NGX
+```
+
+Four rules explain most of the design:
+
+1. **JSON is the source of truth.** PostgreSQL is a mirror for current stories
+   and the only store of older ones.
+2. **AI is called from two places only:** `generate` (the briefs) and the
+   publishing run (the Threads posts). Everything else reads what they stored.
+3. **Nothing is published twice.** Every post is a job with a fixed id, and the
+   ledger of sent posts is read again before each send.
+4. **No claim without evidence.** Severity, evidence and confidence are separate
+   values, from the first text pass to the picture on the card.
+
+## 2. Services and timers
+
+| Unit | When | What it does | Calls AI |
 |---|---|---|---|
-| **cyberalertx-run** | always-on, ingest every **30 min** | The ingest pipeline: fetch RSS → clean → filter → enrich → evidence → rank → persist. Deterministic. | ❌ never |
-| **cyberalertx-generate** | timer, **hourly** (`--limit 1`) | Turns the newest raw NewsItem into localized **ThreatPosts** (EN + UA) via the Claude CLI, scores them, caches them. Then the media run draws missing story illustrations (SVG, no AI). | ✅ **only one** |
-| **cyberalertx-api** | always-on, FastAPI `:8000` | HTTP feed (`/posts`, `/healthz`, `/feedback`) and `/admin`. Merges items + cached renders. | ❌ never |
-| **cyberalertx-frontend** | always-on, Next.js `:3000` | Renders the website (SSR + ISR), fetching from the API. | ❌ never |
-| **cyberalertx-analytics** | timer, daily 03:00 | Visitor statistics from the nginx log into `data/analytics.sqlite3`. | ❌ never |
-| **cyberalertx-telegram** | timer, **10×/day** | Publication queue: one post per channel per run, with the story illustration. Runs only while the hold marker exists ([operations §7](operations/OPERATIONS.md#7-telegram)). Threads publishing is off. | ❌ never |
+| `cyberalertx-run` | always on, one cycle every 30 min | Ingest: fetch, filter, enrich, group into stories, store, check CVE records | no |
+| `cyberalertx-generate` | hourly at :00 | Writes the EN and UA brief of one story, then draws missing illustrations | **yes** |
+| `cyberalertx-telegram` | 10 a day, at :15 past 00, 06, 08 … 22 | The publication queue, for Telegram **and Threads** | **yes**, for Threads posts |
+| `cyberalertx-api` | always on | Posts, archive, sitemap, feedback, `/admin`, operator alerts | no |
+| `cyberalertx-frontend` | always on | The website, RSS feeds, image conversion | no |
+| `cyberalertx-sitemap` | hourly at :20 | Rebuilds and validates the sitemap | no |
+| `cyberalertx-analytics` | daily at 03:00 | Visitor statistics from the nginx log | no |
+| `cyberalertx-threads-tokens` | daily at 04:40 | Checks and refreshes Threads tokens, then records the size of every channel | no |
 
-**The key invariant:** AI costs money/time, so it runs in exactly **one**
-place — `generate`. Everything else only *reads* what `generate` produced.
+Times are the server's local time (Europe/Kyiv), and each timer adds a small
+random delay. A backup of the data and the database runs from cron at 03:00.
+PostgreSQL runs in Docker and starts with it.
 
-All units except analytics load `$APP_HOME/.env` and run the active
-immutable release through `$APP_ROOT/current` (§10).
+All units run code from `$APP_ROOT/current`, the active release (§13).
 
----
+## 3. The life of a story
 
-## 3. The ingest pipeline (inside cyberalertx-run, every 30 min)
-
-```
-fetch RSS (parallel, httpx + feedparser)
-   │   one bad feed can't break the run; a failing feed backs off
-   │   (30 min doubling, max 24 h for refusals / 6 h for transient errors)
-   ▼
-dedup ──▶ normalize ──▶ filter ──▶ categorize ──▶ platforms ──▶ audience
-(fingerprint)  (lang,    (keyword   (vuln/scam/   (Linux,       (sysadmins,
- = sha256(url)  UTF-8)    scoring)   phishing…)    Android…)     devs…)
-   │
-   ▼
-actionability ──▶ credibility ──▶ rank ──▶ persist (items.json + Postgres)
-(urgent/         (trusted/       (threat   one NewsItem per story,
- recommended/     verified/       score)    keyed by fingerprint
- informational)   unverified)
-```
-
-Output: a `NewsItem` dataclass with ~20 enrichment fields. **No prose is
-written here** — just metadata and scoring. Code: `cyberalertx/pipeline/
-orchestrator.py` wires the stages; each stage is a pure function over a list
-of `NewsItem`.
-
-**Source health** (`data/source_health.json`, `/admin/sources`): per source,
-cycles seen / empty / failed, items fetched and kept, the last successful
-fetch, and the current failure (`last_error` such as `http_403`,
-`consecutive_failures`, `next_attempt_utc`). Feeds are fetched with an
-identifiable User-Agent; a feed whose origin refuses automated readers (CISA,
-O37) shows as failing rather than being worked around.
-
-**Evidence** (`pipeline/evidence.py`): from the source title, excerpt and
-byline only, the separate questions exploitation / compromise / campaign /
-sponsorship / unknowns, kept apart from severity. A label needs a stated
-claim; hedged, negated, capability and statistical wording does not count.
-The generator's scorecard compares each brief with these labels and flags
-unsupported claims for review (mode `flag`: the post stays visible);
-[EDITORIAL_REVIEW_PROCESS.md](editorial/EDITORIAL_REVIEW_PROCESS.md).
-
----
-
-## 4. The data stores (what lives where)
-
-| Store | Holds | Written by | Read by |
-|---|---|---|---|
-| `data/items.json` | raw NewsItems (capped archive) | run | api, generate, telegram |
-| `data/threat_posts.json` | AI renders, keyed `fingerprint:locale` | generate | api, telegram |
-| **Postgres** (local container) | copy of both tables; the only store of stories older than the newest 200 | run, generate (dual-write) | article archive, sitemap, parity checks |
-| `data/telegram_published.jsonl` | "already posted" ledger | telegram | telegram (dedup) |
-| `data/publish_jobs.json` | publication jobs (state, attempts, schedule) | telegram | telegram, api (`/admin/publishing`) |
-| `data/media/assets.json`, `data/media/files/` | illustration metadata and SVG files (content-addressed) | generate (media run) | api, frontend (`/media/…`), telegram |
-| `data/feedback.jsonl`, `*_metrics.json`, `source_health.json` | observability | api, run | you (`/admin/*`) |
-
-**Storage backend** is selected by `CYBERALERTX_STORAGE_BACKEND`:
-`json` (files only) or `dual` (files **and** Postgres; prod runs `dual`). In
-`dual` mode every write fans out to both; if Postgres is down the write path
-degrades to JSON-only and logs a warning — the pipeline never breaks because
-the DB is unreachable.
-
-**Read path in `dual` mode** (`storage/dual_write.py`): JSON is read first and
-is authoritative. A JSON miss never costs a per-item query (O27): the process
-keeps an index of the `(fingerprint, locale)` keys Postgres holds (one
-keys-only SELECT, refreshed at most every `CYBERALERTX_PG_INDEX_TTL_SECONDS`,
-default 60) and, in the same refresh, loads the few posts Postgres has but
-JSON lacks with one batch query. The index is warmed in the background when
-the cache is built. Own writes and deletes update it immediately; rows another
-process writes **only** to Postgres appear within one TTL. An unreadable JSON
-file fails closed (no Postgres fallback, O28). Since Stage C the production
-API runs with `CYBERALERTX_STORAGE_BACKEND=json` (drop-in
-`stage-c-json-reads.conf`) until this read path is deployed.
-
-**Why two models?** `NewsItem` (metadata) and `ThreatPost` (the readable
-content) are deliberately separate: **one NewsItem → up to two ThreatPosts**
-(en + ua). EN-source items render both locales; UA-source items render UA only
-(never auto-translated to English — the asymmetric multilingual rule).
-
----
-
-## 5. Lifecycle of one story (end to end)
-
-```
-T+0min   BleepingComputer publishes "Everest Forms Pro RCE"
-T+≤30min run: fetches it → scores Critical/urgent → saved to items.json (raw, no prose)
-         ↳ at this point it's on NO channel and NOT on the public feed yet
-T+≤1h    generate: picks it (newest, uncached) → Claude CLI writes the UA+EN
-         ThreatPost (title, summary, quick_facts, CVE refs) → threat_posts.json
-         ↳ NOW it appears on the website feed (api serves cached renders only)
-(Stage D) telegram: sees it's cached + Critical + trusted + not in ledger →
-         formats HTML (CVE→NVD links) → Bot API sendMessage → @cyberalertx_ua/en
-         → records fingerprint:locale in telegram_published.jsonl (never re-sent)
+```mermaid
+sequenceDiagram
+  participant S as Source
+  participant R as run
+  participant D as data/ and PostgreSQL
+  participant G as generate
+  participant W as Website
+  participant P as publishing run
+  S->>R: article in the RSS feed
+  R->>D: item with category, evidence, scores and story key
+  Note over D: stored, visible nowhere yet
+  D->>G: most important story without a brief
+  G->>D: EN and UA brief, scorecard
+  G->>D: one illustration per edition
+  D->>W: brief appears on the next page refresh
+  D->>P: job per channel, once brief and image are ready
+  P->>P: Telegram caption, or a Threads post written from the source
+  P->>D: ledger entry, never sent again
 ```
 
-A story only reaches the public feed and the channels **after** `generate` has
-rendered it. Raw-but-unrendered items wait in `items.json` until the next
-generate fire — that's why the feed/channels fill in over hours, not instantly.
+A typical story reaches the website within one to two hours of the outlet's
+publication, and the channels at one of the next runs. Two delays are deliberate:
+the hourly pace keeps AI use and memory low, and the queue spreads posts over the
+day.
 
----
+**Which editions exist.** An English-language source produces an EN and a UA
+edition. A Ukrainian-language source produces a UA edition only; it is never
+translated into English.
 
-## 6. Two request flows (front of house)
+## 4. Ingest
 
-**Website visitor:**
-```
-Browser ──HTTPS──▶ Cloudflare (CDN, TLS) ──▶ nginx :443 ──┬─ /        → Next.js :3000 ──▶ API :8000 /posts
-                                                          └─ /posts,/healthz,/feedback → API :8000 directly
-```
-The browser never talks to the Python API directly in normal page loads — the
-Next.js server fetches `/posts` server-side and ships rendered HTML, so the JS
-bundle stays small. nginx routes the API paths for any client-side calls
-(feedback widget, freshness poll).
+`cyberalertx/pipeline/orchestrator.py`. The feeds are fetched in parallel, and
+each stage is a plain function over the list of new items.
 
-**Telegram / social link preview (Open Graph):**
-```
-Someone shares  …/ua/threat/{id}
-   → the messenger fetches that page's <meta og:*> tags
-   → per-article, per-locale card (UA title + summary + UA brand image)
-```
-Per-locale OG is set in `app/[locale]/layout.tsx` (home) and
-`app/[locale]/threat/[id]/page.tsx` (article). These are cached hard by
-Telegram — see `server/README.md` → "Social previews" for the cache-busting
-flow (rebuild → Cloudflare purge → @WebpageBot).
+| # | Stage | Result |
+|---|---|---|
+| 1 | Drop known items | An article is identified by a hash of its URL |
+| 2 | Normalize | Clean text, detected language |
+| 3 | Filter | Security relevance by weighted keywords |
+| 4 | Scope | `in_scope`, `needs_review` or `out_of_scope`, with a reason. An editor can override it |
+| 5 | Category and platforms | Vulnerability, malware, phishing, breach and others; Windows, Android, network devices and others |
+| 6 | Audience | Ordinary users, administrators, developers, phone users and others |
+| 7 | Actionability | `urgent_action`, `recommended_action` or `informational` |
+| 8 | Credibility | Source tier and score, with a bonus when others confirm the story |
+| 9 | Rank | A threat score for ordering |
+| 10 | Story clustering | Joins coverage of the same event, across outlets and languages |
+| 11 | Store | `items.json` (the newest 200), mirrored to PostgreSQL |
+| 12 | CVE records | Asks NVD, then CVE.org, whether each CVE id exists |
 
----
+**Evidence** (`pipeline/evidence.py`) answers separate questions from the source
+text only: is it exploited, was something compromised, is there a campaign, who is
+said to be behind it, what is unknown. A label needs a stated claim. Hedged,
+negated, hypothetical and statistical wording does not count.
 
-## 7. Illustrations and the Telegram publish path
+**Failing feeds** back off on their own: 30 minutes, doubling, up to 24 hours for
+a refusal and 6 hours for a temporary error. A feed is never disguised as a
+browser. CISA refuses requests from this server, and `/admin/sources` shows it as
+failing.
 
-**Illustrations** (`cyberalertx/media/`, after every `generate` run):
+An optional AI classifier for borderline relevance exists
+(`CYBERALERTX_AI_RELEVANCE`). It is off, so ingest is fully deterministic.
 
-```
-public stories (items.json, with a published brief), newest first
-   │  visual brief from verified fields: event (evidence-gated) + scene (technology) + seed (story key)
-   ▼
-same brief hash as the stored asset?  → reuse
-   │ no
-   ▼
-local ComfyUI (disabled) ─fail/absent─▶ SVG renderer (svg_art.py) ─▶ sanitize ─▶ data/media/files/<sha>.svg
-                                                                                 data/media/assets.json
-website  /media/{asset}/{article,og,preview,telegram}.{png,webp,avif}  ← rasterized from that one file
-```
+Stories, sources and relevance in detail:
+[intel/STORIES_AND_EVIDENCE.md](intel/STORIES_AND_EVIDENCE.md).
 
-Details: [media/IMAGE_GENERATION.md](media/IMAGE_GENERATION.md).
+## 5. Writing and checking briefs
 
-**Telegram** (`cyberalertx/publish/`, `tools.publish cycle --send --limit 1`):
+`cyberalertx/ai/`. One run writes the missing editions of **one** story.
 
-```
-plan: one job per story × locale × destination (deterministic id), within 48 h;
-      the publish ledger is imported, so anything already posted is "published"
-   │
-   ▼
-due job → edition rendered and approved?  else wait (no attempt spent)
-   │
-   ▼
-story illustration validated?  else wait (no attempt spent)
-   │
-   ▼
-format caption (emoji headline, TL;DR, optional sections, severity, source) + article button
-   │
-   ▼
-Bot API sendPhoto(https://cyberalertx.com/media/{asset}/telegram.png, caption)
-   → job published + ledger line (never re-sent)
+**Which story goes first.** Stories that can still be published (younger than
+48 hours), then the highest threat, then actionability, then the newest.
+Out-of-scope stories, duplicates and weak signals are skipped. An edition that
+failed waits 6, 12 and then 24 hours before another try, so it cannot hold the
+queue.
+
+```mermaid
+flowchart LR
+  I["item and<br/>source text"] --> P["Claude CLI<br/>one JSON object"]
+  P --> V{"schema, language,<br/>clichés"}
+  V -- pass --> F{"identifiers<br/>in the source?"}
+  F -- yes --> S["scorecard<br/>EN and UA compared"]
+  S --> C[("stored brief")]
+  S -. "doubtful" .-> Q["review queue"]
+  V -- fail --> B["not stored<br/>retried later"]
+  F -- no --> B
 ```
 
-- **Idempotent:** job ids plus the ledger mean re-runs and reboots never
-  double-post. A crash during a send leaves the job `outcome_unknown` for an
-  operator rather than retrying blindly.
-- **Channel-fatal errors** (bad chat id, bot not admin, bad token) pause that
-  channel; transient errors retry with backoff.
-- **Cost-safe:** publishing reads only cached renders; it never calls the AI.
-- **Gate:** the unit's drop-in requires `$APP_ROOT/STAGE_D_AUTHORIZED`;
-  removing it stops publishing. Details: [publish/PUBLICATION_ENGINE.md](publish/PUBLICATION_ENGINE.md).
-
----
-
-## 8. The Claude CLI detail (why it's special)
-
-`generate` shells out to the local `claude` CLI in headless mode (`claude -p`),
-reusing your **subscription OAuth**, not a metered API key. It deliberately
-strips `ANTHROPIC_API_KEY` from the subprocess environment so the call bills
-the subscription instead of pay-per-token. It demands a single JSON object back
-(a `ThreatPostResponse`), validates it, and on any failure — CLI missing, not
-logged in, timeout, malformed JSON — falls back to deterministic **rule-based**
-text. So even if Claude is unreachable, the pipeline keeps producing posts (in
-the source language; translations are skipped rather than shipped half-done).
-Code: `cyberalertx/ai/providers/claude_cli_provider.py`.
-
----
-
-## 9. Tech stack at a glance
-
-| Layer | Tech |
+| Check | Effect |
 |---|---|
-| Ingest / pipeline | Python, `httpx`, `feedparser`, APScheduler |
-| Domain model | plain `@dataclass` (NewsItem, ThreatPost); Pydantic only at the LLM I/O boundary |
-| Storage | JSON files (default) + SQLAlchemy Core 2.0 + psycopg3 → Postgres (dual-write); raw `.sql` migrations (not Alembic) |
-| AI | local `claude` CLI (subscription) → rule-based fallback |
-| API | FastAPI + uvicorn, read-only |
-| Frontend | Next.js 15 App Router, React 19, TypeScript, Tailwind; `/{locale}` routing (en/ua) |
-| Publishing | Telegram Bot API over `httpx` (sync), JSONL ledger |
-| Edge | nginx (TLS, reverse proxy) behind Cloudflare (CDN/DDoS) |
-| Process mgmt | systemd (4 long-lived services + 2 timers); logs → journald |
-| Observability | JSON counters + source-health + feedback JSONL, exposed at `/admin/*` |
+| Wrong structure, empty fields, clichés, wrong language | rejected |
+| CVE id, CVSS score, file hash or public IP address that the source does not contain | rejected |
+| Number, date, version or name that cannot be matched | recorded, lowers the score |
+| EN and UA disagree on a CVE id, score or date | flagged for review |
+| Score below the threshold | flagged for review |
+
+**Review mode.** Production runs `flag`: a doubtful brief stays visible and is
+listed at `/admin/review`. `hold` would keep it off the site until approved. See
+[editorial/EDITORIAL_REVIEW_PROCESS.md](editorial/EDITORIAL_REVIEW_PROCESS.md).
+
+**The model call.** `claude -p`, with the operator's subscription login. The API
+key is removed from the call's environment, so usage is never billed per token by
+accident. Model (`claude-opus-5-5`) and effort (`high`) are pinned in code,
+because the CLI would otherwise follow the operator's personal settings. A call
+may take 120 seconds. Setting `CYBERALERTX_AI_PROVIDER=anthropic` uses the metered
+API instead.
+
+**Without AI** a rule-based writer produces a plain template. Such a page can be
+opened by its address, but it is marked `noindex`, stays out of the feed, sitemap
+and channels, and is replaced when the real brief arrives.
+
+## 6. Illustrations
+
+`cyberalertx/media/`. Runs directly after `generate`.
+
+```mermaid
+flowchart LR
+  F["verified facts<br/>of the story"] --> B["visual brief<br/>subject, event, status"]
+  B --> S{"evidence supports<br/>a scene?"}
+  S -- yes --> SC["one of 42 scenes"]
+  S -- no --> DO["cover with the story's<br/>own identifiers"]
+  SC --> X["check SVG"]
+  DO --> X
+  X --> ST[("stored by<br/>content hash")]
+  ST --> W["website, share cards,<br/>Telegram, Threads"]
 ```
 
----
+- The renderer (`cax-editorial-4`, also called V4.1) is deterministic: the same
+  facts give the same picture. There is no image model and no network call.
+- Each edition has its own image. Ukrainian labels appear on the Ukrainian one,
+  and a Ukrainian page shows no picture rather than one with English labels.
+- All text in an image is drawn as outlines, so no fonts are needed to display it.
+- One stored SVG serves every size. The site converts it to AVIF, WebP or PNG at
+  `/media/{asset}/{article,og,preview,telegram}.*`.
+- A new image replaces an old one only after it passes validation.
 
-## 10. Deployment model
+Rules and scenes: [media/VISUAL_SYSTEM_V4.md](media/VISUAL_SYSTEM_V4.md). Editions:
+[media/LOCALIZED_ILLUSTRATIONS.md](media/LOCALIZED_ILLUSTRATIONS.md).
+
+## 7. Publishing
+
+`cyberalertx/publish/` and `cyberalertx/threads/`. One queue serves six
+destinations: the website, Telegram and Threads, each in EN and UA.
+
+```mermaid
+stateDiagram-v2
+  [*] --> scheduled: planned, within 48 h
+  scheduled --> processing: a run claims it
+  processing --> published
+  processing --> retrying: temporary error
+  retrying --> processing
+  processing --> failed: refused, or out of attempts
+  processing --> outcome_unknown: no clear answer
+  scheduled --> cancelled: expired, duplicate or by an editor
+  outcome_unknown --> published: an operator confirms
+  published --> [*]
+```
+
+A job whose brief or image is not ready stays `scheduled` and spends no attempt.
+
+**Every run**
+
+1. Plans one job per story, edition and destination. The id is fixed, so planning
+   again changes nothing.
+2. Orders the jobs: breaking news, then the day's top stories, then the rest. A
+   top story whose 48 hours are about to end moves up.
+3. Sends at most one post to each channel.
+
+**Rules for all channels**
+
+- A post goes out only with the story's own illustration. A story that is not
+  ready gives its turn to the next one.
+- Articles older than the activation of a channel are never sent, so there is
+  never a backlog.
+- When the answer to a send is unclear, the job becomes `outcome_unknown` and is
+  not sent again until an operator has looked.
+
+| | Telegram | Threads |
+|---|---|---|
+| Accounts | `@cyberalertx_en`, `@cyberalertx_ua` | `@cyberalertx`, `@cyberalertx_ua` |
+| Lowest severity | `Medium` in production, or an urgent action | `High`, or an urgent action |
+| Pace | 1 per channel per run | 1 per account per run, 3 per 24 h |
+| Text | formatted from the stored brief | written from the source article by Claude, both languages at once |
+| Checks | quality gate, photo tested before sending | every fact quotes the source, EN and UA agree, 500 characters |
+| Same event again | one post per story | one post per event, unless something substantial changed |
+
+If Claude is not available, Threads jobs wait and Telegram continues.
+
+**Emergency stop.** Removing one marker file stops all channel posting:
+[operations §7](operations/OPERATIONS.md#7-telegram-and-threads). Details:
+[publish/PUBLICATION_ENGINE.md](publish/PUBLICATION_ENGINE.md),
+[threads/THREADS_SETUP.md](threads/THREADS_SETUP.md).
+
+## 8. Storage
+
+| Store | Holds | Written by |
+|---|---|---|
+| `data/items.json` | the newest 200 items | run |
+| `data/threat_posts.json` | all briefs, with score and review state | generate, admin |
+| `data/publish_jobs.json`, `data/telegram_published.jsonl` | publication queue and ledger | publishing run |
+| `data/threads_editorial.json`, `data/threads_accounts.json` | Threads drafts, account state (no tokens) | publishing run, token timer |
+| `data/media/` | illustration records and SVG files | generate |
+| `data/seo/` | the current sitemap and the last build result | sitemap timer, API |
+| `data/metrics/`, `data/feedback.jsonl` | follow clicks, channel sizes, reader votes | API, token timer |
+| `data/analytics.sqlite3` | visitor statistics | analytics timer |
+| `data/source_health.json` and other state files | feed health, retry state, counters | run, generate |
+| PostgreSQL `news_items` | **every** story since 20 March 2026 | run |
+| PostgreSQL `threat_posts` | a copy of every brief | generate, admin |
+
+**Two records per story.** A `NewsItem` is what we know about an article; a
+`ThreatPost` is what a reader sees. One item has up to two posts, one per language.
+
+**Two modes.** `CYBERALERTX_STORAGE_BACKEND=json` uses files only. `dual`, used in
+production, also writes to PostgreSQL. A failed database write is logged and does
+not stop the pipeline. Editorial decisions are stricter: the editor sees an error
+if either store fails.
+
+**How reads work in `dual` mode**
+
+- Current stories come from JSON. A lookup that misses is answered from an
+  in-memory list of the keys PostgreSQL holds, refreshed in the background, so a
+  feed request makes no database query.
+- Older articles and the sitemap read the archive in PostgreSQL.
+- An unreadable JSON file is an error, never a silent switch to older data.
+
+**Why the database is on the same host.** The application re-reads the archive all
+day. Over a network that came to about a gigabyte of traffic a day; on the same
+machine it costs nothing. Setup, sync and the way back:
+[operations §5](operations/OPERATIONS.md#5-storage-and-consistency).
+
+The schema is a set of plain SQL migrations in
+`cyberalertx/storage/pg/migrations/`, applied by hand with `tools.pg_migrate`.
+
+## 9. The website
+
+`frontend/`, Next.js App Router. Pages are rendered on the server and refreshed in
+the background.
+
+| Page | Refresh |
+|---|---|
+| Home, `/en` and `/ua` | 60 s |
+| Article, `/{locale}/threat/{id}` | 5 min |
+| Section, `/{locale}/topic/{slug}` | 5 min |
+| RSS, `/{locale}/feed.xml` | 15 min |
+| Images, `/media/…` | cached by content |
+
+- **A failed refresh keeps the last good page.** An API error or a 5-second
+  timeout never replaces a page with an empty one. The other side of this: a page
+  can stay old without looking broken.
+- **Missing editions are real 404s**, with a link to the edition that exists.
+- **The sitemap** covers the whole archive. A build is published only if it is
+  complete and valid and did not lose more than 20% of its articles.
+
+Structure, tests and conventions: [../frontend/README.md](../frontend/README.md).
+Visual design: [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md).
+
+## 10. Admin, measurement and alerts
+
+**`/admin`** is a password-protected control room rendered by the API without
+JavaScript: what is running, what needs attention, the review queue, publications,
+sources, AI use and system health. See
+[admin/ADMIN_DASHBOARD.md](admin/ADMIN_DASHBOARD.md).
+
+**Measurement** uses four sources:
+
+| Source | Answers |
+|---|---|
+| `server.analytics`, from the nginx log | visits, countries, referrers, with bots removed |
+| `/go/…` links | how many readers tap a follow link |
+| Daily channel snapshot | members and followers, as the platforms report them |
+| Umami Cloud | page views, from a cookieless script in the browser |
+
+The first three are first-party. Umami is the site's only third-party script. See
+[growth/MEASUREMENT.md](growth/MEASUREMENT.md).
+
+**Alerts.** With `CYBERALERTX_ALERT_CHAT_ID` set, the API sends each red item of
+the admin overview to that Telegram chat: when it appears, once more after 24
+hours, and when it is resolved.
+
+## 11. Security boundaries
+
+- **Network.** The API, the site and PostgreSQL listen on loopback only. nginx is
+  the single entry. It routes `/posts`, `/healthz`, `/feedback` and `/admin` to the
+  API and the rest to Next.js. `/seo/*` and `/internal/*` are not reachable from
+  outside.
+- **Admin.** One password of at least 24 characters, checked before anything else,
+  with a lockout after repeated failures and a strict content security policy.
+- **Secrets** live in `$APP_HOME/.env` (mode 600), outside Git and outside every
+  release. Threads tokens are entered through hidden input and never logged.
+- **Root** runs release tools only from a root-owned copy that verifies itself.
+- **Images.** Every SVG passes an allowlist that rejects scripts, links and
+  external references.
+- **Reader data.** Visitor ids are hashes with a daily salt. The follow counter
+  stores counts only.
+
+## 12. What happens when something fails
+
+| Failure | Readers see | What to do |
+|---|---|---|
+| A feed is down | nothing; other sources continue | usually nothing; it recovers alone |
+| Claude is not available | no new briefs or Threads posts; Telegram sends what is ready | check the CLI login and limits |
+| PostgreSQL is down | old articles answer 503; home and recent articles work | restart the container, then sync |
+| The API is slow or down | the last good pages | check `cyberalertx-api`; compare the home page with the newest article |
+| An image cannot be drawn | the page without its picture; the channel post waits | `tools.media status` |
+| A send has no clear answer | nothing is sent twice | `tools.publish unknown`, then `reconcile` |
+| A new release is unhealthy | possible short outage | switch back with the printed command |
+
+Procedures: [operations §9](operations/OPERATIONS.md#9-recovery).
+
+## 13. Deployment
 
 ```
-$APP_ROOT/releases/<YYYYMMDD-HHMM-sha>/   immutable: one commit + venv + frontend build
-        └── data -> $APP_HOME/data               shared persistent data
-$APP_ROOT/current -> releases/<active>   switched atomically; units run from here
-$APP_HOME/                                       git checkout (development) + .env + data/
+$APP_HOME/                        Git checkout, .env and data/
+$APP_ROOT/releases/<id>/          one commit, its Python environment and frontend build
+        └── data -> $APP_HOME/data
+$APP_ROOT/current -> releases/<id>
 ```
 
-A release is built once from a reviewed commit, verified file by file, and
-never modified. Switching the active release (forward or back) changes only
-the `current` symlink and restarts api, frontend and run. Migrations are a
-separate, manual step. Details: [operations/OPERATIONS.md](operations/OPERATIONS.md).
+A release is built from a commit that passed CI, verified file by file, and never
+changed again. Switching replaces one symlink, restarts the API, the website and
+ingest, and checks their health. Going back is the same operation with an earlier
+id. Building, switching, migrating the database and turning on publishing are four
+separate operations: [operations/OPERATIONS.md](operations/OPERATIONS.md).

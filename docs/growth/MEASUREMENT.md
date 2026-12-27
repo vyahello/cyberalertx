@@ -1,7 +1,17 @@
 # Growth measurement: what is measured, how, and what is kept
 
-Growth Phase 1 (2 Dec 2026). Three first-party measurements, no third-party
-trackers. Every number below carries one of these labels:
+Three first-party measurements, added in Growth Phase 1 (2 Dec 2026): campaign tags,
+follow clicks and a daily channel snapshot. They work without scripts or cookies.
+
+The site also has two older sources, which this page does not change:
+
+- **Visitor statistics** from the nginx log, `server.analytics`
+  ([server/README.md](../../server/README.md#visitor-analytics)).
+- **Umami Cloud**, a cookieless page counter loaded from `cloud.umami.is` since May
+  2026. It is the site's only third-party script, and it is present only when
+  `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set at build time.
+
+Every number below carries one of these labels:
 
 - **[P] platform-reported:** returned by Telegram's or Threads' own API.
 - **[M] site-measured:** counted by our own server.
@@ -147,9 +157,9 @@ Run them from `$APP_ROOT/current`, with the environment loaded through
 
 ## 4. Privacy (C4)
 
-- **No third-party trackers.** No Google Analytics, no pixels, no new cookies,
-  no cross-site tracking, no fingerprinting. The site's existing Umami
-  analytics is unchanged.
+- **No advertising or cross-site tracking.** No Google Analytics, no pixels, no
+  cookies, no fingerprinting. The one third-party service is Umami Cloud (above), which
+  receives page views without cookies.
 - **The `/go` counter** stores counts only. It stores no IP address, user
   agent, cookie, referrer or identifier of any kind. The optional `story` is
   an article id, which identifies content, not a reader.

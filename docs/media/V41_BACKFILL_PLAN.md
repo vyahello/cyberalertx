@@ -1,6 +1,11 @@
 # V4.1 archive backfill: controlled plan
 
-**Status: prepared, not executed.** Running it needs the owner's explicit
+> **Historical record.** This plan for the whole archive was never run. The images of the
+> stories then on the site were redrawn instead ([V41_MIGRATION.md](V41_MIGRATION.md)),
+> and 311 older images remain as they were. The hybrid policy described below was dropped
+> on 20 Nov 2026.
+
+**Status when written: prepared, not executed.** Running it needs the owner's explicit
 approval, given after canary 4 (V4.1 with the O54 and O55 fixes and the
 hybrid policy) has passed.
 

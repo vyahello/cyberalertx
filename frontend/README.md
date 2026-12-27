@@ -1,189 +1,160 @@
-# CyberAlertX — Frontend
+# CyberAlertX frontend
 
-Modern cybersecurity awareness UI. Next.js App Router + TypeScript + Tailwind CSS.
+The website at [cyberalertx.com](https://cyberalertx.com): Next.js 15 (App Router),
+React 19, TypeScript and Tailwind CSS. It reads everything from the Python API and
+renders on the server. Filters, menus and the feedback form are the only parts that
+run in the browser.
 
-## Run (development)
+- System overview: [docs/architecture.md](../docs/architecture.md)
+- Colours, type and components: [docs/design/DESIGN_SYSTEM.md](../docs/design/DESIGN_SYSTEM.md)
+- Building and releasing: [docs/operations/OPERATIONS.md](../docs/operations/OPERATIONS.md)
 
-The frontend now server-fetches `/posts` from the Python API. Run both:
+## Run it locally
 
-```bash
-# Terminal 1 — the Python pipeline + API
-cd ..
-python -m cyberalertx.main once    # one ingest cycle (only needed on first run)
-python -m cyberalertx.main serve   # API on http://localhost:8000
-
-# Terminal 2 — the Next.js dev server
-cd frontend
-cp .env.local.example .env.local   # sets API_URL=http://localhost:8000
-npm ci                             # exact versions from package-lock.json
-npm run dev                        # http://localhost:3000
-```
-
-When `API_URL` is unreachable the page still renders — `ThreatFeed` shows a
-"no threats to show right now" empty state with a hint. Layout is stable
-regardless of backend health.
-
-## Builds
+The site needs the API. In the repository root:
 
 ```bash
-npm run build && npm run start
-npm run type-check
+python -m cyberalertx.main once                # first time only: fetch some stories
+python -m cyberalertx.main serve --port 8000
 ```
 
-## End-to-end tests
-
-Playwright (`@playwright/test`) drives Chromium against a configurable target.
-Specs live in `tests/e2e/` — `smoke.spec.ts` covers landing, feed, healthz,
-locale toggle and 4xx/5xx network guards; `journeys.spec.ts` exercises article
-detail navigation, the trending section, Ukrainian deep-links, basic a11y
-heading order, and a mobile viewport pass.
+In `frontend/`:
 
 ```bash
-# One-time, per machine (downloads browsers under ~/.cache/ms-playwright):
-npx playwright install chromium
-
-# Default target = http://localhost:3000 — Playwright boots `next dev` for you.
-npm run test:e2e
-
-# Run with the UI runner:
-npm run test:e2e:ui
-
-# Target the production deployment (no local server spun up):
-npm run test:e2e:prod
-# …or any environment via BASE_URL:
-BASE_URL=https://staging.cyberalertx.com npx playwright test
+npm ci
+cp .env.local.example .env.local               # API_URL=http://localhost:8000
+npm run dev                                    # http://localhost:3000
 ```
 
-### Watching the browser (headed mode)
+The feed shows AI-written briefs only, so it is empty until `generate --use-llm`
+has run. See the [quick start](../README.md#quick-start).
 
-By default the suite runs headless — fast, no window. To actually see the
-clicks happen, use one of these:
+| Script | Purpose |
+|---|---|
+| `npm run dev` | development server |
+| `npm run build`, `npm run start` | production build and server. The build reads the API and fails if it cannot |
+| `npm run type-check` | TypeScript, no output |
+| `npm run test:unit` | tests without a browser |
+| `npm run test:e2e` | Playwright; add `:ui` for the runner, `:prod` for the live site |
+| `npm run brand:png` | PNG icons and share images from the SVG masters |
 
-```bash
-# Open a real Chromium window and watch it click through.
-# --workers=1 stops multiple windows stacking on top of each other.
-npx playwright test --project=chromium --headed --workers=1
+## Settings
 
-# Same thing, but slow each action down to ~300ms so it's easy to follow:
-npx playwright test --project=chromium --headed --workers=1 --slow-mo=300
+| Variable | Purpose |
+|---|---|
+| `API_URL` | address of the API, used on the server only. Default `http://localhost:8000` |
+| `NEXT_PUBLIC_SITE_URL` | public address, needed for share images and canonical links |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | turns on Umami page counts. Unset means no analytics script |
+| `NEXT_PUBLIC_UMAMI_SRC` | address of the Umami script, if self-hosted |
 
-# UI mode — a runner app with a timeline, DOM snapshot per step, and
-# selector picker. Best for exploring or debugging a flaky test:
-npm run test:e2e:ui
+`NEXT_PUBLIC_*` values are fixed when the site is built, so a change needs a new
+build.
 
-# Step through a single spec interactively (Playwright Inspector + browser):
-npx playwright test -g "locale toggle" --debug
-
-# Trace every action even on passing runs (otherwise traces are kept only
-# on failure). View afterwards with `npx playwright show-trace …`:
-npx playwright test --trace on
-```
-
-After any run, open the full HTML report (screenshots, video, trace links
-for every test) with:
-
-```bash
-npx playwright show-report
-```
-
-CI gets `forbidOnly`, two retries, and `github` + `html` reporters. Traces,
-screenshots, and video are kept on failure.
-
-## Architecture
+## Structure
 
 ```
-frontend/
-├── app/
-│   ├── globals.css          design tokens layered on Tailwind
-│   ├── layout.tsx           fonts (Inter + JetBrains Mono), metadata
-│   └── page.tsx             ↓ trivial — delegates to HomeShell
-├── components/
-│   ├── layout/
-│   │   ├── HomeShell.tsx          single "use client" envelope; owns
-│   │   │                          locale + filter state for the whole page
-│   │   ├── Header.tsx             sticky top bar w/ live pulse
-│   │   └── LanguageSwitcher.tsx
-│   ├── hero/
-│   │   ├── Hero.tsx               headline + live pulse + CTA
-│   │   └── LivePulse.tsx          two-circle pulse (heartbeat, not strobe)
-│   ├── threat/
-│   │   ├── ThreatCard.tsx         the main piece — 8-tier hierarchy
-│   │   ├── ThreatFeed.tsx         vertical list + entrance stagger
-│   │   ├── ThreatBadge.tsx        Critical / High / Medium / Low
-│   │   ├── ActionabilityBadge.tsx urgent / recommended / informational
-│   │   ├── CredibilityBadge.tsx   source + tier shield
-│   │   ├── QuickFacts.tsx         mobile-scan chips
-│   │   └── ActionPanel.tsx        do / don't, side-by-side on desktop
-│   ├── filters/
-│   │   ├── FilterPanel.tsx        the actual filter UI (shared)
-│   │   ├── FilterGroup.tsx        generic pill multi-select primitive
-│   │   └── MobileFilterDrawer.tsx bottom sheet for phones
-│   └── trending/
-│       └── TrendingSection.tsx    horizontal scroller of hot items
-└── lib/
-    ├── types.ts             ThreatPost + filter state (mirrors backend)
-    ├── mock-data.ts         14 realistic posts (EN + UK, all levels)
-    ├── i18n.ts              EN + UK strings, single t-table per locale
-    └── cn.ts                clsx + tailwind-merge helper
+app/
+  [locale]/
+    layout.tsx            fonts, metadata, header and footer
+    (home)/               home page
+    threat/[id]/          article, and its share card images
+    topic/[slug]/         vulnerabilities, malware, breaches, phishing
+    feed.xml/             RSS
+    @switcher/            language switch; knows which editions exist
+    not-found.tsx
+  media/[asset]/[file]/   illustrations as AVIF, WebP or PNG
+  go/[platform]/          counted redirect to Telegram and Threads
+  internal/               refresh of cached 404 pages, loopback only
+  sitemap.xml/  robots.ts
+middleware.ts             sends / to an edition
+components/
+  home/      lead story, priority list, severity strip, topics, follow band
+  feed/      feed section, story card, filters
+  threat/    article body, related stories, feedback, report a problem
+  article/   text with CVE links and code
+  marks/     severity, category, evidence and time labels
+  media/     illustration with its formats and sizes
+  layout/    header, menu, language switch, footer
+  analytics/ brand/ seo/ share/
+lib/
+  api.ts              requests to the API
+  article.ts          one read of an article per page render
+  presentation.ts     how large each story appears
+  significance.ts     which stories lead
+  coverage.ts  evidence.ts  cve.ts  filters.ts  topics.ts
+  i18n.ts             every interface text, EN and UA
+  missingEditions.ts  sitemapProxy.ts  media/
+tests/   e2e/  unit/  support/
 ```
 
-**Server vs client.** Only `HomeShell`, the filter UI, the language
-switcher, and the drawer are `"use client"`. Everything else (cards,
-badges, hero, trending, action panel) is a server component and ships
-zero JS to the browser.
-
-## Design tokens
-
-All of the design system lives in `tailwind.config.ts`. The key sets:
-
-- `bg.{base|elevated|elevated-2|inset}` — page → card → hover → footer
-- `border.{subtle|strong|focus}` — three rungs of separation
-- `text.{primary|secondary|tertiary}` — three rungs of readability
-- `accent.{DEFAULT|soft|ring}` — the single brand accent (calm blue)
-- `level.{critical|high|medium|low}.{fg|bg|border}` — threat colors
-- `trust.{trusted|verified|unverified}.{fg|bg}` — credibility colors
-- `signal.live` — the "currently active" pulse green
-
-All threat / trust colors are kept below ~50% saturation by design. The
-product reads alert, not alarmed.
-
-## Locales
-
-EN (default) + UK. Switch via the header toggle. To add a third locale:
-extend `lib/i18n.ts` with a new `StringTable` constant and add the code
-to the `LOCALES` array in `LanguageSwitcher.tsx`.
+`lib/mock-data.ts` is left from the first version. Nothing imports it.
 
 ## Data flow
 
-```
-Python pipeline                Next.js frontend
-─────────────────              ──────────────────
-JsonNewsStore (data/items.json)
-        │
-        ▼
-ContentGenerator               app/page.tsx (server component)
-+ ThreatPostCache                      │
-        │                              │ fetch(`${API_URL}/posts`)
-        ▼                              ▼
-FastAPI (`/posts` etc.)  ─────────► lib/api.ts  ──► HomeShell  ──► ThreatFeed
-        ▲                              │
-        │ ISR 60s                      │ (server-rendered HTML)
-        └──────────────────────────────┘
+```mermaid
+flowchart LR
+  API["API :8000"] --> L["lib/api.ts<br/>5 s limit"]
+  L -->|answer| P["page renders"]
+  L -->|error or timeout| K["last good page stays"]
+  P --> C[("page cache")]
+  K --> C
+  C --> N["nginx"] --> R(("Reader"))
 ```
 
-Server-fetch only — the browser never talks to the API directly, so the JS
-bundle stays tiny (~16 kB route / 119 kB First Load). Filters run client-side
-in `HomeShell` against the hydrated `posts` array.
+| Page | Refreshes after |
+|---|---|
+| Home | 60 s |
+| Article and topic | 5 min |
+| RSS | 15 min |
 
-## Caching
+Two kinds of request, and the difference matters:
 
-Three layers, each with a different purpose:
+- **Strict** (`fetchPostsStrict`, `fetchPostStrict`) throws on any failure. Pages use
+  these, so a slow API can never replace a full page with an empty one.
+- **Graceful** (`fetchPosts`, `fetchPost`) returns an empty result. Use it only where
+  a missing answer is acceptable, such as related stories.
 
-| Layer | TTL | Purpose |
-|---|---|---|
-| `ThreatPostCache` (Python, on disk) | until invalidated | Avoid re-generating the same `ThreatPost` from the same `NewsItem`. Keyed by fingerprint. |
-| `Cache-Control` on the API response | none yet — add if needed | Reverse-proxy / CDN cache between API and Next.js. |
-| Next.js ISR | 60s (`export const revalidate = 60`) | The rendered HTML is served from the edge for 60s; revalidation happens in the background. |
+## Rules to keep
 
-`lib/mock-data.ts` is still present — kept for tests and offline design work,
-no longer pulled into the production bundle.
+- **One read per article.** Head, body and language switch of an article come from the
+  same `getArticle` call. A second read could describe a different version.
+- **No `loading.tsx` above the article route.** It would turn real 404s into pages
+  that answer 200.
+- **A missing edition is a 404** with a link to the edition that exists.
+- **Every text exists in both languages.** Add it to both tables in `lib/i18n.ts`.
+- **The route is `ua`, the HTML language is `uk`.** `/uk` redirects to `/ua`.
+- **A Ukrainian page never shows an image with English labels.**
+- **Follow links go through `/go`,** so they are counted without cookies.
+
+The reasons are in [operations §10](../docs/operations/OPERATIONS.md#10-sitemap-archive-and-growth-measurement).
+
+## Design tokens
+
+Defined in `tailwind.config.ts`:
+
+| Group | Use |
+|---|---|
+| `ground` | page and panel backgrounds |
+| `ink` | text: normal, muted, faint |
+| `signal` | the one accent colour, for links and actions |
+| `sev` | severity: critical, high, medium, low |
+| `topic` | section colours |
+| `line` | borders |
+
+Literata is for headlines, Inter for everything else, JetBrains Mono for CVE ids and
+code, and Space Grotesk for the logo only.
+
+## Tests
+
+```bash
+npx playwright install chromium                    # once per machine
+npm run test:e2e                                   # starts the dev server itself
+BASE_URL=http://localhost:3100 npm run test:e2e    # against a running site
+npx playwright test -g "locale toggle" --debug     # one test, step by step
+npx playwright test --headed --workers=1           # watch it in a browser
+npx playwright show-report
+```
+
+CI runs the type check, the unit tests and the build. The browser tests are run by
+hand, before a release that changes the site. They block the analytics script, so they
+are never counted as visits. Traces, screenshots and video are kept for failed tests.

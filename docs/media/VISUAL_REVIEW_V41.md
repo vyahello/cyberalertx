@@ -1,6 +1,9 @@
 # Illustration review: V4 → V4.1
 
-**Status: candidate.** V3 (`cax-svg-3`) remains the production renderer. The
+> **Historical record** of the review in November 2026. V4.1 has been the production
+> renderer since 20 Nov 2026.
+
+**Status when written: candidate.** V3 (`cax-svg-3`) remains the production renderer. The
 V4 canary was paused before it produced any image. The 18 Nov activation was
 followed by the pause before the next hourly run, so there is no canary output.
 V4.1 is built, tested and on `main`. Activation and any backfill still need

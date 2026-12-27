@@ -4,7 +4,10 @@ The system itself is described in [VISUAL_SYSTEM_V4.md](VISUAL_SYSTEM_V4.md).
 This document reports how it performed on real stories, what was fixed in
 review, and what still needs a human eye.
 
-**Status: candidate.** V4 is built, tested and on `main`, but production still
+> **Historical record** of the review in November 2026. V4 was followed by V4.1, the
+> production renderer since 20 Nov 2026.
+
+**Status when written: candidate.** V4 is built, tested and on `main`, but production still
 renders with V3. Nothing has been regenerated. Activation and the archive
 backfill both need the owner's approval (see "Activation").
 

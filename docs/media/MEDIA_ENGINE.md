@@ -22,7 +22,7 @@ the admin view.
 | CLI | `python -m cyberalertx.tools.media` | `run [--dry-run] [--max-calls N]`, `status`, `regenerate STORY_KEY`, `validate-cards BASE_URL` |
 | API | `cyberalertx/api/app.py` | Internal `GET /media/{asset_id}`. Adds `media.illustration` to a post only when a validated illustration exists. |
 | Admin | `/admin/media`, `/admin/media.json` | Asset status, variants, attempts, errors, provider status and usage. Uses the same admin gate as every other `/admin` page. |
-| Telegram | `cyberalertx/publish/*` | Can attach the card via `sendPhoto` with a caption that fits Telegram's limit. **Off by default.** |
+| Telegram | `cyberalertx/publish/*` | Sends the story illustration with `sendPhoto` and a caption that fits Telegram's limit. The card is only a configurable fallback. |
 
 No dependency was added. Satori, resvg and sharp were already in the Next.js
 install. Fonts are static OFL TTFs in `frontend/assets/fonts/`, with their
@@ -72,6 +72,10 @@ Alt text is written in the card's own language and describes the image:
 
 ### Eligibility
 
+Production uses `CYBERALERTX_ILLUSTRATION_SCOPE=all` (the default): every public story
+with a published brief gets an illustration. The rules below apply only with
+`selective`.
+
 All of these must hold (`EligibilityConfig`; env overrides shown):
 
 - in scope
@@ -88,9 +92,11 @@ At least one of these must also hold:
 
 On today's worktree data, 10 stories qualify.
 
-### Prompt
+### Prompt (earlier versions only)
 
-The prompt is built from verified story information only: the fact sheet or
+V4.1 builds a structured visual brief instead
+([VISUAL_SYSTEM_V4.md](VISUAL_SYSTEM_V4.md)). For `cax-svg-1` to `cax-svg-3`, the prompt
+is built from verified story information only: the fact sheet or
 cluster evidence, else the category. The event type picks an abstract motif.
 "Active exploitation" is drawn **only** when exploitation is `confirmed`;
 otherwise it is downgraded to "vulnerability disclosure". Product names from
@@ -106,7 +112,9 @@ in the facts does.
 
 ### Lifecycle
 
-Each story has one illustration, `illus:{story_key}`, shared by both editions.
+Each story has one illustration, `illus:{story_key}`. With
+`CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1` (production) the Ukrainian edition has its own
+variant with Ukrainian labels ([LOCALIZED_ILLUSTRATIONS.md](LOCALIZED_ILLUSTRATIONS.md)).
 States: `generating` → `validated` | `failed`.
 
 - **Reuse:** a validated asset whose input hash still matches is reused.
@@ -137,14 +145,14 @@ generator: a class with `generate(prompt, *, width, height, timeout_s) ->
 GeneratedImage(data, mime, model, cost_usd, method)` that raises
 `ProviderError` or `TimeoutError`.
 
-### Renderers: V3 and V4 side by side
+### Renderers: V4.1, with V3 for going back
 
 Two SVG renderers ship together (`media/renderer.py`):
 
 | `CYBERALERTX_ILLUSTRATION_RENDERER` | Renderer | Notes |
 |---|---|---|
-| unset / `svg-3` | `cax-svg-3` (`media/svg_art.py`) | Default. The current archive. |
-| `editorial-4` | `cax-editorial-4` (`media/v4/`) | Structured brief, scene library, verified photo library. See [VISUAL_SYSTEM_V4.md](VISUAL_SYSTEM_V4.md). |
+| unset / `editorial-4` | `cax-editorial-4` (`media/v4/`), V4.1 | **Default and production** since 20 Nov 2026. Structured brief, scene library, verified photo library. See [VISUAL_SYSTEM_V4.md](VISUAL_SYSTEM_V4.md). |
+| `svg-3` | `cax-svg-3` (`media/svg_art.py`) | Only for going back. |
 
 Switching the variable never replaces an existing image by itself. The hourly
 run keeps any validated image another renderer made, and only new stories get
@@ -156,8 +164,8 @@ regenerate STORY`). Never use `backfill` for a rollback: it replaces every
 image not made by the active renderer, including the older `cax-svg-2`
 archive. Both renderers are deterministic and the store is content-addressed,
 so a V3 re-render reproduces a story's earlier V3 file byte for byte under its
-old storage key; files are never deleted. The full procedure is in
-[V4_ACTIVATION_PLAN.md](V4_ACTIVATION_PLAN.md). The last three earlier files of
+old storage key; files are never deleted. The current procedure is in
+[V41_MIGRATION.md](V41_MIGRATION.md#rollback). The last three earlier files of
 each asset also stay served (`previous_storage_keys`), so cached pages keep
 working during the change.
 
@@ -243,19 +251,21 @@ described in [editorial/TELEGRAM_FORMAT.md](../editorial/TELEGRAM_FORMAT.md).
 
 ## Threads
 
-Only variants are prepared: `threads-portrait` (4:5) and `threads-square`
-(1:1), in both editions. There is no Threads publishing, no OAuth and no
-account connection.
+Threads posts use the same image as Telegram, `/media/{asset}/telegram.png`, with alt
+text in the post's language ([THREADS_SETUP.md](../threads/THREADS_SETUP.md)). The card
+variants `threads-portrait` (4:5) and `threads-square` (1:1) exist and are not used.
 
 ## Security and copyright
 
 - Images from news sites are never downloaded or republished. Cards are drawn
   only from our text. Illustrations are drawn by our own renderer from
-  verified story fields and never contain text.
+  verified story fields. V4.1 images may contain the story's own names, identifiers and
+  status, drawn as outlines.
 - Every byte is validated by magic number, never by extension or declared
   type alone. SVG is accepted only when it passes the element/attribute
   allowlist in `sanitize_svg`; the website re-checks before rasterizing.
-- The internal `/media` route is not routed publicly. The admin pages use the
+- The API's own `/media/{id}` route is not public; readers get the website's converted
+  `/media/…` images. The admin pages use the
   same token gate and CSP as every other admin page; they run no script and
   show no external images, only links.
 - No image service credentials exist. Nothing is hardcoded and no secret is

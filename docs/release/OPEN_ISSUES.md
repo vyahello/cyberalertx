@@ -1,11 +1,11 @@
 # Release-readiness register
 
-Status as of 2 Dec 2026: production runs release `20261202-2110-d862e60`
-(`d862e60`, deployed 21:43:30 EET, with the O87 vhost); scheduled Telegram publishing is active (O40) and Threads
-publishing is live on both accounts (O9). The single list of what is still open; resolved rows
-stay for the record. Rows O75–O81 record the 2 Dec 2026 product, media and editorial work, and
-rows O83–O89 Growth Phase 1 (sitemap, missing editions, measurement), with post-deployment
-evidence; O86–O89 were fixed in Growth Phase 1.1 (`d862e60`).
+Status as of 27 Dec 2026: production runs release `20261222-1915-cd8d441`, with
+PostgreSQL on the same host (O110). Telegram and Threads publish on schedule in both
+languages. This is the single list of what is still open; resolved rows stay for the
+record. Newest groups: O90 to O100, story selection, queue and wording (3 to 8 Dec);
+O103 to O106, growth and admin (10 to 14 Dec); O107 to O110, the Threads pause, alerts,
+the stale home page and the database move (20 to 27 Dec).
 
 A row reads **Resolved** only with production evidence (logs, data, the live API). A
 "Fixed on main" row whose fix commit is in the running release is deployed, but stays as

@@ -7,6 +7,10 @@ for this: no brief is ever described as "approved by an editor" unless
 
 ## 1. What the pipeline does on its own (per story)
 
+In production the fact sheet (step 1) is **off** (`CYBERALERTX_FACT_SHEET=0`; the code
+default is on). The briefs are written and checked against the source text directly, and
+wherever this page says "source + fact sheet" it means the source. Review mode is `flag`.
+
 1. **Fact sheet** (1 AI call, cached in `data/fact_sheets.json`): what the
    source actually claims — entities, CVEs, CVSS, versions, dates, numbers,
    exploitation and patch status, claims with attribution, open questions.
@@ -108,9 +112,9 @@ the new pipeline and adjust.
   run with `CYBERALERTX_TEST_DB_URL`): round-trip, both stores updated,
   survives an engine restart, PG fallback serves the decision when the JSON file
   is gone, transitions update one row, outage reported and retry syncs.
-- Not verified: the production Supabase instance itself (never touched).
-  Before switching to `hold` in production, run the live test once against a
-  Supabase **test** database with the same pooler settings.
+- The production database is now a PostgreSQL 17 container on the same host (O110).
+  Before switching to `hold`, run the live test once against a throwaway PostgreSQL 17
+  database.
 
 Recommended rollout: deploy in `flag`, review the queue for a week, then switch
 to `hold`.

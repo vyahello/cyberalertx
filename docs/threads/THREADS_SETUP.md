@@ -1,5 +1,10 @@
 # Threads: two accounts, one Meta app
 
+> **Status (27 Dec 2026): live.** Both accounts have published on schedule since
+> 19 November 2026 (`THREADS_ENABLED=1`, up to 3 posts per account in 24 hours). The
+> setup and activation steps below are kept for replacing a token or starting on a new
+> server.
+
 CyberAlertX publishes to two Threads accounts through **one** Meta app,
 "CyberAlertX Publisher" (its Threads App ID is set as `THREADS_APP_ID`):
 
@@ -17,7 +22,7 @@ beyond the testers.
 ## Configuration (.env)
 
 ```env
-THREADS_ENABLED=0                 # the switch; 0 = Threads off, Telegram and the site unaffected
+THREADS_ENABLED=0                 # the switch: 1 in production; 0 = Threads off, Telegram and the site unaffected
 THREADS_APP_ID=                   # one shared app id (not a secret, not a user id)
 THREADS_EN_USERNAME=cyberalertx
 THREADS_EN_ACCESS_TOKEN=          # written by `setup`, never by hand
@@ -144,7 +149,8 @@ Threads when `THREADS_ENABLED=1`, as destinations `threads@en` and
   while the evidence is unchanged, so a retry always sends the same text.
   A draft that fails a hard gate is **never published**: the job fails as
   invalid content and there is no fallback to another text. If the writer
-  (the site's LLM provider) is unavailable — the CLI is missing or cannot
+  (the site's LLM provider: in production the Claude CLI, with model and effort
+  pinned since O107 and O108) is unavailable — the CLI is missing or cannot
   start, it times out or is killed, it cannot connect, or the service
   reports a usage or rate limit, an overload or a 5xx — the job **waits**
   without spending an attempt and is tried again after 30 minutes (next
@@ -175,7 +181,8 @@ Restarts resume the saved container, and an unclear outcome becomes
 
 ## Test posts and activation
 
-After deployment, with `THREADS_ENABLED=0`:
+Done for both accounts in November 2026. Follow this section only for a new account or
+server, starting with `THREADS_ENABLED=0`:
 
 ```bash
 venv/bin/python -m cyberalertx.tools.publish cycle            # preview: no --send, nothing posted
