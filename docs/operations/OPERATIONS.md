@@ -185,7 +185,8 @@ python3 -m venv $R/venv && $R/venv/bin/pip install -q --upgrade pip \
   && $R/venv/bin/pip install -q -r $R/requirements.lock && $R/venv/bin/pip check
 # data snapshot for prerendering (the release reads it until it is linked to live data)
 mkdir -p $SNAP/data && cp -a $APP_HOME/data/{items.json,threat_posts.json,media} $SNAP/data/ && ln -s $SNAP/data $R/data
-(cd $R && env -i HOME=$HOME PATH=/usr/bin:/bin CYBERALERTX_STORAGE_BACKEND=json \
+# (without the images setting, Ukrainian pages on staging show the English pictures)
+(cd $R && env -i HOME=$HOME PATH=/usr/bin:/bin CYBERALERTX_STORAGE_BACKEND=json CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1 \
    venv/bin/python -m cyberalertx.main serve --host 127.0.0.1 --port 8190 > $SNAP/api.log 2>&1 &)
 cp -a $APP_HOME/frontend/.env.production $R/frontend/.env.production
 (cd $R/frontend && npm ci --no-audit --no-fund && API_URL=http://127.0.0.1:8190 NEXT_TELEMETRY_DISABLED=1 npm run build) > $SNAP/build.log 2>&1
