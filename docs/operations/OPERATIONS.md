@@ -29,9 +29,10 @@ version-controlled; root runs only the installed, root-owned copies:
 | `ops/release/verify_release.py`, `settings_check.py`, `loadenv.sh` | `$OPS_TOOLS/` | provenance check, resolved settings, safe `.env` loader |
 | `ops/release/trust_check.py`, `install_tools.sh` | `$OPS_TOOLS/` | ownership guard; the installer |
 | `server/systemd/*` | `$OPS_TOOLS/systemd/` → `/etc/systemd/system/` | units, timers, the Telegram hold drop-in (installed by the scripts above from the tools' copy) |
-| `server/backup.sh` | `/usr/local/bin/cax-backup` (cron 03:00) | daily `data/` archive |
+| `server/backup.sh` | `/usr/local/bin/cax-backup` (cron 03:00) | daily `data/` archive and Postgres dump |
+| `ops/postgres/compose.yaml`, `use_local_db.sh` | run from the checkout, no root | the database container; point `.env` at it, or back (§5) |
 
-Host-only (never in Git): `$APP_HOME/.env`, `/etc/cron.d/cax-backup`, TLS keys.
+Host-only (never in Git): `$APP_HOME/.env`, `$APP_ROOT/postgres.env`, `/etc/cron.d/cax-backup`, TLS keys.
 The Stage C one-off scripts (`c5_*`, `c7_*`, `c9_*`, `d1_switch.sh`,
 `release_rollback.sh`) are superseded and kept only in the backups.
 
@@ -225,6 +226,17 @@ The 5 Nov 2026 cutover followed exactly these steps
   background every `CYBERALERTX_PG_INDEX_TTL_SECONDS`, default 60) plus one
   batch load of posts only Postgres has. Requests make no Postgres queries.
   Journal: one `PG key index loaded: N keys, P only in PG` line per process.
+* **Postgres is the article archive.** `items.json` keeps the newest 200
+  stories; every older one exists only in Postgres `news_items`. Without it, old
+  article pages answer 503 and the sitemap keeps its last good copy; the home
+  page and recent articles are unaffected.
+* **Where it runs (O110):** on this host, container `cyberalertx-postgres`
+  (`ops/postgres/compose.yaml`, PostgreSQL 17, `127.0.0.1:5442`, volume
+  `cyberalertx-pgdata`, starts with Docker). The app re-reads the whole archive
+  and the key index all day, about 1 GB a day over a network, so do not move it
+  to a host with metered egress without changing that first.
+  `use_local_db.sh apply` points `.env` at it and syncs from JSON, `sync` only
+  syncs, `revert` restores the previous URL; then restart api and run.
 * **Connections (O36):** `connect_timeout` 10 s (`CYBERALERTX_PG_CONNECT_TIMEOUT_S`;
   0 = libpq default). Pool: 2 + 8 overflow, pre-ping, recycle 30 min. A dead
   database costs a writer at most the timeout per attempt; the API's first
@@ -244,7 +256,8 @@ The 5 Nov 2026 cutover followed exactly these steps
 | `data/` daily archive (14 days kept) | `$BACKUPS/data-YYYYMMDD-HHMMSS.tar.gz` | cron 03:00 `cax-backup` (`server/backup.sh`) |
 | Per-change backups (cutover, unit migration) | `$BACKUPS/<change>-<timestamp>/`, mode 700, `SHA256SUMS` | the operator / `o35_units.sh` |
 | Repository refs before consolidation | `$BACKUPS/repo-consolidation-20261104-2235/` | 4 Nov 2026 |
-| Postgres | Supabase's own daily backups; `pg_dump` before any write | Supabase / operator |
+| Postgres daily dump (14 days kept) | `$BACKUPS/pg-YYYYMMDD-HHMMSS.dump` | cron 03:00 `cax-backup` |
+| Final Supabase copy, 27 Dec 2026 | `$BACKUPS/supabase/` | operator |
 
 Verify a backup directory with `(cd <dir> && sha256sum -c SHA256SUMS)` and a
 dump with `pg_restore -l <dump>`. Never delete backups or old releases as part

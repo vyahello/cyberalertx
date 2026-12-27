@@ -1,0 +1,45 @@
+# CyberAlertX: the PostgreSQL that holds the article archive, on this host.
+#
+# Replaced Supabase on 27 Dec 2026: the app re-reads its 9 MB archive and the
+# render keys many times a day, which is free on loopback and overran the
+# Supabase free-plan egress quota (O110). Same major version (17), same schema,
+# same code; only CYBERALERTX_PG_URL differs.
+#
+#   CAX_PG_ENV=<owner-only env file> docker compose -f ops/postgres/compose.yaml up -d
+#
+# The env file holds POSTGRES_PASSWORD only (0600, never committed). Data lives
+# in the named volume `cyberalertx-pgdata`: never remove it (`down -v`) without
+# a fresh dump. Listens on loopback only. Backups: server/backup.sh.
+name: cyberalertx-db
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cyberalertx-postgres
+    restart: unless-stopped
+    env_file:
+      - ${CAX_PG_ENV:?set CAX_PG_ENV to the owner-only env file}
+    environment:
+      POSTGRES_USER: cyberalertx
+      POSTGRES_DB: cyberalertx
+    # Small host (3.8 GB): the whole database is under 50 MB.
+    command: >-
+      postgres -c shared_buffers=64MB -c max_connections=40
+      -c effective_cache_size=256MB -c maintenance_work_mem=32MB
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - cyberalertx-pgdata:/var/lib/postgresql/data
+    shm_size: 64mb
+    mem_limit: 384m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberalertx -d cyberalertx"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  cyberalertx-pgdata:
+    name: cyberalertx-pgdata

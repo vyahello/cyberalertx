@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Daily backup of the JSON state under data/.
+# Daily backup of the JSON state under data/ and of the Postgres archive.
 #
 # Run by cron: see /etc/cron.d/cax-backup (created by setup.sh).
 # Or manually: sudo -u cax /usr/local/bin/cax-backup
 #
 # Strategy:
 #   - tar.gz of /home/cax/cax/data/ → ~/backups/data-YYYYMMDD.tar.gz
+#   - pg_dump of the local database → ~/backups/pg-YYYYMMDD.dump
 #   - Rotate: keep last 14 days; older snapshots are deleted.
 #   - Off-site (S3 / Backblaze) — out of scope; bolt on if needed.
 #
-# Note: this backs up the JSON authoritative store. PG is a SEPARATE
-# story (Supabase has its own daily snapshots in their UI).
+# Postgres is NOT only a mirror: items.json keeps the newest 200 stories, the
+# database holds every older one (the article archive). It runs on this host
+# since 27 Dec 2026 (ops/postgres/compose.yaml), so this is its only backup.
+# Restore: docker exec -i cyberalertx-postgres pg_restore -U cyberalertx \
+#            -d cyberalertx --no-owner --clean --if-exists < pg-<date>.dump
 
 set -euo pipefail
 # The archive holds editorial state and visitor analytics (IP addresses):
@@ -33,3 +37,18 @@ tar -czf "${ARCHIVE}" -C "${APP_DIR}" data/
 find "${BACKUP_DIR}" -name 'data-*.tar.gz' -mtime "+${RETAIN_DAYS}" -delete
 
 echo "✓ Backup ${ARCHIVE} ($(du -h "${ARCHIVE}" | cut -f1))"
+
+# Postgres: a failed dump never touches the data/ archive above or an older
+# dump, and the job exits non-zero.
+PG_CONTAINER="${PG_CONTAINER:-cyberalertx-postgres}"
+DUMP="${BACKUP_DIR}/pg-${DATE}.dump"
+if docker exec "${PG_CONTAINER}" pg_dump -U cyberalertx -d cyberalertx -Fc > "${DUMP}.part" \
+   && docker exec -i "${PG_CONTAINER}" pg_restore -l < "${DUMP}.part" | grep -q 'TABLE DATA public news_items'; then
+  mv "${DUMP}.part" "${DUMP}"
+  find "${BACKUP_DIR}" -maxdepth 1 -name 'pg-*.dump' -mtime "+${RETAIN_DAYS}" -delete
+  echo "✓ Backup ${DUMP} ($(du -h "${DUMP}" | cut -f1))"
+else
+  rm -f "${DUMP}.part"
+  echo "✗ Postgres backup FAILED (${PG_CONTAINER})" >&2
+  exit 1
+fi

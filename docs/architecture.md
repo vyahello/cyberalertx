@@ -21,7 +21,7 @@ the module docstrings and `server/README.md` (ops).
                               │            ▼                                 │
                               │   ┌───────────────────────┐  dual-write  ┌───┴────────┐
                               │   │ data/items.json       │─────────────▶│  Postgres   │
-                              │   │ (raw NewsItems)       │              │ (Supabase)  │
+                              │   │ (raw NewsItems)       │              │ (archive)   │
                               │   └───────────┬───────────┘              │ news_items  │
                               │               │ reads                    │ threat_posts│
    ┌─────────────────┐        │   ┌───────────┴───────────┐  dual-write  └───┬────────┘
@@ -123,7 +123,7 @@ unsupported claims for review (mode `flag`: the post stays visible);
 |---|---|---|---|
 | `data/items.json` | raw NewsItems (capped archive) | run | api, generate, telegram |
 | `data/threat_posts.json` | AI renders, keyed `fingerprint:locale` | generate | api, telegram |
-| **Postgres** (Supabase) | shadow copy of both tables | run, generate (dual-write) | parity checks / future read path |
+| **Postgres** (local container) | copy of both tables; the only store of stories older than the newest 200 | run, generate (dual-write) | article archive, sitemap, parity checks |
 | `data/telegram_published.jsonl` | "already posted" ledger | telegram | telegram (dedup) |
 | `data/publish_jobs.json` | publication jobs (state, attempts, schedule) | telegram | telegram, api (`/admin/publishing`) |
 | `data/media/assets.json`, `data/media/files/` | illustration metadata and SVG files (content-addressed) | generate (media run) | api, frontend (`/media/…`), telegram |
@@ -268,7 +268,7 @@ Code: `cyberalertx/ai/providers/claude_cli_provider.py`.
 |---|---|
 | Ingest / pipeline | Python, `httpx`, `feedparser`, APScheduler |
 | Domain model | plain `@dataclass` (NewsItem, ThreatPost); Pydantic only at the LLM I/O boundary |
-| Storage | JSON files (default) + SQLAlchemy Core 2.0 + psycopg3 → Postgres/Supabase (dual-write); raw `.sql` migrations (not Alembic) |
+| Storage | JSON files (default) + SQLAlchemy Core 2.0 + psycopg3 → Postgres (dual-write); raw `.sql` migrations (not Alembic) |
 | AI | local `claude` CLI (subscription) → rule-based fallback |
 | API | FastAPI + uvicorn, read-only |
 | Frontend | Next.js 15 App Router, React 19, TypeScript, Tailwind; `/{locale}` routing (en/ua) |

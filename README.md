@@ -80,7 +80,7 @@ flowchart LR
   end
   subgraph Storage
     JSON[("JSON in data/<br/>authoritative")]
-    PG[("PostgreSQL / Supabase<br/>mirror (dual-write)")]
+    PG[("PostgreSQL<br/>mirror + article archive")]
   end
   MEDIA["media run<br/>after generate · SVG illustration<br/>one asset per story"]
   TG["cyberalertx-telegram<br/>timer 10×/day · publication queue<br/>ledger · no backlog"]
@@ -118,7 +118,7 @@ More: [docs/architecture.md](docs/architecture.md).
 | Backend | Python 3.12, FastAPI, APScheduler, httpx, feedparser, SQLAlchemy 2.0 Core + psycopg 3 |
 | Frontend | Next.js 15.5 (App Router, ISR), React, TypeScript, Tailwind CSS |
 | AI | Claude via the local Claude CLI (default) or the Anthropic API; rule-based fallback |
-| Storage | JSON files (authoritative) + PostgreSQL / Supabase mirror |
+| Storage | JSON files (authoritative) + PostgreSQL on the same host (mirror and article archive) |
 | Quality | pytest, mypy (strict), TypeScript, GitHub Actions |
 | Hosting | Ubuntu 24.04, systemd, nginx behind Cloudflare, immutable releases |
 

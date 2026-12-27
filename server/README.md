@@ -972,7 +972,7 @@ Most common: `.env` missing or `CYBERALERTX_PG_URL` malformed. Fix
 ### `dual-write: PG threat-post set FAILED` repeats in logs
 
 Postgres unreachable. Network blip → JSON path stays authoritative,
-PG catches up next render. If persistent: check Supabase status,
+PG catches up next render. If persistent: `docker ps` must show `cyberalertx-postgres` healthy,
 verify `CYBERALERTX_PG_URL` in `.env`, test:
 ```bash
 sudo -u <user> bash -c 'cd $APP_ROOT/current && source venv/bin/activate && . ops/release/loadenv.sh && loadenv $APP_HOME/.env && python -c "from cyberalertx.storage.pg.engine import get_engine; from sqlalchemy import text; print(get_engine().connect().execute(text(\"SELECT 1\")).scalar())"'
@@ -1093,8 +1093,8 @@ tar xzf ~/backups/data-YYYYMMDD-HHMMSS.tar.gz
 sudo systemctl start cyberalertx-api cyberalertx-frontend cyberalertx-run
 ```
 
-Postgres data lives on Supabase — restore via their dashboard
-(Project Settings → Database → Backups).
+Postgres runs on this host (container `cyberalertx-postgres`): restore the
+newest `pg-*.dump` with the command in `server/backup.sh`.
 
 ---
 
@@ -1121,7 +1121,7 @@ Postgres data lives on Supabase — restore via their dashboard
 | Tool | What | Setup |
 |---|---|---|
 | [UptimeRobot](https://uptimerobot.com) | HTTP probe every 5 min | Free 50 monitors; alert email |
-| Supabase dashboard | DB health, queries/sec | Built-in |
+| `docker ps`, admin Overview | DB health | Built-in |
 | Cloudflare Analytics | Traffic, cache hit rate | Built-in (free plan) |
 | `htop` / `journalctl` | Live VPS state | SSH session |
 
@@ -1135,7 +1135,7 @@ body with `"ok": true`. Alert if 3 consecutive failures.
 | Item | Cost / month |
 |---|---|
 | Small VPS (~2 GB RAM) | ~$5 |
-| Supabase free tier | $0 (500MB DB, 2GB transfer) |
+| Postgres | $0 (container on this host) |
 | Cloudflare free tier | $0 (unlimited bandwidth, basic DDoS) |
 | Cloudflare Worker (RSS proxy) | $0 (free tier covers ~50k req/day) |
 | AI renders — hourly, `--limit 1` (production cadence) | bounded by new items per day; see `/admin/usage` |
