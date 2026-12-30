@@ -13,6 +13,7 @@ from typing import Callable
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, background, f, vignette
+from ..labels import figure, tr
 from . import scene
 from ._editorial import fit_size
 
@@ -33,7 +34,7 @@ def _amount(brief: EditorialBrief) -> str:
 def _glyph_clip(doc: Doc, s: str, x: float, y: float, size: float) -> tuple[str, str, float]:
     """(clip url, path svg, width) for the run `s` set at (x, y)."""
     svg, w = T.text_path(s, x, y, size, font="display", fill="#000")
-    doc.labels.append(T.supported(s, "display").strip())      # drawn as a clip: still visible text
+    doc.seen(T.supported(s, "display").strip(), x, y, w, size, "display")      # drawn as a clip: still visible text
     cid = doc._def(f"glyphclip{s}{x}{y}{size}", f'<clipPath id="{{id}}">{svg}</clipPath>')
     return f"url(#{cid})", svg, w
 
@@ -53,7 +54,7 @@ def _comp_drain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     of the glyphs into the dark."""
     p = doc.pal
     background(doc, light=(0.5, 0.18))
-    amount = _amount(brief) or "crypto"
+    amount = figure(_amount(brief), doc.locale) or doc.t("crypto")
     size = fit_size(amount, 470, 1340, "display")
     cap = T.cap_height(size, "display")
     base = 200 + cap
@@ -110,7 +111,7 @@ def _comp_drain(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
             if yy > 870:
                 break
             _drop(doc, sx + rng.uniform(-3, 3), yy, 9 - j * 1.3, _GOLD[1], 0.95 - j * 0.18)
-    doc.text("STOLEN", x0 + 10, base - cap - 74, 44, p.danger, "ui_bold", tracking=14)
+    doc.text(doc.t("STOLEN"), x0 + 10, base - cap - 74, 44, p.danger, "ui_bold", tracking=14)
     fw = max(w, 980) + 100
     doc.focus = Box(800 - fw / 2, base - cap - 150, fw, fw * 9 / 16)
 
@@ -135,7 +136,7 @@ def _comp_wallet(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     """B: a wallet tipped over, a stream of plain coins pouring out of it."""
     p = doc.pal
     background(doc, light=(0.3, 0.2), floor=700)
-    amount = _amount(brief)
+    amount = figure(_amount(brief), doc.locale)
     # wallet: a leather bifold seen from the front, tipped
     wx, wy, ww, wh = 170, 230, 620, 400
     with doc.g(transform="rotate(-14 480 430)"):
@@ -161,7 +162,7 @@ def _comp_wallet(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     if amount:
         sz = fit_size(amount, 210, 760, "display")
         doc.text(amount, 1520, 250, sz, p.ink, "display", anchor="end")
-        doc.text("STOLEN", 1520, 320, 40, p.danger, "ui_bold", anchor="end", tracking=12)
+        doc.text(doc.t("STOLEN"), 1520, 320, 40, p.danger, "ui_bold", anchor="end", tracking=12)
     doc.focus = Box(120, 60, 1440, 810)
 
 
@@ -180,4 +181,6 @@ def alt_for(brief: EditorialBrief) -> tuple[str, str] | None:
     if _amount(brief):
         return None
     return ("Illustration: the word 'crypto' set in large hollow letters that are draining empty, marked 'STOLEN'.",
-            "Ілюстрація: слово «crypto» великими порожніми літерами, що витікають, з написом «STOLEN».")
+            "Ілюстрація: слово «{}» великими порожніми літерами, що витікають, з написом «{}».".format(
+                *(("crypto", "STOLEN") if brief.locale == "en" else
+                  (tr("crypto", brief.locale), tr("STOLEN", brief.locale)))))

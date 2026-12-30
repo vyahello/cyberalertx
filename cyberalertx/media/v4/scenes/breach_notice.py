@@ -50,6 +50,11 @@ def count_label(brief: EditorialBrief) -> tuple[str, str]:
     return "", ""
 
 
+#: Whose data it is, when the sources say so: "customer data" was printed on a leak of source code.
+_CUSTOMERS = re.compile(r"customer|client|consumer|shopper|passenger|patient|guest|player|subscriber|\busers?\b|"
+                        r"клієнт|покупц|користувач|пасажир|пацієнт|абонент")
+
+
 def _kind(text: str) -> str:
     if re.search(r"payment card|credit card|card details|платіжн\w* карт", text):
         return "payment"
@@ -177,14 +182,17 @@ def _airmail(doc: Doc, x: float, y: float, w: float, h: float, red: str, blue: s
         doc.path(d_blue, fill=blue)
 
 
+def _stamp_width(top: str, name: str) -> float:
+    return max(T.measure(T.supported(top, "ui_bold"), 30, "ui_bold", tracking=30 * 0.14),
+               T.measure(T.supported(name, "ui_bold"), 46, "ui_bold") if name else 0.0) + 56
+
+
 def _stamp(doc: Doc, cx: float, cy: float, top: str, name: str) -> None:
     """A rubber stamp on the envelope's face: how the data got out (the
     breached supplier), with the supplier's name when the sources give it."""
     p = doc.pal
     s1, s2 = 30.0, 46.0
-    w1 = T.measure(T.supported(top, "ui_bold"), s1, "ui_bold", tracking=s1 * 0.14)
-    w2 = T.measure(T.supported(name, "ui_bold"), s2, "ui_bold") if name else 0.0
-    w = max(w1, w2) + 56
+    w = _stamp_width(top, name)
     h = 120.0 if name else 76.0
     with doc.g(transform=f"rotate(-7 {f(cx)} {f(cy)})"):
         doc.rect(cx - w / 2, cy - h / 2, w, h, "#FBF7EE", 8, stroke=p.danger, sw=5, opacity=0.96)
@@ -226,6 +234,10 @@ def _envelope(doc: Doc, brief: EditorialBrief, kind: str, figure: str, noun: str
         size = 200.0
         tw = T.measure(T.supported(figure, "display"), size, "display")
         size = min(size, size * room / tw)
+        edge = ex + 190 + _stamp_width(*stamp) / 2 + 24 if stamp else 0.0
+        if edge > tx - min(tw, room) / 2:                 # a wide stamp: the figure takes the rest of the face
+            tx, room = (edge + ex + ew - 30) / 2, ex + ew - 30 - edge
+            size = min(200.0, 200.0 * room / tw)
         doc.text(figure, tx, ey + eh * 0.62 + 60, size, p.ink, "display", anchor="middle")
         doc.text(noun, tx, ey + eh - 60, fit_size(noun, 50, room, "ui_bold"), p.danger, "ui_bold", anchor="middle")
     elif sender:
@@ -406,7 +418,7 @@ def _plan(brief: EditorialBrief) -> _Plan:
         noun = f"{who[:-1]} {noun}"
     elif not noun:
         noun = {"payment": "payment card data", "employee": "employee data", "driver": "driver data",
-                "email": "email addresses"}.get(kind, "customer data")
+                "email": "email addresses"}.get(kind, "customer data" if _CUSTOMERS.search(text) else "exposed data")
     cloud = re.search(r"cloud (provider|service|storage)|хмарн\w* (провайдер|сервіс)", text) is not None
     if _DENIED.search(text[:160]):
         return _Plan("denied", kind, False, "", "", sender, None)

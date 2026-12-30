@@ -24,7 +24,7 @@ eligible inventory, and `ops/media/alt_audit.py` runs it on production data.
 from __future__ import annotations
 
 import re
-from typing import Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 from .brief import GENERIC_TERMS
 
@@ -105,6 +105,41 @@ def repeats(scene: str, labels: Iterable[str]) -> list[str]:
         if len(key) >= 4 and re.search(r"[^\W\d_]", key) and key not in _ROW_LABELS:
             seen[key] = seen.get(key, 0) + 1
     return [f"'{k}' is drawn {n} times" for k, n in seen.items() if n > 1]
+
+
+def layout(doc: Any, scene: str = "", *, slack: float = 4.0) -> list[str]:
+    """Texts the image draws over each other, or cut off by its edge.
+
+    A Ukrainian figure is wider than the English one it was laid out for: "ХАКЕРИ"
+    was published over "6,95 млрд дол." (30 Dec 2026). Every label's real position
+    comes from `Doc.places`; two may touch by `slack` pixels. A patterned scene (police
+    tape, stacked records) repeats one label over the frame's edge and itself on purpose."""
+    out: list[str] = []
+    times = [label for label, _ in doc.places] if scene in _PATTERNED else []
+    boxes = [(label, min(x for x, _ in c), min(y for _, y in c), max(x for x, _ in c), max(y for _, y in c), c)
+             for label, c in doc.places]
+    for i, (la, ax0, ay0, ax1, ay1, ca) in enumerate(boxes):
+        if times.count(la) < 2 and (ax0 < -slack or ay0 < -slack or ax1 > 1600 + slack or ay1 > 900 + slack):
+            out.append(f"'{la}' leaves the frame")
+        for lb, bx0, by0, bx1, by1, cb in boxes[i + 1:]:
+            if times.count(la) > 1 or times.count(lb) > 1 or min(ax1, bx1) - max(ax0, bx0) <= slack or min(ay1, by1) - max(ay0, by0) <= slack:
+                continue
+            if _apart(ca, cb, slack) or _apart(cb, ca, slack):
+                continue
+            out.append(f"'{la}' is drawn over '{lb}'")
+    return out
+
+
+def _apart(a: Sequence[tuple[float, float]], b: Sequence[tuple[float, float]], slack: float) -> bool:
+    """A side of the (rotated) rectangle `a` separates it from `b`."""
+    import math
+    for (x0, y0), (x1, y1) in zip(a, (*a[1:], a[0])):
+        n = math.hypot(x1 - x0, y1 - y0) or 1.0
+        nx, ny = (y1 - y0) / n, (x0 - x1) / n
+        pa, pb = [x * nx + y * ny for x, y in a], [x * nx + y * ny for x, y in b]
+        if min(max(pa), max(pb)) - max(min(pa), min(pb)) <= slack:
+            return True
+    return False
 
 
 def check_brief(brief: object, labels: Iterable[str]) -> list[str]:

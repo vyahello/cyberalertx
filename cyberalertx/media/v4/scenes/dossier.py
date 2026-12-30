@@ -46,7 +46,7 @@ _LOOKS = {
 _STATUS = {"confirmed": "CONFIRMED", "exploited": "EXPLOITED", "compromise": "COMPROMISE CONFIRMED",
            "attacks_observed": "ATTACKS OBSERVED", "suspected": "SUSPECTED"}
 # Headline words that are adjectives or periods, not the story's subject.
-_NOT_SUBJECT = {"German", "Russian", "Ukrainian", "Chinese", "Iranian", "North", "Korean", "American", "European",
+_NOT_SUBJECT = {"Threat", "Fortune", "German", "Russian", "Ukrainian", "Chinese", "Iranian", "North", "Korean", "American", "European",
                 "IT", "Q1", "Q2", "Q3", "Q4", "Non-mobile", "CAs", "Police", "Hackers", "Hacker", "Fake", "New"}
 # Topic words read from the headline when it names nothing in Latin script.
 # Ordered: the first match wins. Each is a plain description of the
@@ -158,7 +158,20 @@ def _status(doc: Doc, x: float, y: float, label: str, color: str, size: float = 
     doc.rect(x, y - size * 1.25, w, size * 1.9, "none", 4, stroke=color, sw=2.5)
     doc.text(label, x + size * 0.7, y - size * 0.3 + T.cap_height(size, "ui_bold") / 2, size, color, "ui_bold",
              tracking=size * 0.16)
+    doc.place(x, y - size * 1.25, w, size * 1.9)
     return Box(x, y - size * 1.25, w, size * 1.9)
+
+
+def _descends(s: str) -> bool:
+    return re.search(r"[gjpqyQ,;/()руцщфдРФУЦЩД]", s) is not None
+
+
+def _figure_width(fig: tuple[str, str], size: float) -> float:
+    """How wide the figure with its unit under it stands."""
+    if not fig[0]:
+        return 0
+    return max(T.measure(T.supported(fig[0], "display"), size, "display"),
+               T.measure(T.supported(fig[1], "ui"), 36, "ui") if fig[1] else 0)
 
 
 # ---------------------------------------------------------------- layouts
@@ -177,17 +190,20 @@ def _poster(doc: Doc, look: _Look, lead: str, rest: list[str], status: str, fig:
             size -= 10
     doc.text(lead, 100, base, size, "#FFFFFF", "display")
     keep = [_tb(lead, 100, base, size, "display"), Box(110, 170, kx - 110, 34)]
-    y = base + 90
-    if rest:
-        doc.text(T.fit("  /  ".join(rest), 50, 1100, "ui"), 112, y, 50, look.accent, "ui")
+    y, rule = base + 90, 1490.0
+    fw = _figure_width(fig, 110)
+    if rest:                                              # the second line ends before the figure
+        room = 1100 if not fig[0] else min(1100, 1500 - fw - 60 - 112)
+        doc.text(T.fit("  /  ".join(rest), 50, room, "ui"), 112, y, 50, look.accent, "ui")
     if fig[0]:
-        fy = y if rest else base + 110
-        if doc.locale != "en" and not rest:
-            # a translated figure is wider ("2,5 млн дол."): where it reaches under the lead, set it
-            # below the lead's descenders instead of into them (the English layout is unchanged)
-            fw = T.measure(T.supported(fig[0], "display"), 110, "display")
-            if 1500 - fw < 100 + T.measure(T.supported(lead, "display"), size, "display"):
-                fy = min(max(fy, round(base + size * 0.24 + T.cap_height(110, "display") + 12)), 812)
+        fy: float = y if rest else base + 110
+        if 1500 - fw < 100 + T.measure(T.supported(lead, "display"), size, "display"):
+            # where the figure reaches under the lead ("2,5 млн дол." is wider than "$2.5M"),
+            # it stands clear of the lead and its descenders
+            drop = size * 0.24 if _descends(lead) else 0
+            fy = min(max(fy, round(base + drop + T.cap_height(110, "display") + 28)), 812)
+        if fy > 760:                                      # the figure stands on the rule: end it before
+            rule = 1500 - fw - 40
         doc.text(fig[0], 1500, fy, 110, look.accent, "display", anchor="end")
         keep.append(_tb(fig[0], 1500, fy, 110, "display", "end"))
         if fig[1]:
@@ -196,7 +212,7 @@ def _poster(doc: Doc, look: _Look, lead: str, rest: list[str], status: str, fig:
     st = _status(doc, 112, 300, status, look.accent)
     if status:
         keep.append(st)
-    doc.line((110, 790), (1490, 790), "#FFFFFF", 1.5, 0.25)
+    doc.line((110, 790), (rule, 790), "#FFFFFF", 1.5, 0.25)
     _focus_on(doc, keep)
 
 
@@ -212,13 +228,16 @@ def _band(doc: Doc, look: _Look, lead: str, rest: list[str], status: str, fig: t
         doc.rect(-40, 318, 1680, 300, "#000", opacity=0.45, extra=f' filter="{doc.blur(18)}"')
         doc.rect(-40, 300, 1680, 300, paper)
         doc.rect(-40, 300, 1680, 10, look.accent)
-        size = fit_size(lead, 300, 1340 if not fig[0] else 960)
+        # The lead takes what the figure really leaves: "6,95 млрд дол." is twice as wide as "$6.95B"
+        # (30 Dec 2026: "ХАКЕРИ" was printed over it). A very wide figure gives way first.
+        fsize = fit_size(fig[0], 120, 640) if fig[0] else 120
+        size = fit_size(lead, 300, 1340 if not fig[0] else min(960, 1500 - _figure_width(fig, fsize) - 50 - 110))
         cap = T.cap_height(size, "display")
         doc.text(lead, 110, 450 + cap / 2, size, ink, "display")
         keep = [_tb(lead, 110, 450 + cap / 2, size, "display")]
         if fig[0]:
-            doc.text(fig[0], 1500, 470, 120, ink, "display", anchor="end")
-            keep.append(_tb(fig[0], 1500, 470, 120, "display", "end"))
+            doc.text(fig[0], 1500, 470, fsize, ink, "display", anchor="end")
+            keep.append(_tb(fig[0], 1500, 470, fsize, "display", "end"))
             if fig[1]:
                 doc.text(fig[1], 1500, 530, 36, "#5A5D66", "ui", anchor="end")
                 keep.append(_tb(fig[1], 1500, 530, 36, "ui", "end"))
@@ -253,8 +272,11 @@ def _split(doc: Doc, look: _Look, lead: str, rest: list[str], status: str, fig: 
         doc.text(T.fit("  /  ".join(rest), 46, 1600 - x - 90, "ui"), x, y, 46, look.accent, "ui")
         y += 90
     if fig[0]:
-        w = doc.text(fig[0], x, y + 30, 100, look.accent, "display")
-        keep.append(_tb(fig[0], x, y + 30, 100, "display"))
+        # the figure and its unit share the line and end inside the frame
+        unit = T.measure(T.supported(fig[1], "ui"), 36, "ui") + 20 if fig[1] else 0
+        fsize = fit_size(fig[0], 100, 1600 - x - 60 - unit)
+        w = doc.text(fig[0], x, y + 30, fsize, look.accent, "display")
+        keep.append(_tb(fig[0], x, y + 30, fsize, "display"))
         if fig[1]:
             doc.text(fig[1], x + w + 20, y + 30, 36, "#D8DDE4", "ui")
             keep.append(_tb(fig[1], x + w + 20, y + 30, 36, "ui"))

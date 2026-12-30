@@ -201,6 +201,6 @@ def gpu_cryptominer(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None
     name = next((e for e in brief.entities if e.upper() == "SANSAR"), "")
     if name:
         doc.text(name, 130, 150, 64, p.ink, "display", tracking=4)
-    _gauge(doc, 1160, 380, 280, p.safe, p.danger, "GPU")
+    _gauge(doc, 1160, 380, 280, p.safe, p.danger, doc.t("GPU"))
     doc.rect(0, 0, W, H, doc.rad([(0.55, "#000", 0), (1, "#000", 0.5)], 0.45, 0.5, 0.78))
     doc.focus = Box(110, 40, 1400, 788)

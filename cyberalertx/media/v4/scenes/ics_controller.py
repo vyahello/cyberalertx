@@ -24,7 +24,9 @@ from typing import Callable
 from .. import type as T
 from ..brief import EditorialBrief
 from ..kit import H, W, Box, Doc, f
+from ..labels import tr
 from . import scene
+from ._editorial import primary_product
 from ._camera import V3, Camera, add, path_of
 
 _VENDORS = ("Siemens", "Schneider Electric", "Rockwell Automation", "Mitsubishi Electric", "ABB", "Honeywell",
@@ -44,12 +46,31 @@ def _vendor(brief: EditorialBrief) -> str:
     return ""
 
 
+#: The large type when the story names neither a CVE nor a product.
+_SUBJECT = "INDUSTRIAL SYSTEMS"
+
+
+def _product(brief: EditorialBrief) -> str:
+    """What the story names: the advisory's product without its vendor (the line above
+    has it), cut at a comma or a word to stay readable; "" when it names nothing."""
+    vendor = _vendor(brief)
+    name = brief.entities[0] if brief.entities and brief.entities[0] == (brief.headline or "").strip() \
+        else primary_product(brief)[0]
+    if vendor and name.lower().startswith(vendor.lower() + " "):
+        name = name[len(vendor):].strip(" -,")
+    for sep in (", ", " "):
+        while len(name) > 34 and sep in name:
+            name = name.rsplit(sep, 1)[0].rstrip(" ,")
+    return name if len(name) <= 34 else ""
+
+
 def _identifier(brief: EditorialBrief) -> tuple[str, str]:
-    """(large identifier, small qualifier). A CVE only when facts carry it."""
+    """(large identifier, small qualifier): a CVE only when facts carry it, else the
+    product, else the subject in general. Never "ADVISORY" under "SECURITY ADVISORY"."""
     cves = [c for c in (brief.facts.get("cves") or []) if re.fullmatch(r"CVE-\d{4}-\d{4,7}", str(c))]
     if cves:
         return str(cves[0]), (f"+{len(cves) - 1} more" if len(cves) > 1 else "")
-    return "ADVISORY", ""
+    return _product(brief) or _SUBJECT, ""
 
 
 # ---------------------------------------------------------------- materials
@@ -199,8 +220,11 @@ def _plug(doc: Doc, cam: Camera, u: float, v: float, x0: float, y1: float, z1: f
 def _title_block(doc: Doc, brief: EditorialBrief, x: float, y: float, size: float, signal: str,
                  exploited: bool, max_w: float) -> None:
     ident, more = _identifier(brief)
+    generic = ident == _SUBJECT
+    ident, more = doc.t(ident) if generic else ident, doc.t(more)
     vendor = _vendor(brief)
-    kicker = ((vendor.upper() + "  ") if vendor else "") + ("EXPLOITED" if exploited else "SECURITY ADVISORY")
+    kicker = ((vendor.upper() + "  ") if vendor else "") + doc.t("EXPLOITED" if exploited else "REPORT" if generic else
+                                                                      "SECURITY ADVISORY")
     doc.rect(x, y - 92, 64, 8, signal)
     doc.text(kicker, x, y - 46, 30, "#C9CFD6", "ui_bold", tracking=3)
     while T.measure(ident, size, "ui_bold") > max_w and size > 40:
@@ -341,10 +365,13 @@ def ics_controller(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
 
 
 def alt_for(brief: EditorialBrief) -> tuple[str, str]:
-    """Names the identifier only when one is drawn (a CVE from the facts)."""
+    """Names the identifier that is drawn: a CVE, the product, or the subject."""
     ident, _ = _identifier(brief)
-    if ident == "ADVISORY":
-        return ("Illustration: industrial controller hardware on a DIN rail, under an 'ADVISORY' label.",
-                "Ілюстрація: промисловий контролер на DIN-рейці з написом «ADVISORY».")
+    if ident == _SUBJECT:
+        return (f"Illustration: industrial controller hardware on a DIN rail, under the words '{ident}'.",
+                f"Ілюстрація: промисловий контролер на DIN-рейці з написом «{tr(ident, brief.locale)}».")
+    if not ident.startswith("CVE-"):
+        return (f"Illustration: industrial controller hardware on a DIN rail, under the name '{ident}'.",
+                f"Ілюстрація: промисловий контролер на DIN-рейці з назвою «{ident}».")
     return (f"Illustration: industrial controller hardware on a DIN rail, with the advisory's identifier {ident}.",
             f"Ілюстрація: промисловий контролер на DIN-рейці з ідентифікатором бюлетеня {ident}.")

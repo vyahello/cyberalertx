@@ -35,7 +35,9 @@ from typing import Callable
 
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, f
+from ..labels import figure
 from . import scene
+from ._editorial import fit_size
 
 Pt = tuple[float, float]
 
@@ -151,12 +153,14 @@ def _money(brief: EditorialBrief) -> str:
 def _figure_block(doc: Doc, brief: EditorialBrief, x: float, y: float, size: float, color: str,
                   sub_color: str, anchor: str = "start") -> None:
     """The stated amount and what it was (crypto), nothing else."""
-    label = _money(brief)
+    label = figure(_money(brief), doc.locale)
     if not label:
         return
-    doc.text(label, x, y, size, color, "display", anchor=anchor, tracking=-size * 0.02)
+    # "400 млн+ дол." is twice as wide as "$400M+": it ends before the face
+    fig = fit_size(label, size, size * 4.1)
+    doc.text(label, x, y, fig, color, "display", anchor=anchor, tracking=-fig * 0.02)
     crypto = re.search(r"crypto|bitcoin|ether|крипт", brief.text or "")
-    doc.text("in crypto stolen" if crypto else "stolen", x + (4 if anchor == "start" else 0), y + size * 0.42,
+    doc.text(doc.t("in crypto stolen" if crypto else "stolen"), x + (4 if anchor == "start" else 0), y + size * 0.42,
              size * 0.26, sub_color, "ui_bold", anchor=anchor, tracking=size * 0.012)
 
 

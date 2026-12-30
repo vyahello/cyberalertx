@@ -5,8 +5,8 @@ The Ukrainian Drupal article showed an image reading "Advisory", "EXPLOITED",
 only the renderer's own words change (media/v4/labels.py). Story text (names,
 CVE ids, figures) is identical in both. English images are byte-identical to
 before (inputs hash unchanged, glyph table only extended). Text-free artwork
-shares one file. A Ukrainian page never shows English renderer words: without
-a UA variant it shows no image.
+shares one file. A Ukrainian page never shows English renderer words, and since
+O113 every story has a UA variant (tests/test_ua_picture_always.py).
 """
 from __future__ import annotations
 
@@ -749,7 +749,7 @@ def test_localize_variant_creates_the_twin_and_shares_text_free_files(tmp_path: 
     assert len(list(store.files.glob("*.svg"))) == 3                      # 2 EN files + 1 UA (phish shares)
 
 
-def test_a_scene_without_ukrainian_words_gets_no_twin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_scene_without_ukrainian_words_gets_the_ukrainian_cover(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     st = story("Police arrest ransomware gang members in Kyiv", "Police arrested five suspects.", key="s:pol",
                category="ransomware")
     plan = plan_for(st, V4)
@@ -758,7 +758,11 @@ def test_a_scene_without_ukrainian_words_gets_no_twin(tmp_path: Path, monkeypatc
     assert not L.is_localized(plan.brief.scene)
     en = MediaAsset(asset_id="illus:s:pol", story_key="s:pol", asset_type="editorial_illustration",
                     status="validated", generation_model=V4)
-    assert engine.localize_variant(MediaStore(tmp_path), st, plan, en) == "not localized"
+    store = MediaStore(tmp_path)
+    assert engine.localize_variant(store, st, plan, en) == "created"          # O113: never no picture at all
+    twin = store.get("illus:s:pol:ua")
+    assert twin is not None and twin.content_hash == B.inputs_hash(plan.brief.as_cover().for_locale("ua"))
+    assert "редакційна обкладинка" in twin.alt_text["ua"]
 
 
 # ---------------------------------------------------------------- every surface takes its edition's image

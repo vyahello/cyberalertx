@@ -73,7 +73,7 @@ _EXPLOIT_PHRASE = re.compile(
     r"(?:actively|known) exploited|exploited (?:in|bug|zero|outlook|flaw|as|by|since|for|to)\b|zero-days? exploited|"
     r"in the wild|under (?:active )?(?:attack|exploitation)|active(?:ly)? exploit\w*|being exploited|"
     r"exploitation (?:in the wild|attempts|activity)|"
-    r"(?:hackers|attackers|threat actors|cybercriminals|criminals|gangs?) (?:now |have |are )?"
+    r"(?:hackers?|attackers|threat actors|cybercriminals|criminals|gangs?) (?:now |have |are )?"
     r"(?:target\w*|exploit\w*|abus\w*|hijack\w*|breach\w*)|"
     r"exploit(?:s|ed|ing) (?:the |a |an |this |these |its |two |three |four |\w+ )?"
     r"(?:flaws?|vulnerabilit\w*|bugs?|zero-days?|cve-)|експлуатують|активно використов")
@@ -590,11 +590,17 @@ def _ledger(doc: Doc, a: _Adv, rng: random.Random) -> None:
     big = 190
     fy = 720
     w = doc.text(shown, 74, fy, big, st_col, "display", tracking=-big * 0.03)
-    doc.text(doc.n("flaws fixed" if a.patched else "flaws", shown), 74 + w + 22, fy, 58, "#FFFFFF", "ui")
+    noun = doc.n("flaws fixed" if a.patched else "flaws", shown)
+    cve_y = fy + 92
+    if 74 + w + 22 + T.measure(T.supported(noun, "ui"), 58, "ui") <= 900:
+        doc.text(noun, 74 + w + 22, fy, 58, "#FFFFFF", "ui")
+    else:                                    # it would run under the product: its own line below the figure
+        doc.text(noun, 80, fy + 66, 50, "#FFFFFF", "ui")
+        cve_y = fy + 132
     if a.cves:
-        cw = doc.text(a.cves[0], 80, fy + 92, 40, "#FFFFFF", "mono_bold")
+        cw = doc.text(a.cves[0], 80, cve_y, 40, "#FFFFFF", "mono_bold")
         if len(a.cves) > 1:
-            doc.text(doc.t(f"+{len(a.cves) - 1} more"), 80 + cw + 20, fy + 92, 30, p.muted, "mono")
+            doc.text(doc.t(f"+{len(a.cves) - 1} more"), 80 + cw + 20, cve_y, 30, p.muted, "mono")
     n = _count(a)
     markers = 2 <= n <= 40
     slot = Box(880, 150, 660, 430 if markers else 600)

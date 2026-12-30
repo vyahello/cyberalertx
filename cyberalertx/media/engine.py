@@ -53,6 +53,8 @@ class MediaRunResult:
     eligible: list[str] = field(default_factory=list)
     generated: list[str] = field(default_factory=list)
     reused: list[str] = field(default_factory=list)
+    #: Stories whose Ukrainian picture was missing and has been drawn in this run.
+    localized: list[str] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
     failed: list[dict[str, Any]] = field(default_factory=list)
     #: Stale claims removed: an article listed by a dissolved story's image.
@@ -252,6 +254,8 @@ def run(
                 existing.alt_text, changed = alt, True
             if changed and not dry_run:
                 store.put(existing)
+            if not dry_run:
+                _keep_twin(store, story, plan, existing, res)
             res.reused.append(story.key)
             continue
         if (existing and existing.status in ("validated", "published") and not upgrade_renderer
@@ -359,17 +363,18 @@ def run(
         store.put(asset)
         res.generated.append(story.key)
         # A new or redrawn V4.1 image gets its UA twin in the same run (same facts
-        # and composition, Ukrainian words). Existing images are never touched
-        # here: that is the explicit `tools.media localize` step.
+        # and composition, Ukrainian words). A story whose image is reused keeps
+        # its twin; only a missing one is drawn (`_keep_twin`).
         # A forced redraw covers both: the twin's inputs did not change either, so it would be kept as "current".
         got = (localize_variant(store, story, plan, asset, force=story.key in force) if asset.locale == "en"
                else "not V4")
         if got.startswith("failed"):
             res.failed.append({"story_key": story.key, "error": got, "attempt": 1, "renderer": V4,
                                "articles": members, "kept_previous_image": True, "locale": "ua"})
-        if got in ("not V4", "not localized") or got.startswith("failed"):
-            # The UA twin of the previous drawing would no longer match: retire it
-            # (kept, not served); the UA edition falls back until it has a new one.
+        if got == "not V4":
+            # Artwork without text replaced it, and both editions share that: retire the
+            # twin (kept, not served). A twin that could not be redrawn stays: an older
+            # picture of the same story, never an empty place on the Ukrainian pages.
             _retire_twin(store, story.key, f"the English image was redrawn ({img.model}, {got})", now)
         res.cost_usd += img.cost_usd
         _record_usage(store, {"at": now.isoformat(), "story_key": story.key, "method": img.method,
@@ -409,6 +414,26 @@ def _release_stale_members(store: MediaStore, stories: Sequence[Any],
     return released
 
 
+def _keep_twin(store: MediaStore, story: Any, plan: Any, en_asset: MediaAsset, res: MediaRunResult) -> None:
+    """The Ukrainian picture of a story whose English one is reused: it lists the
+    same articles, and is drawn when it is missing or was withdrawn. A valid one is
+    never redrawn here (that is `tools.media localize`)."""
+    if plan.renderer != V4 or en_asset.generation_model != V4 or en_asset.locale != "en":
+        return
+    twin = store.get(f"illus:{story.key}:ua")
+    if twin is not None and twin.status in ("validated", "published"):
+        if twin.members != en_asset.members:
+            twin.members = list(en_asset.members)
+            store.put(twin)
+        return
+    got = localize_variant(store, story, plan, en_asset)
+    if got in ("created", "updated"):
+        res.localized.append(story.key)
+    elif got.startswith("failed"):
+        res.failed.append({"story_key": story.key, "error": got, "attempt": 1, "renderer": V4,
+                           "articles": list(en_asset.members), "kept_previous_image": False, "locale": "ua"})
+
+
 def _retire_twin(store: MediaStore, story_key: str, why: str, now: datetime) -> None:
     twin = store.get(f"illus:{story_key}:ua")
     if twin is not None and twin.status in ("validated", "published"):
@@ -421,10 +446,13 @@ def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAs
     """Create or refresh the UA variant `illus:<story>:ua` of a V4.1 image: the
     same brief drawn with the renderer's Ukrainian words (media/v4/labels.py).
 
-    Returns what happened: "created", "updated", "current", "dry run",
-    "not localized" (its scene has no Ukrainian words yet: the UA edition shows
-    no image until it has), "not V4" (V2/V3 artwork has no text and is shared),
-    or "failed: ...". Files are content-addressed: artwork without renderer
+    Every story gets one: a scene that has no Ukrainian words yet, or that fails to
+    draw in Ukrainian, is replaced by the localized editorial cover of the same
+    story (names, figure and status from the same facts). On 29 Dec 2026 such a
+    scene took the picture off the top story of /ua.
+
+    Returns what happened: "created", "updated", "current", "dry run", "not V4"
+    (V2/V3 artwork has no text and is shared), or "failed: ...". Files are content-addressed: artwork without renderer
     words renders identical bytes and shares the English file. `force`: redraw
     a current twin (its Ukrainian words changed while its inputs did not); the
     record keeps its id and the replaced file stays in `previous_storage_keys`."""
@@ -433,9 +461,8 @@ def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAs
     from .renderer import Plan
     from .v4 import brief as v4
     from .v4.labels import is_localized
-    if not is_localized(plan.brief.scene):
-        return "not localized"
-    ub = plan.brief.for_locale("ua")
+    localized = is_localized(plan.brief.scene)
+    ub = (plan.brief if localized else plan.brief.as_cover()).for_locale("ua")
     h = v4.inputs_hash(ub)
     aid = f"illus:{story.key}:ua"
     cur = store.get(aid)
@@ -448,7 +475,16 @@ def localize_variant(store: MediaStore, story: Any, plan: Any, en_asset: MediaAs
     if dry_run:
         return "dry run"
     try:
-        data = render_plan(Plan(V4, ub, v4.alt_text(ub), h))
+        try:
+            data = render_plan(Plan(V4, ub, v4.alt_text(ub), h))
+        except Exception as exc:
+            if not localized:
+                raise
+            logger.warning("media: %s cannot be drawn in Ukrainian (%s: %s): using the cover", plan.brief.scene,
+                           type(exc).__name__, exc)
+            ub = plan.brief.as_cover().for_locale("ua")
+            h = v4.inputs_hash(ub)
+            data = render_plan(Plan(V4, ub, v4.alt_text(ub), h))
         sha, mime, w, ht = store.save_bytes(data, declared_mime="image/svg+xml")
     except Exception as exc:                       # never breaks the English image or the run
         return f"failed: {type(exc).__name__}: {exc}"[:300]

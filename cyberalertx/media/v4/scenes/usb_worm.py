@@ -81,16 +81,17 @@ def usb_worm(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     with doc.g(f"translate(1060 640) rotate(-14)"):
         doc.rect(-290, -104, 560, 6, "#DFF5E8", 3, opacity=0.35)
 
-    title = names[0] if names else "USB worm"
+    title = names[0] if names else doc.t("USB worm")
+    spreads = doc.t("spreads")
     doc.text(title, 150, 690, 84, p.ink, "display")
     y = 760
     if "CoffeeLoader" in names and title != "CoffeeLoader":
-        doc.text("spreads", 152, y + 12, 30, p.muted, "ui")
-        pill(doc, 152 + T.measure("spreads", 30, "ui") + 16, y - 22, "CoffeeLoader", fg="#FFFFFF", bg=p.danger,
+        doc.text(spreads, 152, y + 12, 30, p.muted, "ui")
+        pill(doc, 152 + T.measure(spreads, 30, "ui") + 16, y - 22, "CoffeeLoader", fg="#FFFFFF", bg=p.danger,
              size=30, font="ui_bold")
     years = brief.facts.get("years")
     if years and re.search(r"takedown|taken down|seized", text):
-        pill(doc, 152, 560, f"back {years} years after takedown", fg="#0B1310", bg="#F2C14E", size=24,
+        pill(doc, 152, 560, f"{doc.t('back')} {years} {doc.n('years', str(years))} {doc.t('after takedown')}", fg="#0B1310", bg="#F2C14E", size=24,
              font="ui_bold")
     doc.rect(0, 0, W, H, doc.rad([(0.55, "#000", 0), (1, "#000", 0.45)], 0.5, 0.5, 0.78))
     doc.focus = Box(100, 260, 1300, 731)

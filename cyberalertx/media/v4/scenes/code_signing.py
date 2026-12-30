@@ -96,12 +96,12 @@ def code_signing(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     for (x, y), lab in zip(nodes, stations):
         doc.circle(x, y, 52, "#1F1514", p.danger if crack else p.muted, 4)
         icon(doc, "server", x, y, 52, p.ink, 2.6)
-        doc.text(lab, x, y + 104, 40, p.ink, "ui_bold", anchor="middle")
+        doc.text(doc.t(lab) if lab == "build" else lab, x, y + 104, 40, p.ink, "ui_bold", anchor="middle")
     if entry:
         doc.text(entry, 40, floor - 36, 56, p.danger if crack else p.muted, "ui_bold")
 
     _seal(doc, scx, scy, sr, rng, "#B3261C", crack, hot)
-    doc.text("code signing", scx, scy + sr * 1.82, 46, p.ink, "ui_bold", anchor="middle", opacity=0.85)
+    doc.text(doc.t("code signing"), scx, scy + sr * 1.82, 46, p.ink, "ui_bold", anchor="middle", opacity=0.85)
 
     doc.rect(0, 0, W, H, doc.rad([(0.62, "#000", 0), (1, "#000", 0.5)], 0.5, 0.5, 0.78))
     doc.focus = Box(0, 82, 1400, 788)

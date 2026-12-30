@@ -33,6 +33,7 @@ from typing import Callable
 from ..brief import EditorialBrief
 from ..kit import Box, Doc, background, f, icon
 from . import scene
+from ._editorial import fit_size
 
 _INK = "#17181C"
 
@@ -93,10 +94,10 @@ def _card(doc: Doc, b: Box, *, title: str, owner: str, bits: list[list[bool]], a
     if official:
         doc.text(owner, b.x + 42, b.y + 140, 28, p.muted, "mono")
         icon(doc, "check", b.x + 66, b.b - 76, 54, p.safe, 5)
-        doc.text("official", b.x + 106, b.b - 58, 46, p.safe, "ui_bold")
+        doc.text(doc.t("official"), b.x + 106, b.b - 58, 46, p.safe, "ui_bold")
     else:
         icon(doc, "warn", b.x + 66, b.b - 76, 54, accent, 3.4)
-        doc.text("look-alike", b.x + 106, b.b - 58, 46, accent, "ui_bold")
+        doc.text(doc.t("look-alike"), b.x + 106, b.b - 58, 46, accent, "ui_bold")
     return gx + glyph / 2, gy + glyph / 2
 
 
@@ -132,9 +133,10 @@ def _pin_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         doc.text("@v4", 600, 214 + 95 * 0.22, 58, _INK, "mono_bold")
     doc.path("M420 300Q520 350 620 306", stroke=_INK, sw=4)
     doc.poly([(634, 300), (616, 322), (608, 298)], _INK)
-    doc.text("a tag can be moved", 340, 404, 40, _INK, "ui_bold")
-    doc.text("a SHA pins one", 340, 452, 34, p.muted, "ui")
-    doc.text("exact version", 340, 494, 34, p.muted, "ui")
+    moved = doc.t("a tag can be moved")                      # it ends before the look-alike's card (x = 700)
+    doc.text(moved, 340, 404, fit_size(moved, 40, 345, "ui_bold"), _INK, "ui_bold")
+    doc.text(doc.t("a SHA pins one"), 340, 452, 34, p.muted, "ui")
+    doc.text(doc.t("exact version"), 340, 494, 34, p.muted, "ui")
 
     # right: the official action behind, the look-alike in front; the pin
     # (the pinned SHA) goes into the look-alike's fingerprint
@@ -142,7 +144,7 @@ def _pin_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
           accent=_INK, official=True, glyph=180)
     tip = _card(doc, Box(700, 392, 780, 372), title="checkout", owner="", bits=fake_bits, accent=p.danger,
                 official=False, glyph=270)
-    doc.text("pinned SHA", 640, 640, 52, p.danger, "ui_bold", anchor="end")
+    doc.text(doc.t("pinned SHA"), 640, 640, 52, p.danger, "ui_bold", anchor="end")
     doc.path(f"M654 622C760 622 {f(tip[0] - 260)} {f(tip[1] + 20)} {f(tip[0] - 16)} {f(tip[1] + 4)}",
              stroke=p.danger, sw=4)
     _pin(doc, tip, 1.15, 30, p.danger)
@@ -156,7 +158,7 @@ def _rail_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     fake = _glyph_bits(rng)
     ry = 330.0
     doc.text("actions/checkout", 60, 132, 46, _INK, "mono_bold")
-    doc.text("official history", 64, 178, 30, p.muted, "ui")
+    doc.text(doc.t("official history"), 64, 178, 30, p.muted, "ui")
     doc.line((40, ry), (1560, ry), _INK, 8)
     xs = [140 + i * 250 for i in range(6)]
     for x, bits in zip(xs, commits):
@@ -170,7 +172,7 @@ def _rail_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.poly([(xs[4] + 30, ry - 192), (xs[4] + 6, ry - 196), (xs[4] + 22, ry - 214)], _INK)
     for x in (xs[2], xs[4]):
         doc.line((x, ry - 112), (x, ry - 56), _INK, 3, dash="5 6")
-    doc.text("a tag can be moved", xs[2] + 20, ry - 270, 32, _INK, "ui_bold")
+    doc.text(doc.t("a tag can be moved"), xs[2] + 20, ry - 270, 32, _INK, "ui_bold")
 
     # below, apart from the rail: the look-alike, named exactly by the pinned SHA
     lx, ly, ls = 1010, 560, 270
@@ -178,17 +180,17 @@ def _rail_comp(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     icon(doc, "cross", lx + ls / 2, (ry + ly) / 2 + 20, 46, p.danger, 4)
     doc.shadow(lx, ly, ls, ls, 26, 1.0)
     _glyph(doc, lx, ly, ls, fake, "#FFFFFF", bg=p.danger, r=26)
-    doc.text("look-alike", lx + ls + 36, ly + 92, 50, p.danger, "ui_bold")
+    doc.text(doc.t("look-alike"), lx + ls + 36, ly + 92, 50, p.danger, "ui_bold")
     doc.text("checkout", lx + ls + 36, ly + 152, 40, _INK, "mono_bold")
     # the pinned reference: the same fingerprint, fixed with a pin
     px, py, ps = 300, 610, 170
     doc.rect(px - 30, py - 30, ps + 60, ps + 60, "#FFFDF8", 24, stroke=_INK, sw=3)
     _glyph(doc, px, py, ps, fake, p.danger)
-    doc.text("pinned SHA", px - 28, py + ps + 96, 44, _INK, "ui_bold")
+    doc.text(doc.t("pinned SHA"), px - 28, py + ps + 96, 44, _INK, "ui_bold")
     doc.path(f"M{px + ps + 50} {py + ps / 2}C{px + ps + 260} {py + ps / 2} {lx - 260} {ly + ls / 2} {lx - 30} "
              f"{ly + ls / 2}", stroke=p.danger, sw=7)
     doc.poly([(lx - 12, ly + ls / 2), (lx - 44, ly + ls / 2 - 18), (lx - 44, ly + ls / 2 + 18)], p.danger)
-    doc.text("same fingerprint", (px + ps + lx) / 2 + 30, ly + ls / 2 - 30, 32, p.danger, "ui_bold",
+    doc.text(doc.t("same fingerprint"), (px + ps + lx) / 2 + 30, ly + ls / 2 - 30, 32, p.danger, "ui_bold",
              anchor="middle")
     doc.focus = Box(0, 0, 1600, 900)
 

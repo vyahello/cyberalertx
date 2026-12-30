@@ -44,12 +44,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     res = run(items, sheets=sheets, posts=posts, dry_run=args.dry_run,
               max_calls=args.max_calls, now=datetime.now(timezone.utc))
     print(json.dumps(res.summary(), ensure_ascii=False, indent=2))
-    if res.generated and not args.dry_run:
+    drawn = [*res.generated, *res.localized]
+    if drawn and not args.dry_run:
         from ..media.assets import MediaStore
         from ..media.warm import media_ids, warm
 
         store = MediaStore()
-        made = [store.get(f"illus:{key}{ed}") for key in res.generated for ed in ("", ":ua")]
+        made = [store.get(f"illus:{key}{ed}") for key in drawn for ed in ("", ":ua")]
         print(json.dumps({"image_sizes": warm(media_ids(a for a in made if a is not None))}))
     return 0
 

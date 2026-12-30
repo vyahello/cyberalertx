@@ -99,7 +99,7 @@ def disclosure_deadline(doc: Doc, brief: EditorialBrief, rng: random.Random) -> 
     _blade(doc, pivot, math.radians(-80), 420, back=False)
     doc.circle(pivot[0], pivot[1], 18, "#D9DEE3", "#56606A", 4)
     if days:
-        doc.text(f"{days} days", cut - 20, y - 40, 56, p.danger, "display", anchor="end")
+        doc.text(f"{days} {doc.n('days', str(days))}", cut - 20, y - 40, 56, p.danger, "display", anchor="end")
     if "project zero" in brief.text:
         size = fit_size("Project Zero", 84, 700, "display")
         doc.text("Project Zero", 110, 190, size, p.ink, "display")

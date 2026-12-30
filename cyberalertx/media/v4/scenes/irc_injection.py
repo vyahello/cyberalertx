@@ -39,11 +39,14 @@ def irc_injection(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     # ---- the product and the status: the only large type
     size = fit_size(name, 128, 760)
     base = 96 + T.cap_height(size, "display")
-    doc.text(name, 76, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
+    title = doc.t(name) if name == "IRC server" else name
+    doc.text(title, 76, base, size, "#FFFFFF", "display", tracking=-size * 0.015)
     if name != "IRC server":             # with no product named, the heading already says it
-        doc.text("IRC server", 80, base + 52, 30, p.muted, "ui")
+        doc.text(doc.t("IRC server"), 80, base + 52, 30, p.muted, "ui")
     if attack:
-        b = pill(doc, 80, base + 86, "EXPLOITED", fg="#0A0F1A", bg=st_col, size=50, font="ui_bold", pad=26)
+        label = doc.t("EXPLOITED")
+        b = pill(doc, 80, base + 86, label, fg="#0A0F1A", bg=st_col, size=fit_size(label, 50, 560, "ui_bold"),
+                 font="ui_bold", pad=26)
         x2 = b.r + 18
         if "kev" in text or "known exploited" in text:
             pill(doc, x2, base + 86, "CISA KEV", fg="#FFFFFF", bg="#0000", size=50, font="ui_bold", pad=26,
@@ -74,7 +77,7 @@ def irc_injection(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(cut + 6 + 20, my + 14, dw - 40, mh - 28, "none", 6, stroke="#0A0F1A", sw=5,
              extra=' stroke-dasharray="10 8"')
     doc.path(f"M{f(cut + 6 + dw / 2)} {f(my + mh + 30)}V{f(my + mh + 70)}H{f(x0 + 60)}", stroke=st_col, sw=2.5)
-    doc.text("delimiter not neutralised", x0 + 52, my + mh + 112, 30, st_col, "mono_bold")
+    doc.text(doc.t("delimiter not neutralised"), x0 + 52, my + mh + 112, 30, st_col, "mono_bold")
     # the remainder breaks off and drops into the server
     rx = cut + dw + 34
     ang = 30
@@ -85,7 +88,7 @@ def irc_injection(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         with doc.g(clip=doc.clip_rect(rx, my, rw, mh, mh / 2)):
             stripes = "".join(f"M{f(rx + i * 30)} {f(my + mh)}l{f(mh)} {f(-mh)}" for i in range(-5, 16))
             doc.path(stripes, stroke=st_col, sw=10, opacity=0.3, cap="butt")
-        doc.text("command", rx + 48, my + mh / 2 + 17, 50, "#FFFFFF", "mono_bold")
+        doc.text(doc.t("command"), rx + 48, my + mh / 2 + 17, 50, "#FFFFFF", "mono_bold")
     if cves:
         doc.text(cves[0], 80, 860, 30, p.muted, "mono")
     vignette(doc, 0.45)

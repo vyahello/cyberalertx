@@ -87,7 +87,7 @@ def selfhosted_saas(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None
     _pan(doc, rx, beam_y, pan_y, 500, brass, ink)
     _cloud(doc, rx, pan_y - 6, 480, p.accent)
     for x, label in ((lx, "SELF-HOSTED"), (rx, "SaaS")):
-        doc.text(label, x, pan_y + 150, 64, p.ink, "display", anchor="middle", tracking=2)
+        doc.text(doc.t(label), x, pan_y + 150, 64, p.ink, "display", anchor="middle", tracking=2)
     doc.focus = Box(70, 40, 1460, 821)
     vignette(doc, 0.3)
     _ = brief

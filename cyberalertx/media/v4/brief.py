@@ -96,7 +96,9 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Illustration: a version tag that can be moved, and a pinned commit that still points at look-alike "
        "code instead of the official action.",
        "Ілюстрація: тег версії, який можна перемістити, і закріплений коміт, що все одно вказує на підроблений "
-       "код замість офіційного."),
+       "код замість офіційного.",
+       # it explains tags, SHA pins and look-alike commits: not every GitHub Actions story is about them
+       head_requires=r"\bSHA\b|\bpin(?:s|ned|ning)\b|\btags?\b|\bimpost[eo]r"),
     _s("session_theft", [(r"session|токен|token|cookie|AiTM|adversary-in-the-middle|\bM365\b|Microsoft 365|"
                           r"Office 365|\bOAuth\b", 5), (r"phishing kit|фішинг", 3)], "glacier",
        "a cloud office sign-in page cloned by a phishing kit",
@@ -106,7 +108,11 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "the session token is replayed by the attacker.",
        "Ілюстрація: вхід проходить через ретранслятор фішингового набору до справжнього сервісу, а копію "
        "токена сесії зловмисник використовує повторно.",
-       exclude=("real Microsoft logos or interface",)),
+       exclude=("real Microsoft logos or interface",),
+       # "token" alone is an API key, an admin token or a model's output token ("Gemini 4 ... tokens")
+       requires=r"phish|фішинг|\bAiTM\b|adversary-in-the-middle|(?:live|reverse) prox",
+       head_requires=r"phish|фішинг|\bAiTM\b|adversary-in-the-middle|\bPhaaS\b|(?:live|reverse) prox|"
+                     r"device[- ]code|session hijack"),
     _s("rmm_console", [(r"N-central|N-able|\bRMM\b|remote monitoring|remote management|ScreenConnect|"
                         r"ConnectWise|Kaseya|SimpleHelp|віддален\w* (керуван|адміністр)|endpoint management|\bUEM\b", 7)], "midnight",
        "a remote monitoring and management console and its fleet of endpoints",
@@ -128,13 +134,21 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Ілюстрація: виправлення коду, що перетворюється на зубці ключа, — автоматизовані агенти роблять із патча"
        " експлойт.",
        # The picture asserts a patch turned into an exploit: the sources must say both.
-       requires=r"(?=[\s\S]*(?:\bAI\b|ШІ|штучн|agent))(?=[\s\S]*(?:patch|патч|виправлен|\bfix))"),
+       requires=r"(?=[\s\S]*(?:\bAI\b|ШІ|штучн|agent))(?=[\s\S]*(?:patch|патч|виправлен|\bfix))",
+       # ... and the headline must say that software makes the exploit or runs the attack. An AI product
+       # that is itself attacked or patched (ByteDance UI-TARS, Langflow) is a story about that product.
+       head_requires=r"\b(?:build|built|creat|generat|writ|develop|turn|craft)\w*\b.{0,60}\bexploits?\b|"
+                     r"(?:створ|генер|пиш|напис|перетвор)\w*.{0,60}(?:експлойт|експлоїт)|"
+                     r"\bexploits?\b.{0,40}\bfrom\b.{0,30}\b(?:patch|fix)|"
+                     r"(?:fully[- ]automated|autonomous)\b.{0,40}\battacks?\b|"
+                     r"(?:повністю автоматизован|автономн)\w*.{0,40}(?:кібератак|атак)|\bagentic\b|"
+                     r"\b(?:launch|unveil|introduc|benchmark)\w*|представ\w*"),
     _s("disclosure_deadline", [(r"disclosure (deadline|policy|window)|Project Zero|розкритт", 7)], "paper",
        "a vulnerability disclosure timeline", "the time vendors get to ship a fix is being shortened",
        "a bug-tracker timeline", "report -> fix deadline -> public disclosure",
        "Illustration: a tape measure starting at a bug, cut short by scissors: the disclosure deadline gets "
        "shorter.",
-       "Ілюстрація: рулетка, що починається від «жука», укорочена ножицями: строк розкриття скорочується."),
+       "Ілюстрація: рулетка, що починається від жука-помилки, укорочена ножицями: строк розкриття скорочується."),
     # A public body hit by an attack the sources only suspect was AI-assisted (UK DWP, Dec 2026): the
     # institution and its online service, the AI element marked as suspected. Not an offensive-tool story:
     # a named tool or a pentest framework stays with ai_offensive_tool.
@@ -217,7 +231,10 @@ CATALOGUE: tuple[SceneSpec, ...] = (
              r"\bNCA\b|Operation \w+|поліці\w*|Нацполіц\w*|кіберполіц\w*|ФБР|правоохорон\w*|СБУ|прокурату\w*|"
              r"Європол"),
     _s("crypto_theft", [(r"stole .{0,40}crypto|crypto(currency)? (heist|theft)|stolen from (Binance|Bybit|Coinbase|"
-                         r"an? (crypto )?exchange)|вкрадені з|викрав .{0,40}крипто|drain(ed|er)", 7),
+                         r"an? (crypto )?exchange)|вкрадені з|викрав .{0,40}крипто|drain(ed|er)|"
+                         r"(steal|stole)\w* [^.]{0,20}\$ ?[\d.,]+[^.]{0,60}\bcrypto|"
+                         r"(викра|вкра|украл)\w* [^.]{0,40}\$ ?\d[\d.,]*[^.]{0,40}крипт|"
+                         r"(викра|вкра|украл)\w* [^.]{0,30}крипт[^.]{0,30}\$ ?\d", 7),
                         (r"\$\s?\d|\d+[,.]?\d* ?(million|млн)", 2)], "midnight",
        "cryptocurrency taken from its owner", "funds move out of a wallet or exchange",
        "a wallet or exchange balance", "theft of cryptocurrency (amount only as reported)",
@@ -236,7 +253,8 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a video call with a synthetic participant", "victims are deceived by deepfaked video calls",
        "a video-conferencing window", "real-time face synthesis on a call",
        "Illustration: a video call whose participant wears a mask over a synthetic face.",
-       "Ілюстрація: відеодзвінок, учасник якого носить маску поверх синтетичного обличчя."),
+       "Ілюстрація: відеодзвінок, учасник якого носить маску поверх синтетичного обличчя.",
+       excludes=r"VoLTE|exploit chain"),
     _s("third_party_script", [(r"supply[- ]chain attack infects|Optimizely|third-party (script|tag)|"
                                r"(JavaScript|JS) (library|tag)|Magecart|skimmer|CDN", 8)], "midnight",
        "a shared third-party script loaded by many websites",
@@ -256,7 +274,9 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a USB worm spreading between computers", "the worm copies itself through removable drives",
        "an office desk", "removable-media propagation, then a second-stage loader",
        "Illustration: a USB flash drive with a trail of copies of itself.",
-       "Ілюстрація: USB-флешка зі слідом власних копій."),
+       "Ілюстрація: USB-флешка зі слідом власних копій.",
+       # a worm in npm, on GitHub or in a messenger is not on a flash drive; "Webworm" is a group's name
+       requires=r"\bUSB\b|removable (?:drive|media|device)|flash drive|флешк|знімн\w* нос|Retadup"),
     _s("gpu_cryptominer", [(r"\bGPU\b|NVIDIA|graphics card|відеокарт", 7), (r"cryptomin|miner|майнер", 2)],
        "forest", "a GPU hijacked for cryptomining", "a modified driver library hides the GPU load",
        "a Linux server with a graphics card", "tampered monitoring library reports idle while the GPU is maxed",
@@ -270,7 +290,9 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Linux servers and their network stack", "crafted network traffic crashes the server",
        "a server console", "malformed TCP traffic triggering a kernel failure",
        "Illustration: a server knocked over by a noisy stream of network traffic.",
-       "Ілюстрація: сервер, перекинутий шумним потоком мережевого трафіку."),
+       "Ілюстрація: сервер, перекинутий шумним потоком мережевого трафіку.",
+       head_requires=r"\bcrash(?:es|ed|ing)?\b(?! report)|denial[- ]of[- ]service|\bDoS\b|kernel panic|NoisyTCP|"
+                     r"відмов\w* в обслуговуванні"),
     _s("irc_injection", [(r"\bIRC\b|UnrealIRCd", 8), (r"command injection", 3)], "midnight",
        "an IRC server", "a crafted message makes the server run attacker commands",
        "a chat server and its shell", "command injection through the IRC daemon",
@@ -308,7 +330,8 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "the affected organisation's systems", "encryption of files and servers",
        "Illustration: the affected systems bound in chains and locked with a large padlock.",
        "Ілюстрація: уражені системи в ланцюгах і під великим замком."),
-    _s("telecom", [(r"telecom|телеком|\b5G\b|mobile network|operator|оператор|base station|зв'язку", 6)],
+    _s("telecom", [(r"telecom|телеком|\b[345]G\b|mobile network|(?:mobile|cellular|network|phone|infrastructure) operator|"
+                         r"мобільн\w* оператор|оператор\w* (?:мобільн|зв['’]язку)|Київстар|base station|базов\w* станц", 6)],
        "midnight", "telecommunications infrastructure", "operators harden the network against disruption",
        "a mobile network site", "network resilience (analysis, no incident)",
        "Illustration: a mobile network mast against a dusk skyline, with radio waves.",
@@ -321,7 +344,9 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a government network and a public cloud service", "C2 over a legitimate cloud API",
        "Illustration: a government building with a side door open to an ordinary cloud service.",
        "Ілюстрація: урядова будівля з відчиненими бічними дверима до звичайного хмарного сервісу.",
-       head_requires=r"cloud|хмар|Google Drive|OneDrive|Dropbox|Graph API|\bSaaS\b"),
+       # the building is a government's; "Nextcloud" and "OVHcloud" are products, not the cloud
+       requires=r"espionage|шпигун|government|уряд|\bAPT\b|ministr|міністер|military|військов",
+       head_requires=r"\bcloud|\bхмар|Google Drive|OneDrive|Dropbox|Graph API|\bSaaS\b"),
     _s("cloud_breach", [(r"cloud (provider|breach|tenant|storage|account|credentials|keys)|хмарн\w* (провайдер|сервіс)|"
                          r"\bS3\b|bucket|Azure|\bAWS\b|Snowflake", 6)], "glacier",
        "data held by a third-party cloud provider", "records are taken from the provider's environment",
@@ -380,7 +405,9 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "self-hosted infrastructure versus a SaaS subscription", "a business weighs control against convenience",
        "a server cabinet and a cloud service", "comparison (analysis, no incident)",
        "Illustration: a balance weighing a self-hosted server cabinet against a SaaS cloud.",
-       "Ілюстрація: терези: на одній шальці власна серверна шафа, на другій — SaaS-хмара."),
+       "Ілюстрація: терези: на одній шальці власна серверна шафа, на другій — SaaS-хмара.",
+       # it weighs one against the other: a flaw in a self-hosted product is a story about that product
+       head_requires=r"(?=.*(?:self-hosted|on-prem|власн))(?=.*(?:\bSaaS\b|\bcloud|хмар))"),
     _s("ai_code_audit", [(r"\b(AI|LLM|model|agent)s?\W+(?:\w+\W+){0,3}(found|finds|discover\w*|spot\w*|"
                           r"audit\w*|hunt\w*|uncover\w*)|vulnerability (discovery|research)|bug[- ]hunting|"
                           r"(ШІ|модель)\W+(?:\w+\W+){0,3}(знайш|виявил|виявив)", 6),
@@ -442,12 +469,14 @@ _TEXT_WEIGHTS = {"main": 3.0, "title": 2.0, "post": 1.0, "excerpt": 1.0}
 
 # ---------------------------------------------------------------- facts
 
-_NUM = r"(?<![\w$.,-])(\d{1,3}(?:[ ,. ]\d{3})+|\d+(?:\.\d+)?)"
+#: Not the number in a product's name: "Microsoft 365 accounts" are not 365 accounts.
+_NUM = (r"(?<!microsoft )(?<!office )(?<!windows )(?<!android )(?<!ios )(?<!macos )"
+        r"(?<![\w$.,-])(\d{1,3}(?:[ ,. ]\d{3})+|\d+(?:\.\d+)?)")
 #: Scale words after a count ("37.6M records", "1.2 million people", "40 тис. клієнтів").
 _UNIT = r"(?:\s*(M|million|mln|млн\.?|мільйон\w*|K|thousand|тис\.?|тисяч\w*|B|bn|billion|млрд\.?)(?![\w]))?"
 _GAP = r"\s*(?:[^\W\d]+\s+){0,2}"           # up to two words: "customer records", "user accounts"
 _FACT_PATTERNS: tuple[tuple[str, str], ...] = (
-    ("accounts", _NUM + _UNIT + r"\s*(?:\+\s*)?" + _GAP + r"(?:accounts|облікових записів|акаунт\w*)"),
+    ("accounts", _NUM + _UNIT + r"\s*(?:\+\s*)?(?:(?:Microsoft|Office)\s+365\s+)?" + _GAP + r"(?:accounts|облікових записів|акаунт\w*)"),
     ("people", _NUM + _UNIT + _GAP + r"(?:people|individuals|persons|drivers|employees|customers|patients|users|"
                                     r"людей|осіб|клієнтів|водіїв)"),
     ("records", _NUM + _UNIT + _GAP + r"(?:records|(?<!облікових )записів)"),
@@ -483,7 +512,10 @@ def _org_noun(m: re.Match[str]) -> str:
     return noun
 
 
-_MONEY = re.compile(r"\$\s?(\d+(?:[.,]\d+)?)\s*(million|billion|m|bn|мільйон\w*|млн|млрд)?", re.I)
+#: "$6.43 billion", "$770 000", "$220 тисяч", "$1,234,567": the whole number and its scale word.
+_MONEY = re.compile(r"\$\s?(\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)"
+                    r"(?:[\s-]*(million|billion|thousand|mln|m|bn|b|k|мільйон\w*|мільярд\w*|тисяч\w*|млн|млрд|тис)"
+                    r"(?!\w))?", re.I)
 _CVE = re.compile(r"CVE-\d{4}-\d{4,7}", re.I)
 
 
@@ -493,9 +525,19 @@ def _scale(unit: str) -> str:
         return ""
     if u in ("m", "million", "mln", "млн") or u.startswith("мільйон"):
         return "M"
-    if u in ("b", "bn", "billion", "млрд"):
+    if u in ("b", "bn", "billion", "млрд") or u.startswith("мільярд"):
         return "B"
     return "K"
+
+
+def _amount(m: re.Match[str]) -> tuple[str, str]:
+    """A `_MONEY` match as (digits, scale): ("6.43", "B"), ("770,000", ""), ("220", "K")."""
+    digits = m.group(1)
+    if re.fullmatch(r"\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+", digits):
+        digits = re.sub(r"[ \u00a0\u202f]", ",", digits)
+    else:                                  # "40,5 млн" is a decimal comma (Ukrainian)
+        digits = re.sub(r"^(\d+),(\d{1,2})$", r"\1.\2", digits)
+    return digits, _scale(m.group(2) or "")
 
 
 def _clean_num(s: str) -> str:
@@ -527,11 +569,7 @@ def extract_facts(title: str, excerpt: str, post: str) -> dict[str, Any]:
         if "money" not in facts:
             m = _MONEY.search(text)
             if m:
-                unit = (m.group(2) or "").lower()
-                unit = "M" if unit.startswith(("m", "мільйон", "млн")) else "B" if unit.startswith(("b", "млрд"))\
-                    else ""
-                # "40,5 млн" is a decimal comma (Ukrainian), "1,500" a thousands separator
-                amount = re.sub(r"^(\d+),(\d{1,2})$", r"\1.\2", m.group(1))
+                amount, unit = _amount(m)
                 facts["money"] = f"${amount}{unit}"
                 prefix = text[max(0, m.start() - 22):m.start()].lower()
                 if re.search(r"(more than|over|at least|понад|більше|щонайменше)\s*$", prefix):
@@ -548,9 +586,7 @@ def extract_facts(title: str, excerpt: str, post: str) -> dict[str, Any]:
     if facts.get("money") and excerpt:
         m = _MONEY.search(excerpt)
         if m:
-            unit = (m.group(2) or "").lower()
-            unit = "M" if unit.startswith(("m", "мільйон", "млн")) else "B" if unit.startswith(("b", "млрд")) else ""
-            amount = re.sub(r"^(\d+),(\d{1,2})$", r"\1.\2", m.group(1))
+            amount, unit = _amount(m)
             head = re.match(r"\$(\d+)([MB])$", str(facts["money"]))          # a rounded headline figure only
             if head and "." in amount and amount.split(".")[0] == head.group(1) and head.group(2) == unit:
                 prefix = excerpt[max(0, m.start() - 22):m.start()].lower()
@@ -627,7 +663,8 @@ DEMONYMS = frozenset({
     "Belarusian", "Romanian", "Czech", "Hungarian", "Taiwanese", "Singaporean", "Mexican", "Nigerian", "Estonian",
     "Latvian", "Lithuanian", "Georgian", "Moldovan", "Slovak", "Austrian", "Belgian", "Swiss", "Portuguese",
     "Greek", "Thai", "Malaysian", "Indonesian", "Filipino", "Saudi", "Emirati", "Egyptian", "African", "Asian",
-    "Korean", "Russian", "South",
+    "Korean", "Russian", "South", "Americans", "Peruvian", "Colombian", "Argentine", "Chilean", "Syrian", "Iraqi",
+    "Lebanese", "Afghan", "Bulgarian", "Serbian", "Croatian", "Kazakh", "Armenian", "Azerbaijani",
 })
 
 
@@ -659,6 +696,30 @@ _OPENERS = {"Still", "You", "Your", "Yours", "Here", "There", "Even", "Just", "N
             "Want", "We", "Our", "They", "Their", "It", "Its", "These", "Those", "If", "So", "But", "Yes", "No",
             "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Was", "Were", "Tired",
             "Ready", "Looking", "Struggling", "Tracking"}
+
+
+#: Hyphenated descriptions a Title Case headline capitalises ("Self-Spreading Worm",
+#: "Six-Hour Attack", "Rust-Based"): they qualify the subject and never name it.
+_DESCRIBES = re.compile(
+    r"(?!Post-Quantum\b)(?:Self|Cross|Post|Pre|Low|High|Max|Zero|Open|Multi|Anti|Non|Ex|Large|Small|One|Two|Three|Four|Five|Six|Seven|"
+    r"Eight|Nine|Ten|Year|Month|Week|Day)-[A-Za-z-]+|"
+    r"[A-Z][\w-]*-(?:Based|Spreading|Hour|Day|Week|Month|Year|Long|Powered|Like|Facing|Exposed|Speaking|Linked|Backed|"
+    r"Stealing|Skimming|Theft|Platform|Privilege|Enabled|Wide|Control|Breaking|Growing|Time|Layer|Booting|Write|"
+    r"Exploitation|Format|Character|Side|Run|Chain|Old|Made|Evading|Planted|Memory|Source|Imaging|Hosted|Signed|"
+    r"Severity|Scale|Click|Themed|Sponsored|Driven|Assisted|Aware|Level|Factor|Party|Stage)|Break-In|Built-In|"
+    r"Hands-On", re.I)
+
+
+#: Ordinary words a Title Case headline capitalises. Beside a name they belong to it
+#: ("Active Directory"); alone they were drawn as the story's subject ("First", "Into").
+_ORDINARY = frozenset({
+    "Threat", "Into", "First", "With", "State", "You", "Stealer", "Targeting", "Researcher", "Researchers", "Public",
+    "Online", "App", "Apps", "Recently", "Mobile", "Social", "Legitimate", "Identity", "Directory", "Account", "Device",
+    "Path", "Trust", "This", "Projects", "Machine", "Network", "Policy", "Access", "Some", "Files", "Business",
+    "Cybersecurity", "Hackers", "Mass-Scanning"})
+#: A headline that opens with the victim's trade: "Retail giant Ahold Delhaize ...".
+_TRADE = re.compile(r"([A-Z][a-z]+) (?:[a-z-]+ ){0,3}(?:giant|firm|company|provider|maker|operator|agency|chain|group|"
+                    r"retailer|bank|startup|vendor|service|platform|developer|manufacturer|insurer|airline)s? (?=[A-Z])")
 
 
 def _sentence_start(title: str, pos: int) -> bool:
@@ -763,6 +824,12 @@ class EditorialBrief:
         """The same brief, drawn for another edition."""
         from dataclasses import replace
         return replace(self, locale=locale)
+
+    def as_cover(self) -> "EditorialBrief":
+        """The same story as the editorial cover: what an edition shows when this
+        scene cannot be drawn in its language."""
+        from dataclasses import replace
+        return replace(self, scene=FALLBACK.id, palette=FALLBACK.palette, library_id="")
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -988,6 +1055,13 @@ def build(story: Any) -> EditorialBrief:
     for e in extract_entities(post_title, excerpt):
         if e not in names and re.search(r"(?<!\w)" + re.escape(e) + r"(?!\w)", excerpt):
             names.append(e)
+    names = [n for n in names if n.startswith("AI-") or not _DESCRIBES.fullmatch(n)]
+    names = [n for n in names if n not in _ORDINARY or any(
+        re.search(rf"(?<!\w)(?:{re.escape(o)} {n}|{n} {re.escape(o)})(?!\w)", f"{title}. {post} {excerpt}")
+        for o in names if o != n)]
+    trade = _TRADE.match(title)                   # "Financial services giant Voya": the name is Voya
+    if trade and trade.group(1) in names and len(names) > 1:
+        names.remove(trade.group(1))
     if ics_advisory(anchor) and title.strip():
         names = [title.strip()]                   # the advisory's subject is exactly the product it names
     entities = tuple(names[:6])

@@ -633,7 +633,7 @@ def test_sites_alt_mentions_the_phone_only_when_it_is_drawn() -> None:
 
 def test_ics_alt_names_an_identifier_only_when_one_is_drawn() -> None:
     b = _brief_for("ics_controller", facts={})
-    assert "'ADVISORY'" in B.alt_text(b)["en"] and "identifier" not in B.alt_text(b)["en"]
+    assert "identifier" not in B.alt_text(b)["en"] and "ADVISORY" not in B.alt_text(b)["en"]
     b2 = _brief_for("ics_controller", facts={"cves": ["CVE-2026-1111"]})
     assert "CVE-2026-1111" in B.alt_text(b2)["en"]
 

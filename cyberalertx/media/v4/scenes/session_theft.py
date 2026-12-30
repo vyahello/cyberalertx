@@ -92,8 +92,9 @@ def _token(doc: Doc, cx: float, cy: float, w: float, fill: str, *, angle: float 
         icon(doc, "key", x + w * 0.15, cy, w * 0.17, "#FFFFFF", max(2.4, w / 90))
         if label:
             size = w * 0.098
-            doc.text("session", x + w * 0.37, cy - size * 0.18, size, "#FFFFFF", "ui_bold")
-            doc.text("token", x + w * 0.37, cy + size * 0.98, size, "#FFFFFF", "ui_bold")
+            upper, lower = doc.t("session token").split()
+            doc.text(upper, x + w * 0.37, cy - size * 0.18, size, "#FFFFFF", "ui_bold")
+            doc.text(lower, x + w * 0.37, cy + size * 0.98, size, "#FFFFFF", "ui_bold")
 
 
 def _signin(doc: Doc, b: Box, *, accent: str, line: str) -> None:
@@ -191,7 +192,7 @@ def _lanes(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     # victim's sign-in (left) and the lane through the kit to the service
     _lane(doc, 330, svc.x + 20, y1, lane_col)
     _signin(doc, Box(44, 112, 330, 410), accent=p.accent, line=p.line)
-    _kit_block(doc, kit, _relay_label(brief), kits, y1, lane_col)
+    _kit_block(doc, kit, doc.t(_relay_label(brief)), kits, y1, lane_col)
     # inside the channel: the victim's token, and the copy leaving it
     _token(doc, kit.cx, y1, 120, p.accent, label=False, shadow=False)
     doc.path(f"M{f(kit.cx)} {f(y1 + 34)}V{f(y2 - 100)}", stroke=p.danger, sw=6, dash="2 13")
@@ -202,7 +203,7 @@ def _lanes(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _lane(doc, 990, svc.x + 20, y2, p.danger)
     _service(doc, svc, name, (y1, y2), p.danger, p.safe)
     _token(doc, kit.cx, y2 + 8, 500, p.danger, angle=-6)
-    doc.text("replay", 1112, y2 - 58, 84, p.danger, "display", anchor="middle")
+    doc.text(doc.t("replay"), 1112, y2 - 58, 84, p.danger, "display", anchor="middle")
     doc.focus = Box(440, 110, 1120, 630)
 
 
@@ -244,7 +245,7 @@ def _twins(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     _browser(doc, Box(990, 150, 570, 470), dark=True, accent=p.danger)
     if name:
         doc.text(name, 64, 88, 40, p.ink, "ui_bold")
-    doc.text("replay", 1275, 112, 84, p.danger, "display", anchor="middle")
+    doc.text(doc.t("replay"), 1275, 112, 84, p.danger, "display", anchor="middle")
     # the chain along the bottom: the victim's token -> the kit -> its copy
     ty = 742.0
     doc.path(f"M380 {f(ty)}H1150", stroke=p.danger, sw=6, dash="2 13")
@@ -254,7 +255,7 @@ def _twins(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
     doc.rect(plate.x, plate.y, plate.w, plate.h, "#05090F", 22)
     doc.rect(plate.x + 1, plate.y + 1, plate.w - 2, plate.h - 2, "none", 21, stroke="#FFFFFF", sw=1.2,
              opacity=0.14)
-    label = _relay_label(brief)
+    label = doc.t(_relay_label(brief))
     size = min(56.0, (plate.w - 48) / max(1.0, T.measure(label, 1, "ui_bold")))
     doc.text(label, plate.cx, plate.y + 30 + size * 0.69, size, "#FFFFFF", "ui_bold", anchor="middle")
     if kits:

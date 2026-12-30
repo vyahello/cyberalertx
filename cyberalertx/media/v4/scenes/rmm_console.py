@@ -20,6 +20,7 @@ from .. import type as T
 from ..brief import EditorialBrief, mentions
 from ..kit import Box, Doc, W, H, f
 from . import scene
+from ._editorial import fit_size
 
 _ATTACK = ("exploited", "confirmed", "attacks_observed", "compromise")
 _PRODUCTS = ("N-central", "ScreenConnect", "SimpleHelp", "Kaseya", "ConnectWise", "N-able")
@@ -167,12 +168,13 @@ def rmm_console(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         # stays ("30+ flaws disclosed", N-able took the service offline instead)
         n = flaws + ("+" if brief.facts.get("flaws_plus") else "")
         fixed = re.search(r"\bpatch(?:es|ed)\b|\bfix(?:es|ed)\b|hotfix", brief.headline or "", re.I)
-        lab = f"{n} flaws patched" if fixed else f"{n} flaws disclosed"
-        tw = T.measure(T.supported(lab, "ui_bold"), 30, "ui_bold")
+        lab = f"{n} {doc.n('flaws patched' if fixed else 'flaws disclosed', n)}"
+        size = fit_size(lab, 30, 400, "ui_bold")
+        tw = T.measure(T.supported(lab, "ui_bold"), size, "ui_bold")
         doc.path(f"M{f(tx)} {f(ty)}H{f(tx + tw + 46)}V{f(ty + 60)}H{f(tx)}L{f(tx - 18)} {f(ty + 30)}Z",
                  fill=p.warn)
         doc.circle(tx + 4, ty + 30, 5, "#0E1524")
-        doc.text(lab, tx + 24, ty + 41, 30, "#1A1405", "ui_bold")
+        doc.text(lab, tx + 24, ty + 41, size, "#1A1405", "ui_bold")
 
     doc.rect(0, 0, W, H, doc.rad([(0.6, "#000", 0), (1, "#000", 0.55)], 0.5, 0.45, 0.78))
     doc.focus = Box(190, 40, 1240, 698)

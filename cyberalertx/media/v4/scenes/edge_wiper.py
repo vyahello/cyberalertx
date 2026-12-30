@@ -140,9 +140,9 @@ def edge_wiper(doc: Doc, brief: EditorialBrief, rng: random.Random) -> None:
         _label(doc, vendor, gx, gy + gh + 92, 56, p.ink)
     flaws = str(brief.facts.get("flaws", "")).strip()
     if not attacked and flaws.isdigit():
-        _label(doc, f"{flaws} flaws", gx + gw + 150, gy - 160, 84, p.warn, "end")
+        _label(doc, f"{flaws} {doc.n('flaws', flaws)}", gx + gw + 150, gy - 160, 84, p.warn, "end")
     elif attacked and not wiper and "root" in text:
-        _label(doc, "root access", gx + gw + 150, gy - 160, 72, red, "end")
+        _label(doc, doc.t("root access"), gx + gw + 150, gy - 160, 72, red, "end")
 
     doc.rect(0, 0, W, H, doc.rad([(0.6, "#000", 0), (1, "#000", 0.5)], 0.5, 0.5, 0.78))
     doc.focus = Box(40, 80, 1480, 833) if wiper else Box(180, 150, 1220, 686)

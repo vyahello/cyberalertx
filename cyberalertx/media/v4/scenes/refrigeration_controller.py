@@ -188,7 +188,7 @@ def _controller(doc: Doc, c: Box, *, hot: bool) -> tuple[float, float]:
         cx, cy = kx + kw / 2, ky + 39
         ink = "#4A5866"
         if k == 0:
-            doc.text("SET", cx, cy + 10, 28, ink, "ui_bold", anchor="middle")
+            doc.text(doc.t("SET"), cx, cy + 10, 28, ink, "ui_bold", anchor="middle")
         elif k == 1:
             doc.poly([(cx - 15, cy + 9), (cx + 15, cy + 9), (cx, cy - 11)], ink)
         elif k == 2:

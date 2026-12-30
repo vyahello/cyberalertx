@@ -9,9 +9,10 @@ change between the EN and the UA image.
 
 `tr(label, locale)` is strict: a scene that asks for a label this table does
 not know raises, so a missing translation is a failing test, never English on a
-Ukrainian image. Only scenes listed in `LOCALIZED_SCENES` are drawn in
-Ukrainian; any other scene has no UA image yet and the Ukrainian edition falls
-back (assets.illustration_for_member).
+Ukrainian image. Every scene of the catalogue is listed in `LOCALIZED_SCENES`
+(tests/test_ua_picture_always.py); a new scene that is not listed yet gives the
+Ukrainian edition the localized cover instead (`engine.localize_variant`), so a
+story is never left without a picture there.
 """
 from __future__ import annotations
 
@@ -27,11 +28,58 @@ LOCALIZED_SCENES = frozenset({"vuln_advisory", "dossier", "breach_notice", "malw
                               # O95 (6 Dec 2026): these draw no renderer words (only names from the
                               # story), so both editions share one file. Unlisted, their UA editions
                               # had no image and their Telegram/Threads UA posts waited for one.
-                              "compromised_sites", "ai_code_audit", "telecom"})
+                              "compromised_sites", "ai_code_audit", "telecom",
+                              # O113 (30 Dec 2026): the rest of the catalogue. A scene missing here left the
+                              # Ukrainian edition without a picture (the top story of /ua, 30 Dec).
+                              "ci_pinning", "code_signing", "crypto_theft", "deepfake_call",
+                              "disclosure_deadline", "edge_wiper", "espionage_backdoor", "gpu_cryptominer",
+                              "hpc_drawn", "ics_controller", "irc_injection", "kernel_dos", "patch_to_exploit",
+                              "payment_skimmer", "refrigeration_controller", "rmm_console", "selfhosted_saas",
+                              "session_theft", "usb_worm"})
 
 #: English label -> Ukrainian. Uppercase labels stay uppercase (compact badges);
 #: sentence-case labels stay sentence case.
 UA: dict[str, str] = {
+    # ci_pinning
+    "official": "оригінал",
+    "look-alike": "підробка",
+    "a tag can be moved": "тег можна перемістити",
+    "a SHA pins one": "SHA закріплює",
+    "exact version": "точну версію",
+    "pinned SHA": "закріплений SHA",
+    "official history": "офіційна історія",
+    "same fingerprint": "той самий відбиток",
+    # code_signing, crypto_theft, deepfake_call
+    "code signing": "підпис коду",
+    "build": "збірка",
+    "STOLEN": "ВИКРАДЕНО",
+    "crypto": "крипто",
+    "stolen": "викрадено",
+    "in crypto stolen": "викрадено у криптовалюті",
+    # edge_wiper, irc_injection
+    "root access": "доступ root",
+    "IRC server": "IRC-сервер",
+    "delimiter not neutralised": "роздільник не знешкоджено",
+    "command": "команда",
+    # payment_skimmer
+    "Card number": "Номер картки",
+    "Expiry": "Термін дії",
+    "Pay": "Сплатити",
+    "Checkout": "Оплата",
+    # ics_controller without a product name
+    "INDUSTRIAL SYSTEMS": "ПРОМИСЛОВІ СИСТЕМИ",
+    # selfhosted_saas, usb_worm
+    "SELF-HOSTED": "ВЛАСНИЙ СЕРВЕР",
+    "USB worm": "USB-хробак",
+    "spreads": "поширює",
+    "back": "знову через",                              # "знову через 5 років після ліквідації"
+    "after takedown": "після ліквідації",
+    # session_theft
+    "session token": "токен сесії",
+    "replay": "повтор",
+    "phishing kit": "фішинговий набір",
+    "phishing relay": "фішинговий ретранслятор",
+    "live proxy": "проксі-сервер",
     # vulnerability advisories and status badges (same words as the UA site's evidence states)
     "SECURITY ADVISORY": "ПОПЕРЕДЖЕННЯ ПРО БЕЗПЕКУ",
     "ADVISORY": "ПОПЕРЕДЖЕННЯ",
@@ -136,6 +184,7 @@ UA: dict[str, str] = {
     "driver data": "дані водіїв",
     "email addresses": "адреси електронної пошти",
     "customer data": "дані клієнтів",
+    "exposed data": "розкриті дані",
     "organizations": "організацій",
     "IT PROVIDER HACK": "ЗЛАМ ІТ-ПОСТАЧАЛЬНИКА",
     "IT PROVIDER BREACH": "ВИТІК В ІТ-ПОСТАЧАЛЬНИКА",
@@ -281,6 +330,11 @@ FORMS: dict[str, tuple[str, str, str, str]] = {
     "flaws": ("вразливість", "вразливості", "вразливостей", "вразливості"),
     "flaws fixed": ("вразливість виправлено", "вразливості виправлено", "вразливостей виправлено",
                     "вразливості виправлено"),
+    "flaws patched": ("вразливість виправлено", "вразливості виправлено", "вразливостей виправлено",
+                      "вразливості виправлено"),
+    "flaws disclosed": ("вразливість розкрито", "вразливості розкрито", "вразливостей розкрито",
+                        "вразливості розкрито"),
+    "days": ("день", "дні", "днів", "дня"),
     "accounts": ("акаунт", "акаунти", "акаунтів", "акаунта"),
     "people": ("людина", "людини", "людей", "людини"),
     "records": ("запис", "записи", "записів", "запису"),
@@ -423,7 +477,8 @@ def arrest_key(text: str) -> str:
 #: only the spelled-out label "SINGLE SIGN-ON" becomes "СИСТЕМА ЄДИНОГО ВХОДУ".
 KEEP = frozenset({"SSO", "CISA KEV", "KEV", "CVE", "CVSS", "eBPF", "DDoS", "MFA", "VPN", "API", "SMS", "IT", "OT",
                   "Q1", "Q2", "Q3", "Q4", "VM", "2FA", "RMM", "SSH", "0-DAY", "admin:admin",
-                  "ICS", "RCE", "HTTP", "HTTPS", "DNS", "TLS", "SQL", "USB", "AWS", "GPU", "CPU"})
+                  "ICS", "RCE", "HTTP", "HTTPS", "DNS", "TLS", "SQL", "USB", "AWS", "GPU", "CPU",
+                  "CVC", "SaaS", "SET"})             # SET: a key printed on the device
 
 _MORE = re.compile(r"^\+(\d+) more$")
 _SCALED = re.compile(r"[MKB]\+?$|млн|млрд|тис|million|billion|thousand", re.I)

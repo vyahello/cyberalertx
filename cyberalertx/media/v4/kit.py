@@ -9,6 +9,7 @@ consistent type, light, shadow, texture and annotation.
 from __future__ import annotations
 
 import math
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Iterator, Sequence
@@ -68,6 +69,34 @@ PALETTES: dict[str, Palette] = {p.name: p for p in (
 
 # ---------------------------------------------------------------- document
 
+Matrix = tuple[float, float, float, float, float, float]        # SVG's a b c d e f
+_IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+_TF = re.compile(r"(translate|scale|rotate|matrix|skewX|skewY)\(([^)]*)\)")
+
+
+def _compose(m: Matrix, transform: str) -> Matrix:
+    """`m` followed by an SVG transform list ("rotate(-7 200 560) scale(2)")."""
+    def mul(p: Matrix, q: Matrix) -> Matrix:
+        return (p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3],
+                p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5])
+    for name, args in _TF.findall(transform or ""):
+        v = [float(a) for a in re.split(r"[\s,]+", args.strip()) if a]
+        if name == "translate":
+            m = mul(m, (1, 0, 0, 1, v[0], v[1] if len(v) > 1 else 0))
+        elif name == "scale":
+            m = mul(m, (v[0], 0, 0, v[1] if len(v) > 1 else v[0], 0, 0))
+        elif name == "matrix":
+            m = mul(m, (v[0], v[1], v[2], v[3], v[4], v[5]))
+        elif name == "rotate":
+            c, s = math.cos(math.radians(v[0])), math.sin(math.radians(v[0]))
+            px, py = (v[1], v[2]) if len(v) > 2 else (0.0, 0.0)
+            m = mul(m, (c, s, -s, c, px - c * px + s * py, py - s * px - c * py))
+        else:
+            t = math.tan(math.radians(v[0]))
+            m = mul(m, (1, t, 0, 1, 0, 0) if name == "skewY" else (1, 0, t, 1, 0, 0))
+    return m
+
+
 @dataclass
 class Doc:
     pal: Palette
@@ -82,6 +111,26 @@ class Doc:
     labels: list[str] = field(default_factory=list)
     #: The edition this image is drawn for: `t()` gives a renderer label in its words.
     locale: str = "en"
+    #: Where each label stands in the frame: (label, its four corners; a pill's are the
+    #: pill's). `consistency.layout` finds texts drawn over each other or cut off.
+    places: list[tuple[str, tuple[Pt, ...]]] = field(default_factory=list)
+    _tf: list[Matrix] = field(default_factory=lambda: [_IDENTITY])
+
+    def _corners(self, x: float, y: float, w: float, h: float) -> tuple[Pt, ...]:
+        a, b, c, d, e, g = self._tf[-1]
+        return tuple((a * px + c * py + e, b * px + d * py + g)
+                     for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)))
+
+    def seen(self, label: str, x: float, y: float, w: float, size: float, font: str) -> None:
+        """`label` is visible on the baseline `y`, from `x`, `w` wide (also type drawn as an outline)."""
+        self.labels.append(label)
+        cap = T.cap_height(size, font)
+        self.places.append((label, self._corners(x, y - cap, w, cap)))
+
+    def place(self, x: float, y: float, w: float, h: float) -> None:
+        """The label just drawn stands on this plate (a pill, a stamp): count the plate as its area."""
+        if self.places:
+            self.places[-1] = (self.places[-1][0], self._corners(x, y, w, h))
 
     def t(self, label: str) -> str:
         """A renderer-owned label (heading, status, unit) in this image's language.
@@ -156,7 +205,9 @@ class Doc:
         if filt:
             attrs += f' filter="{filt}"'
         self.add(f"<g{attrs}>")
+        self._tf.append(_compose(self._tf[-1], transform))
         yield
+        self._tf.pop()
         self.add("</g>")
 
     def svg(self) -> str:
@@ -209,7 +260,7 @@ class Doc:
                              opacity=opacity)
         drawn = T.supported(s, font).strip()
         if svg and drawn:
-            self.labels.append(drawn)
+            self.seen(drawn, x - (w if anchor == "end" else w / 2 if anchor == "middle" else 0), y, w, size, font)
         self.add(svg)
         return w
 
@@ -346,6 +397,8 @@ def pill(doc: Doc, x: float, y: float, s: str, *, fg: str, bg: str, size: float 
         x -= w
     doc.rect(x, y, w, h, bg, h / 2 if font != "mono" else 6, stroke=stroke, sw=1.2)
     doc.text(s, x + pad, y + h / 2 + T.cap_height(size, font) / 2, size, fg, font)
+    if T.supported(s, font).strip():
+        doc.place(x, y, w, h)
     return Box(x, y, w, h)
 
 

@@ -119,6 +119,7 @@ def stamp(doc: Doc, cx: float, cy: float, label: str, color: str, size: float = 
         doc.rect(cx - w / 2 + 7, cy - h / 2 + 7, w - 14, h - 14, "none", 3, stroke=color, sw=1.5)
         doc.text(label, cx, cy + T.cap_height(size, "ui_bold") / 2, size, color, "ui_bold", anchor="middle",
                  tracking=size * 0.12)
+        doc.place(cx - w / 2, cy - h / 2, w, h)
 
 
 def phone(doc: Doc, x: float, y: float, w: float, h: float, *, body: str = "#1B1D22", screen: str = "#FFFFFF",

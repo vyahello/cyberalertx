@@ -42,12 +42,12 @@ def _form(doc: Doc, b: Box, *, ink: str = _INK, muted: str = _MUTED, field: str 
     w = b.w - 2 * pad
     if not copy:
         doc.rect(b.x, b.y, b.w, b.h, panel, 22)
-    doc.text("Card number", x, b.y + 104, 28, muted, "ui")
+    doc.text(doc.t("Card number"), x, b.y + 104, 28, muted, "ui")
     num = Box(x, b.y + 124, w, 108)
     exp = Box(x, num.b + 84, (w - 36) * 0.55, 108)
     cvc = Box(exp.r + 36, exp.y, w - exp.w - 36, 108)
-    doc.text("Expiry", exp.x, exp.y - 20, 28, muted, "ui")
-    doc.text("CVC", cvc.x, cvc.y - 20, 28, muted, "ui")
+    doc.text(doc.t("Expiry"), exp.x, exp.y - 20, 28, muted, "ui")
+    doc.text(doc.t("CVC"), cvc.x, cvc.y - 20, 28, muted, "ui")
     for fb in (num, exp, cvc):
         if copy:
             doc.rect(fb.x, fb.y, fb.w, fb.h, "none", 14, stroke=edge, sw=3, extra=' stroke-dasharray="14 10"')
@@ -63,8 +63,8 @@ def _form(doc: Doc, b: Box, *, ink: str = _INK, muted: str = _MUTED, field: str 
         pb = Box(x, cvc.b + 56, w, 112)
         doc.rect(pb.x, pb.y + 8, pb.w, pb.h, "#000", 18, opacity=0.12, extra=f' filter="{doc.blur(8)}"')
         doc.rect(pb.x, pb.y, pb.w, pb.h, button or ink, 18)
-        doc.text("Pay", pb.cx, pb.cy + T.cap_height(44, "ui_bold") / 2, 44, "#FFFFFF", "ui_bold", anchor="middle")
-        doc.text("Checkout", x, b.y + 50, 30, ink, "ui_bold")
+        doc.text(doc.t("Pay"), pb.cx, pb.cy + T.cap_height(44, "ui_bold") / 2, 44, "#FFFFFF", "ui_bold", anchor="middle")
+        doc.text(doc.t("Checkout"), x, b.y + 50, 30, ink, "ui_bold")
     return [num, exp, cvc]
 
 
