@@ -1,7 +1,5 @@
 import { editionIllustration } from "@/lib/illustration";
 import { Newspaper } from "lucide-react";
-import { TOPIC_ICON } from "@/components/marks/CategoryKicker";
-import { TOPIC_TEXT, topicOf } from "@/lib/presentation";
 import type { Locale, LocalizedThreatPost } from "@/lib/types";
 
 type Variant = "preview" | "og" | "article";
@@ -30,17 +28,16 @@ export function StoryVisual({ post, lang, variant, eager = false, className = ""
   const ill = editionIllustration(post, lang);
   const cls = `block h-auto w-full bg-ground-raised object-cover ${aspect} ${className}`;
   if (!ill) {
-    // No validated illustration: a neutral mark of the story's kind, never a
-    // stand-in picture and never someone else's image.
-    const topic = topicOf(post);
-    const Icon = topic ? TOPIC_ICON[topic] : Newspaper;
+    // No validated illustration yet: a quiet newspaper mark, never a stand-in
+    // picture and never someone else's image. Not the topic icon: the
+    // vulnerability shield with its "!" read as a loading error (O113).
     return (
       <span
         data-testid="visual-fallback"
         aria-hidden
         className={`flex items-center justify-center rounded-[inherit] bg-ground-raised ${aspect} ${className}`}
       >
-        <Icon className={`h-1/4 w-1/4 ${topic ? TOPIC_TEXT[topic] : "text-ink-faint"} opacity-70`} strokeWidth={1.75} />
+        <Newspaper className="h-1/4 w-1/4 text-ink-faint opacity-60" strokeWidth={1.5} />
       </span>
     );
   }
