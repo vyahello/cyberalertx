@@ -360,6 +360,27 @@ Rules added on 27 December 2026 (O112):
 * **A label is drawn once.** `consistency.repeats` reports a word set twice, such
   as a kicker that repeats the heading. The tests run it over every scene.
 
+Rules added on 30 December 2026 (O113):
+
+* **Texts never print over each other.** `Doc` records where every text stands,
+  through rotation and scaling. `consistency.layout` reports two texts that
+  overlap and a text that leaves the frame. The tests run it over every scene in
+  both languages, and over the three cover layouts with wide amounts. A cover's
+  name gets the width its figure leaves: "6,95 млрд дол." is twice as wide as
+  "$6.95B". The check compares texts only, not text against a drawing.
+* **An amount keeps its scale.** "$220 тисяч" is $220K and "$770 000" is
+  $770,000. A number inside a product name ("Microsoft 365", "Windows 11") is not
+  a count.
+* **A scene is chosen by what the headline is about.** A worm in npm is not a USB
+  worm, a taxi operator is not a phone operator, and a stolen signing token is not
+  a stolen browser session.
+* **An ordinary word is not a subject.** "Financial services giant Voya" is about
+  Voya. Words a Title Case headline capitalises ("First", "Threat", "Into") are
+  drawn only as part of a name ("Active Directory").
+* **"customer data" needs customers.** A breach picture says it only when the
+  sources mention customers; otherwise it says "exposed data".
+* **An industrial advisory names its product** when it has no CVE number.
+
 Shared drawing helpers live in modules prefixed `_`:
 * `_objects.py`: product elevations;
 * `_editorial.py`: type helpers;

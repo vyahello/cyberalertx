@@ -396,10 +396,11 @@ A post whose image does not exist yet is not claimed: it stays queued, spends no
 attempt, and the run's slot goes to the next ready post of that channel. It goes
 once its image exists, or expires with the publication window (48 h). The run
 report lists it under `deferred` ("waiting for the story's illustration (not
-claimed)"). A UA image exists only for scenes in `LOCALIZED_SCENES`
-(`cyberalertx/media/v4/labels.py`); after adding a scene, give live stories their
-UA image: `PYTHONPATH=. venv/bin/python -m cyberalertx.tools.media localize`
-(dry run), then `--apply`.
+claimed)"). Every scene has Ukrainian words (`LOCALIZED_SCENES` in
+`cyberalertx/media/v4/labels.py`), and the hourly media run draws a missing UA
+image by itself (`localized` in its report). To do it at once:
+`PYTHONPATH=. venv/bin/python -m cyberalertx.tools.media localize` (dry run),
+then `--apply`.
 
 **Threads** publishes to `@cyberalertx` and `@cyberalertx_ua` in the same runs,
 since 19 Nov 2026. `THREADS_ENABLED=0` in `.env` turns off Threads only, from the

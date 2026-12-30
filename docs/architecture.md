@@ -226,8 +226,9 @@ flowchart LR
 
 - The renderer (`cax-editorial-4`, also called V4.1) is deterministic: the same
   facts give the same picture. There is no image model and no network call.
-- Each edition has its own image. Ukrainian labels appear on the Ukrainian one,
-  and a Ukrainian page shows no picture rather than one with English labels.
+- Each edition has its own image, and every story gets both. A scene that
+  cannot be drawn in Ukrainian becomes the Ukrainian cover of the same story,
+  so a Ukrainian page never shows English labels and is never left empty.
 - All text in an image is drawn as outlines, so no fonts are needed to display it.
 - One stored SVG serves every size. The site converts it to AVIF, WebP or PNG at
   `/media/{asset}/{article,og,preview,telegram}.*`.

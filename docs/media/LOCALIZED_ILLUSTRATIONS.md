@@ -49,12 +49,9 @@ story -> one brief (facts, scene, palette, seed) -> one composition
   product, company, group and malware names, CVE ids, numbers and the
   source's own nouns are drawn as they are. Figure units become Ukrainian
   (`~37.6M+` -> `~37,6 млн+`), the number stays the source's.
-- Localized scenes (`LOCALIZED_SCENES`): `vuln_advisory`, `dossier`,
-  `breach_notice`, `malware_campaign`, `vishing_sso`, `credential_phish`,
-  `ransomware_impact`, `third_party_script`, `governance`, and (final pass)
-  `mfa_policy`, `police_takedown`, `ai_offensive_tool`, `cloud_breach`,
-  `court_case`, `credential_exposure`, `end_of_support`, `weekly_recap`,
-  `hpc_hall`, `dev_supply_chain`: every scene a live story uses. Longer Ukrainian strings fit by
+- Localized scenes (`LOCALIZED_SCENES`): all 43, since 30 Dec 2026 (O113). A
+  new scene must be added there, or `tests/test_ua_picture_always.py` fails.
+  Longer Ukrainian strings fit by
   the scenes' existing fit rules, plus: status badges are measured on the
   shown word, right-aligned where the English layout assumed a width, and
   shrunk to the space the layout gives them; a malware tag that would leave
@@ -151,11 +148,14 @@ re-drafted) once.
 ## Lifecycle
 
 - A new or redrawn V4.1 image gets its UA twin in the same media run.
-- Existing images get one only through `tools.media localize` (no automatic
-  backfill).
-- When a story's English image is redrawn and no twin can match it (its scene
-  is not localized, or it is no longer V4.1), the old twin becomes
-  `superseded`: kept, its URL still served, never chosen for a page.
+- The hourly run also draws a twin that is missing or was withdrawn, and keeps
+  the twin's list of articles equal to the English image's. It never redraws a
+  valid twin. The report counts these under `localized`.
+- A scene that is not localized, or fails to draw in Ukrainian, becomes the
+  Ukrainian cover (`EditorialBrief.as_cover`): same facts, `dossier` scene.
+- The twin becomes `superseded` only when the English image is no longer V4.1
+  (V2/V3 art is text-free and serves both editions). If a redraw of the twin
+  fails, the old one stays on the page and the run reports the failure.
 - Old files, URLs and asset ids are never removed.
 
 ## Migration
@@ -171,9 +171,7 @@ draws for the story (same inputs hash), so both match. Then set
 `CYBERALERTX_MEDIA_LOCALIZED_IMAGES=1` (read by the API on start). Rollback:
 set it back to 0 (every edition shows the shared image again; the twins stay).
 
-Coverage on the 26 Nov data (132 live stories with an image): every one with
-a V4.1 image gets a UA record (114), and the 18 V2/V3 images (text-free) stay
-shared; no live story waits for a scene. A scene added later starts without a UA image: add its
-labels to `labels.UA` (nouns after a number to `labels.FORMS`), route its words
-through `doc.t` / `doc.n`, add it to `LOCALIZED_SCENES`, then run `localize`
-again.
+A new scene: route its words through `doc.t` / `doc.n`, add its labels to
+`labels.UA` (nouns after a number to `labels.FORMS`) and its id to
+`LOCALIZED_SCENES`. The hourly run then draws what is missing; `localize` does it
+at once.
