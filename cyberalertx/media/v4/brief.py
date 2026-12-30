@@ -408,7 +408,7 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "Ілюстрація: терези: на одній шальці власна серверна шафа, на другій — SaaS-хмара.",
        # it weighs one against the other: a flaw in a self-hosted product is a story about that product
        head_requires=r"(?=.*(?:self-hosted|on-prem|власн))(?=.*(?:\bSaaS\b|\bcloud|хмар))"),
-    _s("ai_code_audit", [(r"\b(AI|LLM|model|agent)s?\W+(?:\w+\W+){0,3}(found|finds|discover\w*|spot\w*|"
+    _s("ai_code_audit", [(r"\b(AI|LLM|model|agent)s?\W+(?:\w+\W+){0,3}(found\b|finds|discover\w*|spot\w*|"
                           r"audit\w*|hunt\w*|uncover\w*)|vulnerability (discovery|research)|bug[- ]hunting|"
                           r"(ШІ|модель)\W+(?:\w+\W+){0,3}(знайш|виявил|виявив)", 6),
                          (r"vulnerab|вразлив|bug|flaw|code|код", 2)],
@@ -416,7 +416,10 @@ CATALOGUE: tuple[SceneSpec, ...] = (
        "a code-review workspace", "static analysis assisted by a model",
        "Illustration: abstract source code under a scan line, with a magnifying lens over one flagged line.",
        "Ілюстрація: абстрактний вихідний код під лінією сканування, лупа над одним позначеним рядком.",
-       requires=r"\bAI\b|ШІ|LLM|machine learning"),
+       requires=r"\bAI\b|ШІ|LLM|machine learning",
+       # "AI agent found falling for phishing" and "AI cryptography discoveries" are not a code audit
+       head_requires=r"\bflaws?\b|\bbugs?\b|vulnerabilit|zero-?days?|\b0-days?\b|\bCVE-|source code|code (?:audit|review)|"
+                     r"вразлив|\bбаг\w*|дефект|помилк"),
     _s("end_of_support", [(r"end[- ]of[- ](?:life|support)|\bEOL\b|won.t (?:get|receive) (?:any )?(?:more )?"
                            r"(?:security )?(?:patches|updates|fixes)|no longer (?:be )?(?:supported|receive|get)|"
                            r"(?:support|updates?) (?:ends|ended|will end)|kein\w* updates|без підтримки|"

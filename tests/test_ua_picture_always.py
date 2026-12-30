@@ -212,6 +212,10 @@ def test_thousands_read_ukrainian() -> None:
      "ci_pinning"),
     ("Hackers Backdoor Nextcloud Servers Through Critical Flaw in Collabora", "A backdoor was installed.",
      "espionage_backdoor"),
+    ("NSA Urges Immediate Post-Quantum Migration After Undisclosed AI Cryptography Discoveries",
+     "AI companies privately disclosed discoveries that affect cryptographic code.", "ai_code_audit"),
+    ("Microsoft Patches CVSS 10.0 Azure AI Foundry Flaw", "The flaw allowed privilege escalation.", "ai_code_audit"),
+    ("OpenClaw AI agent found falling for phishing attacks", "The agent ran code and spilled data.", "ai_code_audit"),
 ])
 def test_a_scene_is_not_chosen_for_a_story_it_does_not_show(title: str, body: str, never: str) -> None:
     assert B.build(story(title, body)).scene != never
@@ -222,6 +226,8 @@ def test_a_scene_is_not_chosen_for_a_story_it_does_not_show(title: str, body: st
      "Основна частина припала на злам Binance, біржа повідомила про крадіжку криптовалюти.", "crypto_theft"),
     ("Google Finds Hackers Using AI Agents to Build and Run Exploits From Software Patches",
      "Agents compare the patch and write an exploit.", "patch_to_exploit"),
+    ("OpenAI's new GPT-6 Cyber AI finds 81 Firefox flaws, 948 Linux bugs", "The model reads source code.",
+     "ai_code_audit"),
     ("USB worm spreads crypto-stealing malware via Windows shortcut files", "It copies itself to USB drives.",
      "usb_worm"),
     ("«Київстар» розширив тестування 5G на всі райони Києва", "Оператор мобільного зв'язку.", "telecom"),
